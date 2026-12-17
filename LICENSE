@@ -1,8 +1,10 @@
 Required Notice: Copyright Gilad Or (https://github.com/gilador/Tumbleweed)
 
-# PolyForm Noncommercial License 1.0.0
+# Tumbleweed Noncommercial License 1.0.0
 
-<https://polyformproject.org/licenses/noncommercial/1.0.0>
+<https://github.com/gilador/Tumbleweed/blob/main/LICENSE>
+
+Based on the PolyForm Noncommercial License 1.0.0 (<https://polyformproject.org/licenses/noncommercial/1.0.0>), with one change: the Distribution License below is limited to permitted purposes. This is not a PolyForm license.
 
 ## Acceptance
 
@@ -14,7 +16,7 @@ The licensor grants you a copyright license for the software to do everything yo
 
 ## Distribution License
 
-The licensor grants you an additional copyright license to distribute copies of the software.  Your license to distribute covers distributing the software with changes and new works permitted by [Changes and New Works License](#changes-and-new-works-license).
+The licensor grants you an additional copyright license to distribute copies of the software for any permitted purpose.  Your license to distribute covers distributing the software with changes and new works permitted by [Changes and New Works License](#changes-and-new-works-license).
 
 ## Notices
 

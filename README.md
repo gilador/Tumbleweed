@@ -34,4 +34,4 @@ npm run test:e2e  # Playwright E2E (headless)
 
 ## License
 
-Source-available under the [PolyForm Noncommercial License 1.0.0](LICENSE). You may read, run and modify the code for personal and other noncommercial purposes. Commercial use is not allowed without written permission from the author.
+Source-available under the [Tumbleweed Noncommercial License 1.0.0](LICENSE), which is based on the PolyForm Noncommercial License 1.0.0. You may read, run and modify the code for personal and other noncommercial purposes. Commercial use is not allowed without written permission from the author.
