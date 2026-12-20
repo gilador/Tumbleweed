@@ -44,6 +44,11 @@ describe("StaffSectionHeader inline bulk-selection layout", () => {
     expect(rowSource).toMatch(/<BulkSelectionBar[\s\S]*?inline[\s\S]*?\/>/);
   });
 
+  it("can skip the selection bar and its wrapper (hideSelectionBar) when it lives in a footer", () => {
+    expect(HEADER_SRC).toMatch(/hideSelectionBar = false/);
+    expect(HEADER_SRC).toMatch(/\{!hideSelectionBar && \(\s*<div className=\{compact \?[\s\S]*?<BulkSelectionBar/);
+  });
+
   it("no longer renders the reset-availability icon button or its dialog", () => {
     expect(HEADER_SRC).not.toMatch(/IconRestore/);
     expect(HEADER_SRC).not.toMatch(/resetAllUserAvailability/);

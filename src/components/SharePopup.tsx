@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useRef, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { useRecoilValue } from "recoil";
 import {
@@ -6,7 +6,6 @@ import {
   IconDownload,
   IconPrinter,
   IconBrandWhatsapp,
-  IconBrandGoogleDrive,
 } from "@tabler/icons-react";
 import {
   Dialog,
@@ -19,22 +18,34 @@ import { Checkbox } from "@/components/elements/checkbox";
 import { shiftState } from "@/stores/shiftStore";
 import { generateRosterPdf, getRosterPdfFilename } from "@/service/pdf/generateRosterPdf";
 import { generateStaffPdf } from "@/service/pdf/generateStaffPdf";
-import { hasGoogleDriveAccess } from "@/lib/googleDrive";
-import { exportScheduleToDrive } from "@/lib/driveExport";
 import type { RosterState, UserShiftData } from "@/models";
 import { trackEvent } from "@/lib/analytics";
 import { buildScheduleShareText } from "@/lib/shareSummary";
+import { useIsMobile } from "@/hooks/useIsMobile";
+import { useBackToClose } from "@/hooks/useBackToClose";
+import { isGoogleAuthAvailable } from "@/lib/auth";
+import { LiveLinkSection } from "@/components/LiveLinkSection";
+import { WhatsAppShareStep } from "@/components/WhatsAppShareStep";
+import { buildWhatsAppUrl } from "@/lib/whatsAppShare";
 
 type ViewMode = "full" | "staff";
 
 interface SharePopupProps {
-  onCopied?: () => void;
   disabled?: boolean;
 }
 
 const isMobile =
   typeof window !== "undefined" &&
   /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+
+/**
+ * Whether the WhatsApp "Text" option shares the PDF files through the system share sheet (phones
+ * with the Web Share API) instead of opening wa.me with text. The handler and the option's label
+ * both use this, so they cannot disagree.
+ */
+export function sharesFilesOnThisDevice(): boolean {
+  return isMobile && typeof navigator.share === "function";
+}
 
 function getAssignedStaffIds(
   rosters: RosterState[],
@@ -60,7 +71,7 @@ function hasAnyAssignments(rosters: RosterState[]): boolean {
   );
 }
 
-export function SharePopup({ onCopied, disabled }: SharePopupProps) {
+export function SharePopup({ disabled }: SharePopupProps) {
   const { t, i18n } = useTranslation();
   const state = useRecoilValue(shiftState);
   const allRosters = state.rosters;
@@ -74,7 +85,13 @@ export function SharePopup({ onCopied, disabled }: SharePopupProps) {
   );
   const [viewMode, setViewMode] = useState<ViewMode>("full");
   const [selectedStaffId, setSelectedStaffId] = useState<string>("");
-  const [driveLoading, setDriveLoading] = useState(false);
+  // Second step of the WhatsApp option (Link or Text), shown in place of the share options.
+  const [whatsAppStep, setWhatsAppStep] = useState(false);
+  const whatsAppRowRef = useRef<HTMLButtonElement>(null);
+  const returnFocusToWhatsApp = useRef(false);
+  // Phone shell: the back button closes the dialog instead of leaving the app.
+  const inPhoneShell = useIsMobile();
+  useBackToClose(open, () => setOpen(false), inPhoneShell);
 
   // Reset state when dialog opens
   const handleOpenChange = (nextOpen: boolean) => {
@@ -82,7 +99,7 @@ export function SharePopup({ onCopied, disabled }: SharePopupProps) {
       setSelectedRosterIds(new Set([activeRosterId]));
       setViewMode("full");
       setSelectedStaffId("");
-      setDriveLoading(false);
+      setWhatsAppStep(false);
     }
     setOpen(nextOpen);
   };
@@ -179,18 +196,35 @@ export function SharePopup({ onCopied, disabled }: SharePopupProps) {
     setOpen(false);
   };
 
-  const handleWhatsApp = async () => {
+  // The WhatsApp row opens a second step (Link or Text) when the build has Google sign-in, since
+  // the link lives in the user's Drive. Without it, Text is the only option, so it runs directly.
+  const handleWhatsApp = () => {
+    if (isGoogleAuthAvailable) setWhatsAppStep(true);
+    else void handleWhatsAppText();
+  };
+
+  const closeWhatsAppStep = () => {
+    setWhatsAppStep(false);
+    returnFocusToWhatsApp.current = true;
+  };
+
+  useEffect(() => {
+    if (!whatsAppStep && returnFocusToWhatsApp.current) {
+      returnFocusToWhatsApp.current = false;
+      whatsAppRowRef.current?.focus();
+    }
+  }, [whatsAppStep]);
+
+  // The original WhatsApp share ("Text" in the WhatsApp step).
+  const handleWhatsAppText = async () => {
     // Desktop branch: window.open must run synchronously on the same tick as
     // the click (Safari popup blocker). The unit test in
     // sharePopupWhatsAppDesktop.test.ts splits this body on the marker below
     // to enforce that contract — keep it.
-    if (!isMobile || typeof navigator.share !== "function") {
+    if (!sharesFilesOnThisDevice()) {
       const summary = buildScheduleShareText(selectedRosters, userShiftData, locale);
       const text = summary || t("shareSchedule");
-      window.open(
-        `https://wa.me/?text=${encodeURIComponent(text)}`,
-        "_blank"
-      );
+      window.open(buildWhatsAppUrl(text), "_blank");
       trackEvent("whatsapp-shared", { type: viewMode === "staff" ? "staff" : "roster" });
       setOpen(false);
       return;
@@ -212,67 +246,35 @@ export function SharePopup({ onCopied, disabled }: SharePopupProps) {
     }
   };
 
-  const handleDriveExport = async () => {
-    if (!hasGoogleDriveAccess()) return;
-    setDriveLoading(true);
-    try {
-      // Generate all PDFs (roster + staff) for Drive export
-      const rosterPdfs = await Promise.all(
-        selectedRosters.map(async (roster) => ({
-          filename: getRosterPdfFilename(roster),
-          blob: await generateRosterPdf({ roster, userShiftData, locale }),
-        }))
-      );
-
-      const staffPdfs = await Promise.all(
-        assignedStaff.map(async (staff) => ({
-          filename: `${staff.name}.pdf`,
-          blob: await generateStaffPdf({
-            staffName: staff.name,
-            staffId: staff.id,
-            rosters: selectedRosters,
-            userShiftData,
-            locale,
-          }),
-        }))
-      );
-
-      const activeRoster = allRosters.find((r) => r.id === activeRosterId) || allRosters[0];
-
-      await exportScheduleToDrive({
-        rosterPdfs,
-        staffPdfs,
-        scheduleMode: activeRoster.scheduleMode,
-        startDate: activeRoster.startDate,
-      });
-
-      onCopied?.();
-      setOpen(false);
-    } catch (err) {
-      console.error("[SharePopup] Drive export failed:", err);
-    } finally {
-      setDriveLoading(false);
-    }
-  };
-
-  const showDriveOption = hasGoogleDriveAccess();
-
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
         <button
           disabled={disabled}
-          className="h-8 w-8 rounded-md hover:bg-accent flex items-center justify-center disabled:opacity-30 disabled:pointer-events-none"
+          className="h-8 w-8 rounded-control hover:bg-accent flex items-center justify-center disabled:opacity-30 disabled:pointer-events-none"
           title={t("shareSchedule")}
         >
           <IconShare size={16} className="text-muted-foreground" />
         </button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-md max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{t("shareSchedule")}</DialogTitle>
         </DialogHeader>
 
+        {whatsAppStep ? (
+          <WhatsAppShareStep
+            roster={selectedRosters[0]}
+            userShiftData={userShiftData}
+            locale={locale}
+            showRosterName={allRosters.length > 1}
+            nativeShare={sharesFilesOnThisDevice()}
+            textSharesFiles={sharesFilesOnThisDevice()}
+            onBack={closeWhatsAppStep}
+            onText={() => void handleWhatsAppText()}
+            onDone={() => setOpen(false)}
+          />
+        ) : (
         <div className="space-y-4">
           {/* Roster selector (only show if multiple rosters) */}
           {allRosters.length > 1 && (
@@ -298,7 +300,7 @@ export function SharePopup({ onCopied, disabled }: SharePopupProps) {
           )}
 
           {/* View mode toggle */}
-          <div className="flex rounded-md border border-border overflow-hidden">
+          <div className="flex rounded-control border border-border overflow-hidden">
             <button
               onClick={() => setViewMode("full")}
               className={`flex-1 px-3 py-2 text-sm font-medium transition-colors ${
@@ -348,22 +350,21 @@ export function SharePopup({ onCopied, disabled }: SharePopupProps) {
 
           {/* Actions */}
           <div className="space-y-1">
-            {showDriveOption && (
-              <button
-                onClick={handleDriveExport}
-                disabled={!canExport || driveLoading}
-                className="flex items-center gap-3 w-full px-3 py-2.5 text-sm rounded-md hover:bg-accent disabled:opacity-40 disabled:pointer-events-none transition-colors"
-              >
-                <IconBrandGoogleDrive size={18} />
-                <span>
-                  {driveLoading ? t("exportingToDrive") : t("shareToDrive")}
-                </span>
-              </button>
+            {/* Live link: shown whenever the build has Google sign-in, signed in or not (the
+                section itself asks to sign in). It is for ONE roster: the first selected one,
+                named in the section when there are several rosters. */}
+            {isGoogleAuthAvailable && (
+              <LiveLinkSection
+                roster={selectedRosters[0]}
+                userShiftData={userShiftData}
+                locale={locale}
+                showRosterName={allRosters.length > 1}
+              />
             )}
             <button
               onClick={handleDownload}
               disabled={!canExport}
-              className="flex items-center gap-3 w-full px-3 py-2.5 text-sm rounded-md hover:bg-accent disabled:opacity-40 disabled:pointer-events-none transition-colors"
+              className="flex items-center gap-3 w-full px-3 py-2.5 text-sm rounded-control hover:bg-accent disabled:opacity-40 disabled:pointer-events-none transition-colors"
             >
               <IconDownload size={18} />
               <span>{t("downloadPdf")}</span>
@@ -371,21 +372,23 @@ export function SharePopup({ onCopied, disabled }: SharePopupProps) {
             <button
               onClick={handlePrint}
               disabled={!canExport}
-              className="flex items-center gap-3 w-full px-3 py-2.5 text-sm rounded-md hover:bg-accent disabled:opacity-40 disabled:pointer-events-none transition-colors"
+              className="flex items-center gap-3 w-full px-3 py-2.5 text-sm rounded-control hover:bg-accent disabled:opacity-40 disabled:pointer-events-none transition-colors"
             >
               <IconPrinter size={18} />
               <span>{t("print")}</span>
             </button>
             <button
+              ref={whatsAppRowRef}
               onClick={handleWhatsApp}
               disabled={!canExport}
-              className="flex items-center gap-3 w-full px-3 py-2.5 text-sm rounded-md hover:bg-accent disabled:opacity-40 disabled:pointer-events-none transition-colors"
+              className="flex items-center gap-3 w-full px-3 py-2.5 text-sm rounded-control hover:bg-accent disabled:opacity-40 disabled:pointer-events-none transition-colors"
             >
               <IconBrandWhatsapp size={18} />
               <span>{t("whatsapp")}</span>
             </button>
           </div>
         </div>
+        )}
       </DialogContent>
     </Dialog>
   );

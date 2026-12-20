@@ -54,7 +54,10 @@ async function expectAssignmentsNotEmpty(page: Page) {
 }
 
 async function setupDesktopWithAssignments(page: Page) {
-  await page.addInitScript(() => localStorage.clear());
+  await page.addInitScript(() => {
+    localStorage.clear();
+    localStorage.setItem("ui.layoutVariant", "legacy-e2e"); // desktop layout of today, not the layout prototype
+  });
   await page.goto("/tumbleweed/");
   await dismissDrivePrompt(page);
   await expect(
@@ -326,7 +329,10 @@ test.describe("Share Popup - PDF Content (24H)", () => {
 test.describe("Share Popup - PDF Content (Weekly 7D)", () => {
   test("weekly roster PDF with 2 posts, 7 staff contains valid assignments", async ({ page }) => {
     // Fresh setup for weekly mode
-    await page.addInitScript(() => localStorage.clear());
+    await page.addInitScript(() => {
+    localStorage.clear();
+    localStorage.setItem("ui.layoutVariant", "legacy-e2e"); // desktop layout of today, not the layout prototype
+  });
     await page.goto("/tumbleweed/");
     await dismissDrivePrompt(page);
     await expect(page.getByRole("heading", { name: t.staff, exact: true })).toBeVisible({ timeout: 10000 });

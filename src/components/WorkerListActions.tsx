@@ -122,7 +122,7 @@ export function WorkerListActions({
             <p className="text-muted-foreground">
               {t("onceDeletedNoUndo")}
             </p>
-            <div className="flex justify-end gap-2">
+            <div className="flex justify-start gap-2">
               <Button
                 variant="outline"
                 size="sm"
@@ -153,7 +153,7 @@ export function WorkerListActions({
             <p>
               {t("resetAllAvailabilityDescription")}
             </p>
-            <div className="flex justify-end gap-2">
+            <div className="flex justify-start gap-2">
               <Button
                 variant="outline"
                 size="sm"

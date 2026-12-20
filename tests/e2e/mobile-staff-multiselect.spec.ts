@@ -3,12 +3,12 @@ import { installInitScript, waitForMobileApp } from "./helpers";
 
 test.use({ ...devices["Pixel 7"] });
 
-// Mobile staff list — desktop-parity multi-select via long-press. Long-press
-// elsewhere on a staff row enters multi-select with that row pre-selected
+// Mobile staff list — multi-select via long-press → edit row → trash button.
+// Long-press anywhere on a staff row opens inline edit; the edit row's trash
+// button (`edit-staff-delete`) enters multi-select with that row pre-selected
 // and surfaces the existing BulkSelectionBar (Select all + Delete + Cancel)
-// docked above the tab bar. Tab bar is hidden while the bar is up. Long-
-// press on the leading name span enters inline rename. Verified in both
-// English (LTR) and Hebrew (RTL).
+// docked above the tab bar. Tab bar is hidden while the bar is up. Verified
+// in both English (LTR) and Hebrew (RTL).
 
 const STAFF_ROW = ".rounded-lg.border";
 
@@ -33,8 +33,15 @@ async function longPressOnRowBody(page: Page, rowSelector: string) {
   await page.mouse.up();
 }
 
+// Long-press the row body to open inline edit, then tap the trash button to
+// enter multi-select with that row pre-selected.
+async function enterMultiViaEdit(page: Page, rowSelector: string) {
+  await longPressOnRowBody(page, rowSelector);
+  await page.locator('[data-testid="edit-staff-delete"]').click();
+}
+
 async function longPressOnName(page: Page, rowSelector: string) {
-  const nameSpan = page.locator(`${rowSelector} [data-longpress-zone="name"]`).first();
+  const nameSpan = page.locator(`${rowSelector} button.flex-1 > span`).first();
   const box = await nameSpan.boundingBox();
   expect(box).not.toBeNull();
   await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
@@ -58,14 +65,14 @@ test.describe("Mobile Staff Multi-Select (long-press)", () => {
     await expect(page.locator('[data-testid^="edit-staff-"]')).toHaveCount(0);
   });
 
-  test("long-press on row body enters multi-select with that row pre-selected", async ({
+  test("long-press then trash enters multi-select with that row pre-selected", async ({
     page,
   }) => {
     const rows = page.locator(STAFF_ROW);
     const before = await rows.count();
     expect(before).toBeGreaterThan(0);
 
-    await longPressOnRowBody(page, STAFF_ROW);
+    await enterMultiViaEdit(page, STAFF_ROW);
 
     // Bulk selection bar surfaces.
     await expect(page.getByRole("region", { name: /1 selected/i })).toBeVisible();
@@ -80,7 +87,7 @@ test.describe("Mobile Staff Multi-Select (long-press)", () => {
     const before = await rows.count();
     expect(before).toBeGreaterThan(0);
 
-    await longPressOnRowBody(page, STAFF_ROW);
+    await enterMultiViaEdit(page, STAFF_ROW);
     await expect(page.getByRole("region", { name: /selected/i })).toBeVisible();
 
     await page.getByRole("button", { name: /select all/i }).click();
@@ -97,7 +104,7 @@ test.describe("Mobile Staff Multi-Select (long-press)", () => {
     await expect(page.getByRole("navigation")).toBeVisible();
   });
 
-  test("long-press on the name span enters inline rename for that row", async ({
+  test("long-press on the name span opens inline rename for that row", async ({
     page,
   }) => {
     await longPressOnName(page, STAFF_ROW);
@@ -126,10 +133,10 @@ test.describe("Mobile Staff Multi-Select (long-press) — Hebrew RTL", () => {
       .click();
   });
 
-  test("long-press enters multi-select with RTL Hebrew labels", async ({
+  test("long-press then trash enters multi-select with RTL Hebrew labels", async ({
     page,
   }) => {
-    await longPressOnRowBody(page, STAFF_ROW);
+    await enterMultiViaEdit(page, STAFF_ROW);
     // Hebrew "selected" label uses i18next plural; assert that the region
     // contains the digit 1 and that document direction is rtl.
     await expect(page.locator("[role='region']").first()).toBeVisible();

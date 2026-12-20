@@ -53,6 +53,8 @@
     --primary-soft: 0 0% 5.9% / 0.06;
 
     --radius: 0.375rem;
+    /* corner radius of pressable controls (buttons, toggles, chips); 9999px = pill */
+    --control-radius: 9999px;
   }
 
   .dark {
@@ -195,6 +197,61 @@
   animation: pulse-once 0.4s ease-out forwards;
 }
 
+/* The assistant's icon twinkles: each of its three stars dims on its own, in slow loops of about 8 seconds
+   that differ a little per star, so the pattern does not read as one repeating beat.
+   Kept cheap on purpose: only opacity changes (no layout, no repaint of the page), each star is its own
+   element so the browser can animate it off the main thread, and it is off for reduced motion. */
+@keyframes twinkle-large {
+  0%, 38%, 100% { opacity: 1; }
+  52% { opacity: 0.55; }
+  70% { opacity: 1; }
+}
+@keyframes twinkle-small-a {
+  0%, 100% { opacity: 1; }
+  14% { opacity: 0.2; }
+  30% { opacity: 1; }
+  62% { opacity: 0.55; }
+  74% { opacity: 1; }
+}
+@keyframes twinkle-small-b {
+  0%, 24%, 100% { opacity: 1; }
+  41% { opacity: 0.15; }
+  57% { opacity: 1; }
+  83% { opacity: 0.45; }
+  93% { opacity: 1; }
+}
+.twinkle-star-1 { animation: twinkle-large 8s ease-in-out infinite; }
+.twinkle-star-2 { animation: twinkle-small-a 6.6s ease-in-out infinite; }
+.twinkle-star-3 { animation: twinkle-small-b 9.4s ease-in-out 1.2s infinite; }
+
+/* The phone tab keeps its plain icon and gets two extra small stars that fade in and out on their own. */
+@keyframes twinkle-extra-a {
+  0%, 100% { opacity: 0.15; }
+  22% { opacity: 1; }
+  40% { opacity: 0.3; }
+  66% { opacity: 0.85; }
+  82% { opacity: 0.15; }
+}
+@keyframes twinkle-extra-b {
+  0%, 30%, 100% { opacity: 0.1; }
+  48% { opacity: 1; }
+  64% { opacity: 0.25; }
+  80% { opacity: 0.7; }
+  92% { opacity: 0.1; }
+}
+.twinkle-extra-1 { animation: twinkle-extra-a 6.6s ease-in-out infinite; }
+.twinkle-extra-2 { animation: twinkle-extra-b 9.4s ease-in-out 1.2s infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .twinkle-star-1,
+  .twinkle-star-2,
+  .twinkle-star-3,
+  .twinkle-extra-1,
+  .twinkle-extra-2 {
+    animation: none;
+  }
+}
+
 /* Print styles */
 .print-only {
   display: none !important;
@@ -264,4 +321,205 @@
 .pencil-icon-deactivating {
   transform: rotate(180deg);
   animation: pencil-deactivate 0.4s ease-out forwards;
+}
+
+/* Staff selection (current layouts): ONE accent colour for the selected staff row and the
+   selected person's roster chips: black in the light theme, white in the dark theme. Rows and
+   chips get a grey tint of it; the 3px edge bar is the solid colour. */
+:root {
+  --staff-select: #000000;
+}
+
+.dark {
+  --staff-select: #ffffff;
+}
+
+.staff-select-row {
+  position: relative;
+  background-color: color-mix(in srgb, var(--staff-select) 12%, transparent);
+  /* no visible border and no focus outline: the fill and the edge bar mark the row */
+  border-color: transparent;
+  outline: none;
+}
+
+/* The 3px edge bar: absolutely positioned, so it neither shifts the row's content nor gets clipped. */
+.staff-select-row::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 0;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--staff-select);
+}
+
+.dark .staff-select-row {
+  background-color: color-mix(in srgb, var(--staff-select) 26%, transparent);
+  border-color: transparent;
+}
+
+.staff-select-chip {
+  background-color: color-mix(in srgb, var(--staff-select) 14%, transparent);
+}
+
+.dark .staff-select-chip {
+  background-color: color-mix(in srgb, var(--staff-select) 28%, transparent);
+}
+
+/* Inline rename field in the current layouts (staff and post names): no box and no underline, the
+   row shows through; a thin outline in the selection colour marks the field. Set with the
+   `data-inline-rename` attribute so the inputs' class lists stay as they are for the legacy layout. */
+input[data-inline-rename] {
+  background: transparent;
+  border: 0;
+  border-radius: 0.375rem;
+  outline: none;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--staff-select) 70%, transparent);
+}
+
+input[data-inline-rename]::selection {
+  background: color-mix(in srgb, var(--staff-select) 28%, transparent);
+}
+
+/* Current layouts: secondary buttons carry no border. They are "tonal": a soft fill that darkens on
+   hover, like the roster picker. Scoped by [data-layout], which only the current layouts render, so
+   the shared components keep their bordered look in the legacy layout. Dashed "add" rows, list rows
+   and checkboxes are not matched (they are not `button.border.rounded-control`). */
+[data-layout] button.border.rounded-control:not(.border-dashed) {
+  border-color: transparent;
+  background-color: color-mix(in srgb, hsl(var(--foreground)) 6%, transparent);
+}
+
+[data-layout] button.border.rounded-control:not(.border-dashed):hover:not(:disabled),
+[data-layout] button.border.rounded-control:not(.border-dashed)[aria-expanded="true"] {
+  background-color: color-mix(in srgb, hsl(var(--foreground)) 11%, transparent);
+}
+
+/* Button shadows (chosen 2026-12-20, option "slightly raised"): two layers, a crisp line and a soft
+   shadow, neutral grey on every button. Main actions ("find a schedule") get the slightly stronger
+   pair, secondary buttons the lighter one. Overrides the shadow-lg the raised and floating variants
+   of "find a schedule" carry. */
+[data-layout] button.border.rounded-control:not(.border-dashed) {
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.21), 0 2px 6px rgb(15 23 42 / 0.15);
+}
+
+[data-testid="find-schedule-button"] {
+  box-shadow: 0 1px 3px rgb(15 23 42 / 0.33), 0 4px 12px rgb(15 23 42 / 0.27);
+}
+
+[data-testid="find-schedule-button"]:not([aria-disabled="true"]):not([aria-busy="true"]):hover {
+  box-shadow: 0 2px 4px rgb(15 23 42 / 0.36), 0 6px 16px rgb(15 23 42 / 0.33);
+}
+
+/* The Time / Position switch: a soft track with the chosen side raised, instead of a bordered pill. */
+[data-layout] [role="group"].border.rounded-control {
+  border-color: transparent;
+  background-color: color-mix(in srgb, hsl(var(--foreground)) 6%, transparent);
+  padding: 2px;
+  overflow: visible;
+}
+
+[data-layout] [role="group"].border.rounded-control > button {
+  border-radius: 9999px;
+  padding-block: 4px;
+  background-color: transparent;
+}
+
+[data-layout] [role="group"].border.rounded-control > button[aria-pressed="true"] {
+  background-color: hsl(var(--background));
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.1);
+}
+
+/* Current layouts: a double-click on a post name does nothing, so it should not select the word. */
+[data-layout] span.pos-name {
+  user-select: none;
+}
+
+/* Renaming a post must not change the roster card's width (cards fit their content). The field is as
+   wide as its text (`field-sizing`), and keeps the room the hover pencil takes when not renaming, so
+   a row measures the same while it is being renamed and after. */
+input.pos-name[data-inline-rename] {
+  field-sizing: content;
+  flex: 0 1 auto;
+  min-width: 3rem;
+  max-width: 100%;
+  margin-inline-end: 1.5rem;
+}
+
+/* Current layouts: denser roster cards, so more posts fit before a card has to scroll. Every row is
+   exactly 40px, whether or not someone is assigned (an assigned chip used to make its row 1px
+   taller), so a scrolling card can end on a whole row. */
+[data-layout] .schedule-scroll .row {
+  padding-block: 0;
+  height: 2.5rem;
+  min-height: 2.5rem;
+}
+
+[data-layout] .schedule-scroll .head {
+  padding-block: 0.5rem;
+}
+
+/* A shift card that is taller than the roster's area scrolls inside itself. Rows settle on a row
+   boundary, so the first visible row is never half hidden under the card's time header. */
+[data-layout] .schedule-scroll .m-shift-block > .overflow-y-auto {
+  scroll-snap-type: y proximity;
+  overscroll-behavior: contain;
+}
+
+[data-layout] .schedule-scroll .m-shift-block .row {
+  scroll-snap-align: start;
+}
+
+/* Layout C: the roster's area has a fixed height (the staff row is pinned under it). A card is as
+   tall as its rows and never taller than the area; the area's own bottom paddings are dropped so
+   the card can use that room (the panel's 16px stays as the gap under the card). */
+[data-layout="c"] [data-testid="roster-region"] .border-primary-rounded-lg {
+  padding-bottom: 0 !important;
+}
+
+[data-layout="c"] [data-testid="roster-region"] [data-testid="schedule-section-content"] {
+  padding-bottom: 0;
+}
+
+[data-layout="c"] .schedule-scroll .m-shift-block {
+  height: auto;
+  min-height: 0;
+  max-height: 100%;
+}
+
+/* Time view: a card that has to scroll ends on a whole row, with no sliver of the next row under
+   the last one. 35px is the card's time header (33px) plus its top and bottom borders; rows are
+   2.5rem. Browsers without round() keep the plain max-height above. This is the fallback for the
+   moment before the row height is measured and for browsers without ResizeObserver. */
+[data-layout="c"] .schedule-scroll:not([data-fit-rows]) .m-shift-block:has(> .head) {
+  max-height: calc(round(down, 100% - 35px, 2.5rem) + 35px);
+}
+
+/* Layout C, Time view: rows are sized so that a whole number of them fills the card's room exactly
+   (see fitRowHeight): slightly shorter to show one more post, otherwise slightly taller. No empty
+   strip is left under a scrolling card. */
+[data-layout="c"] .schedule-scroll[data-fit-rows] .m-shift-block:has(> .head) .row {
+  height: var(--roster-row-h, 2.5rem);
+  min-height: 0;
+}
+
+/* Layout C: while the borders slide to maximize / restore the roster (layout/animateLayoutChange.ts,
+   data-slide is set only then). The divider lines move with the borders but cannot be grabbed, and
+   fade out as they reach the edges; the closing assistant column keeps its content at full width
+   (clipped, so it leaves with the border instead of reflowing). */
+[data-layout="c"][data-slide] [data-testid="staff-row-resize"],
+[data-layout="c"][data-slide] [data-testid="assistant-resize"] {
+  pointer-events: none;
+}
+[data-layout="c"][data-slide-armed] [data-testid="staff-row-resize"],
+[data-layout="c"][data-slide-armed] [data-testid="assistant-resize"] {
+  transition: opacity 240ms cubic-bezier(0.2, 0, 0, 1);
+}
+[data-layout="c"][data-slide="collapsed"] [data-testid="staff-row-resize"],
+[data-layout="c"][data-slide="collapsed"] [data-testid="assistant-resize"] {
+  opacity: 0;
+}
+[data-layout="c"][data-slide] [data-slide-pane="assistant"] > * {
+  width: var(--slide-frozen-width);
 }

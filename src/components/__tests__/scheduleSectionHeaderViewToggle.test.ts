@@ -28,13 +28,18 @@ describe("ScheduleSectionHeader daily/weekly view toggle styling", () => {
 
   it("toggle container retains its border-wrapped flex row", () => {
     expect(SOURCE).toMatch(
-      /className="flex rounded-md border border-border overflow-hidden"/
+      /className="flex rounded-control border border-border overflow-hidden"/
     );
   });
 
   it("inactive branch still uses hover:bg-accent", () => {
     expect(SOURCE).toMatch(/!weeklyView\s*\?\s*"bg-muted"\s*:\s*"hover:bg-accent"/);
     expect(SOURCE).toMatch(/\bweeklyView\s*\?\s*"bg-muted"\s*:\s*"hover:bg-accent"/);
+  });
+
+  it("is the exported ScheduleViewToggle, used by the header for weekly rosters", () => {
+    expect(SOURCE).toMatch(/export function ScheduleViewToggle\(/);
+    expect(SOURCE).toMatch(/\{scheduleMode === "7d" && \(\s*<ScheduleViewToggle weeklyView=\{weeklyView\} onWeeklyViewChange=\{onWeeklyViewChange\} \/>/);
   });
 
   it("i18n keys dailyView and weeklyView are still referenced", () => {
@@ -44,7 +49,7 @@ describe("ScheduleSectionHeader daily/weekly view toggle styling", () => {
 
   it("per-button base classes (px/py/text/font/transition) are preserved", () => {
     // Both buttons share the same base; assert the exact base string occurs.
-    const occurrences = SOURCE.match(/px-2\.5 py-1 text-xs font-medium transition-colors/g);
+    const occurrences = SOURCE.match(/px-3 py-1 text-xs font-medium transition-colors/g);
     expect(occurrences).not.toBeNull();
     expect(occurrences!.length).toBeGreaterThanOrEqual(2);
   });
@@ -52,6 +57,7 @@ describe("ScheduleSectionHeader daily/weekly view toggle styling", () => {
 
 describe("ScheduleSectionHeader avg shift duration descriptor", () => {
   it("renders the bold safeDuration number followed by the avgShiftDurationLabel descriptor", () => {
+    expect(SOURCE).toMatch(/export function ScheduleStats/);
     expect(SOURCE).toMatch(/safeDuration\.toFixed\(1\)/);
     expect(SOURCE).toMatch(/t\("avgShiftDurationLabel"\)/);
     expect(SOURCE).toMatch(

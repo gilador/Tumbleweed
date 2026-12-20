@@ -10,6 +10,7 @@ test.beforeEach(async ({ page }) => {
       localStorage.clear();
       sessionStorage.clear();
       localStorage.setItem("tumbleweed-lang", "en");
+      localStorage.setItem("ui.layoutVariant", "legacy-e2e"); // desktop layout of today, not the layout prototype
       localStorage.setItem("tumbleweed-drive-connect-dismissed", "true");
     } catch {
       /* ignore */
@@ -205,6 +206,7 @@ test.describe("Group D — context menu + scroll persistence", () => {
     await page.addInitScript(() => {
       try {
         localStorage.setItem("tumbleweed-lang", "he");
+        localStorage.setItem("ui.layoutVariant", "legacy-e2e"); // desktop layout of today, not the layout prototype
       } catch {
         /* ignore */
       }

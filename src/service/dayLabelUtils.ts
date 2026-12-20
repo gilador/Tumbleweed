@@ -13,6 +13,42 @@ export function getDayLabel(
   return `${dayName} ${dateStr}`;
 }
 
+/** Hebrew day letters, Sunday first (א׳ = Sunday … ש׳ = Saturday). */
+const HEBREW_DAY_LETTERS = ["א", "ב", "ג", "ד", "ה", "ו", "ש"];
+
+/** The ISO date (YYYY-MM-DD) of day `dayIndex` of a roster starting on `startDate`. */
+export function getDayISO(startDate: string, dayIndex: number): string {
+  const date = new Date(startDate + "T00:00:00");
+  date.setDate(date.getDate() + dayIndex);
+  const mm = String(date.getMonth() + 1).padStart(2, "0");
+  const dd = String(date.getDate()).padStart(2, "0");
+  return `${date.getFullYear()}-${mm}-${dd}`;
+}
+
+/**
+ * A short day label that still names the day and the date: Hebrew "ו׳ 18.12" (day letter with a
+ * geresh, day.month), English "Fri 18/12" (day/month). For the week grid's column headers and the
+ * day strip, where seven of them have to fit across.
+ */
+export function getCompactDayLabel(startDate: string, dayIndex: number, locale: string): string {
+  const date = new Date(startDate + "T00:00:00");
+  date.setDate(date.getDate() + dayIndex);
+  const dd = String(date.getDate()).padStart(2, "0");
+  const mm = String(date.getMonth() + 1).padStart(2, "0");
+  if (locale.startsWith("he")) {
+    return `${HEBREW_DAY_LETTERS[date.getDay()]}׳ ${dd}.${mm}`;
+  }
+  const dayName = new Intl.DateTimeFormat(locale, { weekday: "short" }).format(date);
+  return `${dayName} ${dd}/${mm}`;
+}
+
+/** The long, unambiguous form for tooltips and screen readers ("יום שישי, 18.12" / "Friday, 18/12"). */
+export function getLongDayLabel(startDate: string, dayIndex: number, locale: string): string {
+  const date = new Date(startDate + "T00:00:00");
+  date.setDate(date.getDate() + dayIndex);
+  return new Intl.DateTimeFormat(locale, { weekday: "long", day: "numeric", month: "numeric" }).format(date);
+}
+
 export function getDayLabels(
   startDate: string,
   locale: string

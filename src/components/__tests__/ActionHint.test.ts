@@ -91,6 +91,22 @@ describe("getActionHint — manual assignments", () => {
   });
 });
 
+describe("getActionHint — conflicts", () => {
+  it("conflicts on the roster → a warning with the count, over optimized/changed", () => {
+    for (const isOptimized of [true, false]) {
+      const r = getActionHint({ ...base, hasAssignments: true, isOptimized, conflictCount: 3 });
+      expect(r.hint).toEqual({ key: "hintConflicts", count: 3 });
+      expect(r.variant).toBe("warning");
+    }
+  });
+
+  it("missing staff and over-capacity still come first; no conflicts → unchanged", () => {
+    expect(getActionHint({ ...base, staff: 0, conflictCount: 2 }).hint).toEqual({ key: "hintAddStaff" });
+    expect(getActionHint({ ...base, staff: 2, posts: 10, conflictCount: 2 }).hint!.key).toBe("hintOverCapacity");
+    expect(getActionHint({ ...base, hasAssignments: true, conflictCount: 0 }).hint).toEqual({ key: "hintNotOptimized" });
+  });
+});
+
 describe("getActionHint — priority order", () => {
   it("no staff wins over optimized", () => {
     expect(hint({ staff: 0, isOptimized: true, hasAssignments: true }).hint).toEqual({ key: "hintAddStaff" });

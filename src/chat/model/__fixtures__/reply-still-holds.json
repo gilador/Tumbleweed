@@ -1,0 +1,122 @@
+{
+ "roster": "7d",
+ "text": "daniel can't work monday",
+ "forms": {
+  "forms": [
+   {
+    "form": "cant_work",
+    "who": [
+     {
+      "said": "daniel"
+     }
+    ],
+    "when": [
+     {
+      "days": [
+       "monday"
+      ],
+      "shifts": "all",
+      "from": null,
+      "until": null
+     }
+    ],
+    "except": []
+   }
+  ]
+ },
+ "answers": [],
+ "response": {
+  "kind": "card",
+  "changes": [
+   {
+    "op": "set_availability",
+    "person": "u_daniel",
+    "post": "post_gate",
+    "day": "monday",
+    "shift": "06:00",
+    "available": false
+   },
+   {
+    "op": "set_availability",
+    "person": "u_daniel",
+    "post": "post_gate",
+    "day": "monday",
+    "shift": "14:00",
+    "available": false
+   },
+   {
+    "op": "set_availability",
+    "person": "u_daniel",
+    "post": "post_gate",
+    "day": "monday",
+    "shift": "22:00",
+    "available": false
+   },
+   {
+    "op": "set_availability",
+    "person": "u_daniel",
+    "post": "post_kitchen",
+    "day": "monday",
+    "shift": "06:00",
+    "available": false
+   },
+   {
+    "op": "set_availability",
+    "person": "u_daniel",
+    "post": "post_kitchen",
+    "day": "monday",
+    "shift": "14:00",
+    "available": false
+   },
+   {
+    "op": "set_availability",
+    "person": "u_daniel",
+    "post": "post_kitchen",
+    "day": "monday",
+    "shift": "22:00",
+    "available": false
+   },
+   {
+    "op": "set_availability",
+    "person": "u_daniel",
+    "post": "post_tower",
+    "day": "monday",
+    "shift": "06:00",
+    "available": false
+   },
+   {
+    "op": "set_availability",
+    "person": "u_daniel",
+    "post": "post_tower",
+    "day": "monday",
+    "shift": "14:00",
+    "available": false
+   },
+   {
+    "op": "set_availability",
+    "person": "u_daniel",
+    "post": "post_tower",
+    "day": "monday",
+    "shift": "22:00",
+    "available": false
+   }
+  ],
+  "notes": [
+   {
+    "key": "still_holds",
+    "person": "u_daniel",
+    "cells": [
+     {
+      "post": "post_gate",
+      "day": "monday",
+      "shift": "06:00"
+     }
+    ]
+   }
+  ],
+  "not_done": [],
+  "blocked": [],
+  "confirmable": true,
+  "answers": []
+ }
+}

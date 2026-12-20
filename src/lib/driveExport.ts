@@ -4,6 +4,8 @@
  * with roster PDFs and a staff/ subfolder for individual staff PDFs.
  */
 
+import { getAppFolderId } from "./googleDrive";
+
 const DRIVE_API = "https://www.googleapis.com/drive/v3";
 const UPLOAD_API = "https://www.googleapis.com/upload/drive/v3";
 const SCHEDULES_FOLDER = "Schedules";
@@ -103,21 +105,8 @@ async function uploadPdf(filename: string, blob: Blob, folderId: string): Promis
 }
 
 async function getAppRootFolder(): Promise<string> {
-  const FOLDER_NAME = "Tumbleweed_DO_NOT_DELETE";
-  const id = await findFolderByName(FOLDER_NAME);
-  if (id) return id;
-
-  // Create root folder if it doesn't exist
-  const res = await driveRequest(`${DRIVE_API}/files`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      name: FOLDER_NAME,
-      mimeType: "application/vnd.google-apps.folder",
-    }),
-  });
-  const folder = await res.json();
-  return folder.id;
+  // Same resolution as roster sync. A second finder here created another root.
+  return getAppFolderId();
 }
 
 function formatScheduleFolderName(

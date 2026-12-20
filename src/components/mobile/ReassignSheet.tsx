@@ -1,6 +1,12 @@
 import { UserShiftData } from "../../models";
 import { useTranslation } from "react-i18next";
 import { IconCheck, IconX } from "@tabler/icons-react";
+import { useRecoilValue } from "recoil";
+import { shiftState, getActiveRosterFromState } from "../../stores/shiftStore";
+import { activeRosterConflictsSelector } from "../../stores/assignmentConflictsStore";
+import { candidateNote, freeFirst } from "../../service/assignmentConflicts";
+import { ConflictIcon, candidateNoteText, conflictText } from "../schedule/ConflictIcon";
+import { useBackToClose } from "../../hooks/useBackToClose";
 
 interface ReassignSheetProps {
   postIndex: number;
@@ -24,6 +30,15 @@ export function ReassignSheet({
   onClose,
 }: ReassignSheetProps) {
   const { t } = useTranslation();
+  // Mounted only while open: the phone's back button closes the sheet instead of leaving the app.
+  useBackToClose(true, onClose);
+  const roster =getActiveRosterFromState(useRecoilValue(shiftState));
+  // This slot's own problem, spelled out (the roster row only shows the amber mark).
+  const slotConflict = useRecoilValue(activeRosterConflictsSelector).slots[postIndex]?.[hourIndex] ?? null;
+  // People already working this shift elsewhere, or unavailable for it, come after the free ones
+  // (still selectable: the manager may override on purpose).
+  const noteOf = (userId: string) => candidateNote(roster, userShiftData, userId, postIndex, hourIndex);
+  const ordered = freeFirst(userShiftData, (u) => noteOf(u.user.id));
   return (
     <div className="fixed inset-0 z-50 flex items-end" onClick={onClose}>
       {/* Backdrop */}
@@ -31,7 +46,7 @@ export function ReassignSheet({
 
       {/* Sheet */}
       <div
-        className="relative w-full bg-background rounded-t-2xl max-h-[70vh] flex flex-col animate-in slide-in-from-bottom duration-200"
+        className="relative mx-auto w-full max-w-2xl bg-background rounded-t-2xl max-h-[70vh] flex flex-col animate-in slide-in-from-bottom duration-200"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Drag handle */}
@@ -43,37 +58,36 @@ export function ReassignSheet({
         <div className="px-4 pb-3 border-b border-border flex-none">
           <p className="text-xs font-semibold text-muted-foreground mb-1 text-center">{t("updatePostAssignment")}</p>
           <h3 className="text-sm font-semibold">{postName}</h3>
-          <p className="text-xs text-muted-foreground" dir="ltr">{timeRange}</p>
+          <p className="text-xs text-muted-foreground">{timeRange}</p>
+          {slotConflict && (
+            <p data-testid="reassign-conflict" className="mt-1 flex items-center gap-1.5 text-xs text-amber-700 dark:text-amber-400">
+              <ConflictIcon conflict={slotConflict} />
+              <span>{conflictText(t, slotConflict)}</span>
+            </p>
+          )}
         </div>
 
         {/* Soldier list */}
         <div className="overflow-y-auto flex-1 px-2">
-          {userShiftData.map((userData) => {
-            const isAvailable = userData.constraints[postIndex]?.[hourIndex]?.availability ?? false;
+          {ordered.map((userData) => {
             const isCurrent = userData.user.id === currentUserId;
+            const note = candidateNoteText(t, noteOf(userData.user.id));
 
             return (
               <button
                 key={userData.user.id}
-                onClick={() => {
-                  if (isAvailable) onAssign(userData.user.id);
-                }}
-                disabled={!isAvailable}
+                onClick={() => onAssign(userData.user.id)}
                 className={`flex items-center justify-between w-full px-4 min-h-[52px] rounded-lg my-0.5 ${
-                  !isAvailable
-                    ? "opacity-40 cursor-not-allowed"
-                    : isCurrent
-                    ? "bg-primary/10"
-                    : "hover:bg-accent"
+                  isCurrent ? "bg-primary/10" : "hover:bg-accent"
                 }`}
               >
-                <div className="flex items-center gap-3">
-                  <span className={`text-sm ${isCurrent ? "font-semibold" : ""}`}>
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className={`text-sm truncate ${isCurrent ? "font-semibold" : ""}`}>
                     {userData.user.name}
                   </span>
-                  {!isAvailable && (
-                    <span className="text-[10px] text-muted-foreground bg-muted px-1.5 py-0.5 rounded">
-                      {t("unavailable")}
+                  {note && (
+                    <span data-testid="candidate-note" className="flex-none text-xs text-muted-foreground">
+                      {note}
                     </span>
                   )}
                 </div>
@@ -87,7 +101,7 @@ export function ReassignSheet({
         <div className="px-4 py-3 border-t border-border flex-none">
           <button
             onClick={() => onAssign(null)}
-            className="flex items-center justify-center gap-2 w-full min-h-[44px] rounded-md border border-border text-sm hover:bg-accent"
+            className="flex items-center justify-center gap-2 w-full min-h-[44px] rounded-control border border-border text-sm hover:bg-accent"
           >
             <IconX size={16} className="text-muted-foreground" />
             {t("unassign")}

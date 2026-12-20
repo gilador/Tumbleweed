@@ -52,7 +52,7 @@ export function ShiftInfoSettingsView({
   const shiftData = useRecoilValue(shiftState);
   const [, setShiftData] = useRecoilState(shiftState);
   const activeRoster = getActiveRosterFromState(shiftData);
-  const { levels, selectedLevel, setLevel, opHours } = useLevels();
+  const { levels, selectedLevel, currentLevel, setLevel, opHours } = useLevels();
   const { scheduleMode, startDate, switchTo7D, switchTo24H, updateStartDate } = useScheduleMode();
 
   const localStartTime = activeRoster.startTime || startHour;
@@ -170,7 +170,7 @@ export function ShiftInfoSettingsView({
             <span className="text-xs font-semibold text-muted-foreground">{t("scheduleMode", { defaultValue: "Schedule Mode" })}</span>
           </div>
           <div className="flex items-center gap-2">
-            <div className="flex bg-muted rounded-md overflow-hidden">
+            <div className="flex bg-muted rounded-control overflow-hidden">
               <button
                 className={`px-3 py-1 text-xs font-medium transition-colors ${scheduleMode === "24h" ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground"}`}
                 onClick={() => switchTo24H()}
@@ -230,9 +230,9 @@ export function ShiftInfoSettingsView({
           {/* Capacity indicator */}
           {selectedLevel && (
             <div className={`flex items-center gap-2 text-[10px] mt-1 ${selectedLevel.feasible ? "text-muted-foreground" : "text-red-500"}`}>
-              <span>{staffCount} {t("staff").toLowerCase()} {t("canCover", { defaultValue: "can cover" })} <span className="font-medium">{selectedLevel.availableSlots}</span> {t("assignments", { defaultValue: "assignments" }).toLowerCase()}</span>
+              <span>{t("capacityCovers", { staff: staffCount, capacity: selectedLevel.availableSlots })}</span>
               <span className="text-muted-foreground/50">|</span>
-              <span>{posts.length} {t("posts").toLowerCase()} × {selectedLevel.shifts} {t("shifts").toLowerCase()} = <span className="font-medium">{selectedLevel.neededSlots}</span> {t("assignmentsNeeded", { defaultValue: "assignments needed" })}</span>
+              <span>{t("capacityNeeded", { posts: posts.length, shifts: selectedLevel.shifts, needed: selectedLevel.neededSlots })}</span>
               {!selectedLevel.feasible && <span>⚠</span>}
             </div>
           )}
@@ -245,6 +245,7 @@ export function ShiftInfoSettingsView({
           <IntensityPanel
             levels={levels}
             selectedLevel={selectedLevel}
+            currentLevel={currentLevel}
             postsCount={posts.length}
             staffCount={staffCount}
             onLevelChange={intensity.requestLevelChange}

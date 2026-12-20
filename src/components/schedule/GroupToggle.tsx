@@ -37,7 +37,7 @@ export function GroupToggle({ value, onChange }: GroupToggleProps) {
   // type union meaningful while preserving the artifact's selector contract.
   return (
     <div
-      className="inline-flex items-center rounded-md border bg-background overflow-hidden"
+      className="inline-flex items-center rounded-control border bg-background overflow-hidden"
       role="group"
       aria-label={t("groupBy.timeAria")}
     >

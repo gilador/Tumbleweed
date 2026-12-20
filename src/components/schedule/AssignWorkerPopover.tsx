@@ -1,8 +1,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
+import { useRecoilValue } from "recoil";
 import { User } from "../../models";
 import { StaffAvatar } from "../StaffAvatar";
+import { shiftState, getActiveRosterFromState } from "../../stores/shiftStore";
+import { candidateNote, freeFirst, type CandidateNote } from "../../service/assignmentConflicts";
+import { candidateNoteText } from "./ConflictIcon";
 
 interface AssignWorkerPopoverProps {
   anchorEl: HTMLElement | null;
@@ -10,6 +14,15 @@ interface AssignWorkerPopoverProps {
   open: boolean;
   onSelect: (userId: string | null) => void;
   onClose: () => void;
+  /** Label of the clear option. Defaults to the "click to assign" text. */
+  unassignLabel?: string;
+  /** Hide the clear option (e.g. the cell is already empty). */
+  hideUnassign?: boolean;
+  /** Size the popover to the longest name (10rem to 16rem) instead of a fixed 16rem. */
+  fitContent?: boolean;
+  /** The cell being filled. With it, people already working this shift elsewhere or unavailable
+   *  for it get a short note and are listed after the free people (still selectable). */
+  slot?: { postIndex: number; shiftIndex: number } | null;
 }
 
 export function AssignWorkerPopover({
@@ -18,6 +31,10 @@ export function AssignWorkerPopover({
   open,
   onSelect,
   onClose,
+  unassignLabel,
+  hideUnassign = false,
+  fitContent = false,
+  slot = null,
 }: AssignWorkerPopoverProps) {
   const { t } = useTranslation();
   const popoverRef = useRef<HTMLDivElement>(null);
@@ -25,12 +42,24 @@ export function AssignWorkerPopover({
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   const [query, setQuery] = useState("");
   const [highlightedIdx, setHighlightedIdx] = useState(0);
+  const shift = useRecoilValue(shiftState);
+
+  // Per person: already at another position this shift, or unavailable for it (no slot: no notes).
+  const notes = useMemo(() => {
+    const map = new Map<string, CandidateNote>();
+    if (!open || !slot) return map;
+    const roster = getActiveRosterFromState(shift);
+    for (const u of users) {
+      map.set(u.id, candidateNote(roster, shift.userShiftData || [], u.id, slot.postIndex, slot.shiftIndex));
+    }
+    return map;
+  }, [open, slot?.postIndex, slot?.shiftIndex, shift, users]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return users;
-    return users.filter((u) => u.name.toLowerCase().includes(q));
-  }, [query, users]);
+    const matching = q ? users.filter((u) => u.name.toLowerCase().includes(q)) : users;
+    return freeFirst(matching, (u) => notes.get(u.id) ?? null);
+  }, [query, users, notes]);
 
   // Position next to the anchor element.
   useLayoutEffect(() => {
@@ -83,7 +112,8 @@ export function AssignWorkerPopover({
   }, [open, onClose]);
 
   // total list = unassign + filtered users
-  const total = filtered.length + 1;
+  const offset = hideUnassign ? 0 : 1;
+  const total = Math.max(filtered.length + offset, 1);
 
   const onInputKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "ArrowDown") {
@@ -99,13 +129,22 @@ export function AssignWorkerPopover({
   };
 
   const activateAt = (idx: number) => {
-    if (idx === 0) {
+    if (!hideUnassign && idx === 0) {
       onSelect(null);
       return;
     }
-    const u = filtered[idx - 1];
+    const u = filtered[idx - offset];
     if (u) onSelect(u.id);
   };
+
+  // Width from ALL users, not the filtered list, so the popover does not resize while typing.
+  // 4.5rem covers the avatar, the gap and the row padding.
+  // A note adds its length (plus a gap) to the row.
+  const longestName = users.reduce((max, u) => {
+    const note = candidateNoteText(t, notes.get(u.id) ?? null);
+    return Math.max(max, u.name.length + (note ? note.length + 2 : 0));
+  }, 0);
+  const fitWidth = `clamp(10rem, calc(${longestName}ch + 4.5rem), 16rem)`;
 
   if (!open) return null;
 
@@ -114,11 +153,12 @@ export function AssignWorkerPopover({
       ref={popoverRef}
       role="dialog"
       aria-label={t("contextMenu.assignWorker")}
-      className="fixed z-[1000] w-64 rounded-md border border-border bg-popover text-popover-foreground shadow-md py-1"
+      className={`fixed z-[1000] ${fitContent ? "" : "w-64 "}rounded-md border border-border bg-popover text-popover-foreground shadow-md py-1`}
       style={{
         left: pos?.left ?? 0,
         top: pos?.top ?? 0,
         visibility: pos ? "visible" : "hidden",
+        ...(fitContent ? { width: fitWidth } : {}),
       }}
     >
       <div className="px-2 py-1.5 border-b border-border">
@@ -128,7 +168,13 @@ export function AssignWorkerPopover({
           value={query}
           onChange={(e) => {
             setQuery(e.target.value);
-            setHighlightedIdx(0);
+            // Picker mode (custom clear label): once the user types, Enter
+            // should pick the first match, not clear the cell.
+            setHighlightedIdx(
+              unassignLabel !== undefined && !hideUnassign && e.target.value.trim()
+                ? 1
+                : 0
+            );
           }}
           onKeyDown={onInputKey}
           placeholder={t("contextMenu.assignWorker")}
@@ -136,6 +182,7 @@ export function AssignWorkerPopover({
         />
       </div>
       <ul className="max-h-64 overflow-y-auto py-1" role="listbox">
+        {!hideUnassign && (
         <li>
           <button
             type="button"
@@ -147,11 +194,13 @@ export function AssignWorkerPopover({
               highlightedIdx === 0 ? "bg-muted" : "hover:bg-muted"
             }`}
           >
-            — {t("clickToAssign")}
+            {unassignLabel ?? <>— {t("clickToAssign")}</>}
           </button>
         </li>
+        )}
         {filtered.map((u, i) => {
-          const idx = i + 1;
+          const idx = i + offset;
+          const noteText = candidateNoteText(t, notes.get(u.id) ?? null);
           return (
             <li key={u.id}>
               <button
@@ -166,6 +215,14 @@ export function AssignWorkerPopover({
               >
                 <StaffAvatar size="sm" id={u.id} name={u.name} />
                 <span className="truncate">{u.name}</span>
+                {noteText && (
+                  <span
+                    data-testid="candidate-note"
+                    className="ms-auto flex-none max-w-[55%] truncate text-xs text-muted-foreground"
+                  >
+                    {noteText}
+                  </span>
+                )}
               </button>
             </li>
           );

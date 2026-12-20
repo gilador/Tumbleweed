@@ -14,6 +14,8 @@ import {
   cancelMultiSelectAction,
 } from "../stores/selectionStore";
 import { trackEvent } from "../lib/analytics";
+import { useIsMobile } from "../hooks/useIsMobile";
+import { useBackToClose } from "../hooks/useBackToClose";
 
 interface BulkSelectionBarProps {
   kind: MultiSelectKind;
@@ -22,6 +24,25 @@ interface BulkSelectionBarProps {
   onBulkDelete: (ids: string[]) => void;
   inline?: boolean;
   onExitComplete?: () => void;
+  /**
+   * Quiet one-line bar of text actions: count, All, Delete, then an icon-only cancel.
+   */
+  compact?: boolean;
+  /**
+   * compact only: the line sits at the bottom of a box. Opacity-only animations (nothing
+   * moves vertically) and the buttons ignore clicks for the first 400ms after it appears.
+   */
+  footer?: boolean;
+}
+
+const FOOTER_CLICK_GUARD_MS = 400;
+
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
 }
 
 export function BulkSelectionBar({
@@ -31,6 +52,8 @@ export function BulkSelectionBar({
   onBulkDelete,
   inline = false,
   onExitComplete,
+  compact = false,
+  footer = false,
 }: BulkSelectionBarProps) {
   const { t } = useTranslation();
   const {
@@ -41,6 +64,9 @@ export function BulkSelectionBar({
     setSelectedStaffId,
   } = useMultiSelect();
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  // Phone shell: the back button closes the delete confirmation instead of leaving the app.
+  const inPhoneShell = useIsMobile();
+  useBackToClose(isDeleteDialogOpen, () => setIsDeleteDialogOpen(false), inPhoneShell);
 
   const inThisMulti = multiSelectKind === kind && multiSelected !== null;
   const checkedIds: string[] = inThisMulti ? Array.from(multiSelected) : [];
@@ -55,6 +81,27 @@ export function BulkSelectionBar({
       lastLiveStateRef.current = { count: checkedIds.length, allChecked };
     }
   }, [inThisMulti, checkedIds.length, allChecked]);
+
+  const isFooter = footer && compact;
+  const [clickGuard, setClickGuard] = useState(isFooter && isVisible);
+  useEffect(() => {
+    if (!isFooter || !isVisible) {
+      setClickGuard(false);
+      return;
+    }
+    setClickGuard(true);
+    const timer = setTimeout(() => setClickGuard(false), FOOTER_CLICK_GUARD_MS);
+    return () => clearTimeout(timer);
+  }, [isFooter, isVisible]);
+
+  // Reduced motion: no animationend will fire, so unmount right away.
+  const exitingNow = !inThisMulti;
+  useEffect(() => {
+    if (isFooter && isVisible && exitingNow && prefersReducedMotion()) {
+      setIsVisible(false);
+      onExitComplete?.();
+    }
+  }, [isFooter, isVisible, exitingNow, onExitComplete]);
 
   if (!isVisible) return null;
 
@@ -116,49 +163,85 @@ export function BulkSelectionBar({
     : "text-xs opacity-85";
 
   const actionButtonClass = inline
-    ? "bg-foreground/10 hover:bg-foreground/20 text-foreground h-[20px] px-2 rounded text-[11px] font-medium inline-flex items-center gap-1"
-    : "bg-foreground/10 hover:bg-foreground/20 text-foreground px-2.5 py-1.5 rounded-md text-xs font-medium inline-flex items-center gap-1.5";
+    ? "bg-foreground/10 hover:bg-foreground/20 text-foreground h-[20px] px-3 rounded-control text-[11px] font-medium inline-flex items-center gap-1"
+    : "bg-foreground/10 hover:bg-foreground/20 text-foreground px-3 py-1.5 rounded-control text-xs font-medium inline-flex items-center gap-1.5";
 
   const deleteButtonClass = inline
-    ? "bg-destructive hover:brightness-110 text-destructive-foreground h-[20px] px-2 rounded text-[11px] font-semibold inline-flex items-center disabled:opacity-50"
-    : "bg-destructive hover:brightness-110 text-destructive-foreground px-2.5 py-1.5 rounded-md text-xs font-semibold inline-flex items-center disabled:opacity-50";
+    ? "bg-destructive hover:brightness-110 text-destructive-foreground h-[20px] px-3 rounded-control text-[11px] font-semibold inline-flex items-center disabled:opacity-50"
+    : "bg-destructive hover:brightness-110 text-destructive-foreground px-3 py-1.5 rounded-control text-xs font-semibold inline-flex items-center disabled:opacity-50";
 
   const iconSize = inline ? 12 : 13;
 
+  const onAnimationEnd = () => {
+    if (isExiting) {
+      setIsVisible(false);
+      onExitComplete?.();
+    }
+  };
+
   return (
     <>
+      {compact ? (
+        <div
+          className={`flex items-center gap-0.5 h-6 min-w-0 text-xs ${
+            isFooter
+              ? `motion-reduce:animate-none ${isExiting ? "animate-fade-out pointer-events-none" : "animate-fade-in"}${clickGuard ? " pointer-events-none" : ""}`
+              : animationCls
+          }`}
+          role="region"
+          aria-label={t("nSelected", { count: displayCount })}
+          data-testid="bulk-text-line"
+          onAnimationEnd={onAnimationEnd}
+        >
+          <span className="font-medium text-foreground whitespace-nowrap tabular-nums">{t("nSelected", { count: displayCount })}</span>
+          {!displayAllChecked && (
+            <button type="button" onClick={handleSelectAll} data-testid="bulk-select-all"
+              className="h-6 px-1.5 rounded-control text-muted-foreground hover:text-foreground hover:bg-accent whitespace-nowrap">
+              {t("selectAllShort")}
+            </button>
+          )}
+          <button type="button" onClick={() => setIsDeleteDialogOpen(true)} disabled={displayCount === 0}
+            aria-label={t("deleteCount", { count: displayCount })} data-testid="bulk-delete"
+            className="h-6 px-1.5 rounded-control font-medium text-red-600 dark:text-red-400 hover:bg-red-500/10 disabled:opacity-50 whitespace-nowrap">
+            {t("delete")}
+          </button>
+          <span className="flex-1" />
+          <button type="button" onClick={handleCancel} aria-label={t("cancelSelection")} title={t("cancel")}
+            className="h-6 w-6 flex-none inline-flex items-center justify-center rounded-control text-muted-foreground hover:text-foreground hover:bg-accent">
+            <IconX size={14} />
+          </button>
+        </div>
+      ) : (
       <div
         className={rootClass}
         role="region"
         aria-label={t("nSelected", { count: displayCount })}
-        onAnimationEnd={() => {
-          if (isExiting) {
-            setIsVisible(false);
-            onExitComplete?.();
-          }
-        }}
+        onAnimationEnd={onAnimationEnd}
       >
         <span className={countPillClass}>
           {displayCount}
         </span>
-        <span className={labelClass}>{t("nSelected", { count: displayCount })}</span>
+        <span className={`${labelClass} flex-none whitespace-nowrap`}>{t("nSelected", { count: displayCount })}</span>
         <span className="flex-1" />
+        {/* One line always: the long select-all label truncates; delete and cancel never wrap. */}
         <button
           type="button"
           onClick={handleSelectAll}
-          className={actionButtonClass}
+          className={`${actionButtonClass} min-w-0`}
         >
-          {displayAllChecked
-            ? kind === "staff"
-              ? t("deselectAllUsers")
-              : t("deselectAllPosts")
-            : t("selectAll")}
+          <span className="truncate">
+            {displayAllChecked
+              ? kind === "staff"
+                ? t("deselectAllUsers")
+                : t("deselectAllPosts")
+              : t("selectAll")}
+          </span>
         </button>
         <button
           type="button"
           onClick={() => setIsDeleteDialogOpen(true)}
           disabled={displayCount === 0}
-          className={deleteButtonClass}
+          className={`${deleteButtonClass} flex-none whitespace-nowrap`}
         >
           {t("deleteCount", { count: displayCount })}
         </button>
@@ -166,12 +249,13 @@ export function BulkSelectionBar({
           type="button"
           onClick={handleCancel}
           aria-label={t("cancelSelection")}
-          className={actionButtonClass}
+          className={`${actionButtonClass} flex-none whitespace-nowrap`}
         >
           <IconX size={iconSize} />
           {t("cancel")}
         </button>
       </div>
+      )}
       <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
         <DialogContent>
           <DialogHeader>
@@ -179,7 +263,7 @@ export function BulkSelectionBar({
           </DialogHeader>
           <div className="flex flex-col gap-4">
             <p className="text-muted-foreground">{t("onceDeletedNoUndo")}</p>
-            <div className="flex justify-end gap-2">
+            <div className="flex justify-start gap-2">
               <Button
                 variant="outline"
                 size="sm"

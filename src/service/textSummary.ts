@@ -1,5 +1,5 @@
 import type { UniqueString, UserShiftData } from "../models";
-import { getDaySlice, getDisplayTime } from "./weeklyScheduleUtils";
+import { getDaySlice, getDisplayTime, getShiftEndTime } from "./weeklyScheduleUtils";
 import { getDayLabel, getTodayISO } from "./dayLabelUtils";
 
 interface TextSummaryOptions {
@@ -33,8 +33,8 @@ function getTimeRange(
 ): string {
   const rawStart = hours[hourIndex]?.value || "";
   const start = isWeekly ? getDisplayTime(rawStart) : rawStart;
-  const rawEnd = hourIndex + 1 < hours.length ? hours[hourIndex + 1].value : endTime;
-  const end = isWeekly ? getDisplayTime(rawEnd) : rawEnd;
+  // a day's last shift ends at the roster's end time, not at the next day's first start
+  const end = getShiftEndTime(hours, hourIndex, endTime);
   return `${start}-${end}`;
 }
 

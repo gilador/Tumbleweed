@@ -52,7 +52,7 @@ describe("Filter chip active state — dark grey, not primary near-black", () =>
 
   it("GroupToggle container retains its border-wrapped flex row", () => {
     expect(GROUP_TOGGLE).toMatch(
-      /className="inline-flex items-center rounded-md border bg-background overflow-hidden"/
+      /className="inline-flex items-center rounded-control border bg-background overflow-hidden"/
     );
   });
 

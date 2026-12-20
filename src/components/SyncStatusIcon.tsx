@@ -7,9 +7,12 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { LAST_LOCAL_SAVE_KEY, LAST_CLOUD_SAVE_KEY, DRIVE_ROSTER_CHECKSUM_KEY, computeChecksum } from "../lib/localStorageUtils";
+import { LAST_LOCAL_SAVE_KEY, LAST_CLOUD_SAVE_KEY } from "../lib/localStorageUtils";
 import { shiftState } from "../stores/shiftStore";
+import { useSyncChecksums } from "../hooks/useSyncChecksums";
 import { CloudSyncContext, TriggerSyncContext, ShowDrivePromptContext } from "../App";
+import { DriveFileSyncContext, type FileSyncState } from "../lib/driveSyncContext";
+import { deriveSync, type DerivedSync } from "../service/driveSync/fileState";
 import { useAuth, isGoogleAuthAvailable } from "../lib/auth";
 import { useIsMobile } from "../hooks/useIsMobile";
 
@@ -42,30 +45,30 @@ function shortChecksum(full: string | null): string {
   return full.substring(0, 7);
 }
 
-function SyncTimestamps() {
+function SyncTimestamps({
+  currentChecksum,
+  localChecksum,
+  now,
+}: {
+  currentChecksum: string | null;
+  localChecksum: string | null;
+  now: string;
+}) {
   const { t } = useTranslation();
   const { isAuthenticated } = useAuth();
   const cloudSyncStatus = useContext(CloudSyncContext);
   const showDrivePrompt = useContext(ShowDrivePromptContext);
   const formatRelative = useFormatRelative();
-  const recoil = useRecoilValue(shiftState);
-  const [currentChecksum, setCurrentChecksum] = useState<string | null>(null);
-
-  useEffect(() => {
-    const { syncStatus, ...persistable } = recoil;
-    computeChecksum(persistable).then(setCurrentChecksum);
-  }, [recoil]);
+  const fileSync = useContext(DriveFileSyncContext);
 
   const localSave = localStorage.getItem(LAST_LOCAL_SAVE_KEY);
   const cloudSave = localStorage.getItem(LAST_CLOUD_SAVE_KEY);
-  const localChecksum = localStorage.getItem("tumbleweed-local-checksum");
-  const cloudChecksum = localStorage.getItem(DRIVE_ROSTER_CHECKSUM_KEY);
 
   let cloudDisplay: React.ReactNode;
   if (!isAuthenticated) {
-    cloudDisplay = <span className="text-muted-foreground/60">{t("notSynced")}</span>;
+    cloudDisplay = <div>{t("cloudSync")}: <span className="text-muted-foreground/60">{t("notSynced")}</span></div>;
   } else if (cloudSyncStatus === "permission-error") {
-    cloudDisplay = (
+    cloudDisplay = <div>{t("cloudSync")}: {(
       <span className="text-red-500">
         {t("permissionError")}
         <button
@@ -76,20 +79,45 @@ function SyncTimestamps() {
           <IconExternalLink size={12} />
         </button>
       </span>
-    );
+    )}</div>;
   } else {
-    cloudDisplay = <span dir="ltr">({shortChecksum(cloudChecksum)}) {formatRelative(cloudSave)}</span>;
+    // Each roster has its own Drive file, and the staff list its own: the open roster's and the staff list's state.
+    cloudDisplay = (
+      <>
+        <div>{t("cloudSync")}: <span dir="ltr">{formatRelative(cloudSave)}</span></div>
+        <div className="ps-2">{t("syncThisRoster")}: {t(FILE_STATE_LABEL[fileSync.activeRoster])}</div>
+        <div className="ps-2">{t("syncStaffList")}: {t(FILE_STATE_LABEL[fileSync.team])}</div>
+        {/* Drive files the last sync skipped (unreadable, or from a newer app version) */}
+        {(fileSync.problems ?? []).map((p) => (
+          <div key={p.key} className="ps-2 text-amber-600">
+            {t(
+              p.kind === "newer-version" ? "syncProblemNewer" : p.kind === "old-app-writing" ? "syncProblemOldApp" : "syncProblemUnreadable",
+              { file: p.name?.trim() || p.fileName }
+            )}
+          </div>
+        ))}
+      </>
+    );
   }
 
   return (
     <div className="text-xs space-y-0.5">
       <div>{t("lastSync")}</div>
-      <div>{t("currentState")}: <span dir="ltr">({shortChecksum(currentChecksum)}) {formatRelative(new Date().toISOString())}</span></div>
+      <div>{t("currentState")}: <span dir="ltr">({shortChecksum(currentChecksum)}) {formatRelative(now)}</span></div>
       <div>{t("localSync")}: <span dir="ltr">({shortChecksum(localChecksum)}) {formatRelative(localSave)}</span></div>
-      <div>{t("cloudSync")}: {cloudDisplay}</div>
+      {cloudDisplay}
     </div>
   );
 }
+
+const FILE_STATE_LABEL: Record<FileSyncState, string> = {
+  idle: "notSynced",
+  syncing: "syncStateSyncing",
+  synced: "syncStateSynced",
+  pending: "syncStatePending",
+  conflict: "syncStateConflict",
+  error: "syncStateError",
+};
 
 const COLORS = {
   green: "#16a34a",
@@ -97,40 +125,13 @@ const COLORS = {
   red: "#dc2626",
 } as const;
 
-type DerivedSync = "out-of-sync" | "half" | "full" | "drive-error";
-
-function useDerivedSync(): { sync: DerivedSync; animating: boolean } {
-  const recoil = useRecoilValue(shiftState);
+function useDerivedSync(savedLocally: boolean | null): { sync: DerivedSync; animating: boolean } {
   const { isAuthenticated } = useAuth();
   const cloudSyncStatus = useContext(CloudSyncContext);
-  const [currentChecksum, setCurrentChecksum] = useState<string | null>(null);
+  const fileSync = useContext(DriveFileSyncContext);
 
-  useEffect(() => {
-    const { syncStatus, ...persistable } = recoil;
-    computeChecksum(persistable).then(setCurrentChecksum);
-  }, [recoil]);
-
-  const localChecksum = localStorage.getItem("tumbleweed-local-checksum");
-  const cloudChecksum = localStorage.getItem(DRIVE_ROSTER_CHECKSUM_KEY);
-
-  // Drive error takes priority
-  if (cloudSyncStatus === "error" || cloudSyncStatus === "permission-error" || cloudSyncStatus === "token-expired") {
-    return { sync: "drive-error", animating: false };
-  }
-
-  // If not authenticated, cloud checksum is stale — treat as not synced
-  const effectiveCloudChecksum = isAuthenticated ? cloudChecksum : null;
-
-  let sync: DerivedSync;
-  if (!currentChecksum || !localChecksum || currentChecksum !== localChecksum) {
-    sync = "out-of-sync";
-  } else if (!effectiveCloudChecksum || localChecksum !== effectiveCloudChecksum) {
-    sync = "half";
-  } else {
-    sync = "full";
-  }
-
-  return { sync, animating: cloudSyncStatus === "syncing" };
+  const sync = deriveSync({ savedLocally, isAuthenticated, cloudSyncStatus, fileSync });
+  return { sync, animating: sync !== "drive-error" && cloudSyncStatus === "syncing" };
 }
 
 function SyncCircleIcon({ size, sync, animating }: {
@@ -206,21 +207,37 @@ interface SyncStatusIconProps {
   size?: number;
 }
 
-export function SyncStatusIcon({ size = 18 }: SyncStatusIconProps) {
-  const isMobile = useIsMobile();
-  const { sync, animating } = useDerivedSync();
-
-  if (isMobile) {
-    return <MobileSyncPopover size={size} sync={sync} animating={animating} />;
-  }
-
-  return <DesktopSyncIcon size={size} sync={sync} animating={animating} />;
+/** While the tooltip or popover is open, the "current" clock ticks. Closed, it stays still. */
+function useNowWhileOpen(open: boolean): string {
+  const [now, setNow] = useState(() => new Date().toISOString());
+  useEffect(() => {
+    if (!open) return;
+    setNow(new Date().toISOString());
+    const id = setInterval(() => setNow(new Date().toISOString()), 1000);
+    return () => clearInterval(id);
+  }, [open]);
+  return now;
 }
 
-function DesktopSyncIcon({ size, sync, animating }: {
+export function SyncStatusIcon({ size = 18 }: SyncStatusIconProps) {
+  const isMobile = useIsMobile();
+  // One result for the icon and the tooltip. A second hook in the tooltip never finished.
+  const checksums = useSyncChecksums();
+  const { sync, animating } = useDerivedSync(checksums.savedLocally);
+
+  if (isMobile) {
+    return <MobileSyncPopover size={size} sync={sync} animating={animating} current={checksums.current} saved={checksums.saved} />;
+  }
+
+  return <DesktopSyncIcon size={size} sync={sync} animating={animating} current={checksums.current} saved={checksums.saved} />;
+}
+
+function DesktopSyncIcon({ size, sync, animating, current, saved }: {
   size: number;
   sync: DerivedSync;
   animating: boolean;
+  current: string | null;
+  saved: string | null;
 }) {
   const { t } = useTranslation();
   const { isAuthenticated } = useAuth();
@@ -228,9 +245,11 @@ function DesktopSyncIcon({ size, sync, animating }: {
   const showDrivePrompt = useContext(ShowDrivePromptContext);
   const recoil = useRecoilValue(shiftState);
   const isOptimized = !!recoil.optimizationSignature;
+  const [open, setOpen] = useState(false);
+  const now = useNowWhileOpen(open);
 
   return (
-    <Tooltip>
+    <Tooltip open={open} onOpenChange={setOpen}>
       <TooltipTrigger asChild>
         <button
           onClick={() => (isGoogleAuthAvailable && (!isAuthenticated || sync === "drive-error")) ? showDrivePrompt?.() : triggerSync?.()}
@@ -245,7 +264,7 @@ function DesktopSyncIcon({ size, sync, animating }: {
         {isOptimized && (
           <p className="text-xs font-medium mb-1">{t("hintOptimized")}</p>
         )}
-        <SyncTimestamps />
+        <SyncTimestamps currentChecksum={current} localChecksum={saved} now={now} />
         {isGoogleAuthAvailable && (!isAuthenticated || sync === "drive-error") && (
           <p className="text-xs text-primary mt-1">{t("drivePromptConnect")}</p>
         )}
@@ -254,10 +273,12 @@ function DesktopSyncIcon({ size, sync, animating }: {
   );
 }
 
-function MobileSyncPopover({ size, sync, animating }: {
+function MobileSyncPopover({ size, sync, animating, current, saved }: {
   size: number;
   sync: DerivedSync;
   animating: boolean;
+  current: string | null;
+  saved: string | null;
 }) {
   const { t } = useTranslation();
   const { isAuthenticated } = useAuth();
@@ -266,6 +287,7 @@ function MobileSyncPopover({ size, sync, animating }: {
   const recoil = useRecoilValue(shiftState);
   const isOptimized = !!recoil.optimizationSignature;
   const [open, setOpen] = useState(false);
+  const now = useNowWhileOpen(open);
   const popoverRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -297,13 +319,13 @@ function MobileSyncPopover({ size, sync, animating }: {
           {isOptimized && (
             <p className="text-xs font-medium">{t("hintOptimized")}</p>
           )}
-          <SyncTimestamps />
+          <SyncTimestamps currentChecksum={current} localChecksum={saved} now={now} />
           <div className="flex items-center gap-2 text-xs font-medium">
             {(isAuthenticated || !isGoogleAuthAvailable) ? (
               <button
                 onClick={handleSync}
                 disabled={animating}
-                className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-muted hover:bg-accent text-primary disabled:opacity-50 active:scale-95 transition-all"
+                className="flex items-center gap-1.5 px-3 py-1 rounded-control bg-muted hover:bg-accent text-primary disabled:opacity-50 active:scale-95 transition-all"
               >
                 <IconRefresh size={14} className={animating ? "animate-spin" : ""} />
                 {t("syncNow")}
@@ -311,7 +333,7 @@ function MobileSyncPopover({ size, sync, animating }: {
             ) : (
               <button
                 onClick={() => { showDrivePrompt?.(); setOpen(false); }}
-                className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-muted hover:bg-accent text-primary active:scale-95 transition-all"
+                className="flex items-center gap-1.5 px-3 py-1 rounded-control bg-muted hover:bg-accent text-primary active:scale-95 transition-all"
               >
                 <IconBrandGoogleDrive size={14} />
                 {t("drivePromptConnect")}

@@ -1,0 +1,57 @@
+{
+ "roster": "7d",
+ "waiting": {
+  "forms": [
+   {
+    "form": "assign",
+    "who": [
+     {
+      "said": "noa"
+     }
+    ],
+    "where": [
+     {
+      "said": "gate"
+     }
+    ],
+    "when": [
+     {
+      "days": [
+       {
+        "from": "sunday",
+        "to": "thursday"
+       }
+      ],
+      "shifts": [
+       "morning"
+      ],
+      "from": null,
+      "until": null
+     }
+    ],
+    "except": []
+   }
+  ]
+ },
+ "text": "yes but change it",
+ "forms": {
+  "forms": [
+   {
+    "form": "clarify",
+    "said": "yes but change it",
+    "why": "which_action"
+   }
+  ],
+  "about_card": "edit"
+ },
+ "answers": [],
+ "response": {
+  "kind": "question",
+  "reason": "which_action",
+  "answer_mode": "free_text",
+  "choices": [],
+  "said": "yes but change it",
+  "waiting_card": "kept",
+  "tied_to": "edit"
+ }
+}

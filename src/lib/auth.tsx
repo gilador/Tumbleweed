@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect, useCallback, useRef, type ReactNode } from "react";
-import { setGoogleAccessToken, clearGoogleAccessToken, hasGoogleDriveAccess } from "./googleDrive";
+import { setGoogleAccessToken, clearGoogleDriveOnSignOut, hasGoogleDriveAccess } from "./googleDrive";
+import { loadGis } from "./gisLoader";
 
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID ?? "";
 export const isGoogleAuthAvailable = !!GOOGLE_CLIENT_ID;
@@ -24,9 +25,12 @@ declare namespace google.accounts.oauth2 {
     client_id: string;
     scope: string;
     callback: (response: TokenResponse) => void;
+    error_callback?: (error: { type: string; message?: string }) => void;
   }): TokenClient;
   function revoke(token: string, callback: () => void): void;
 }
+
+type GisOAuth2 = typeof google.accounts.oauth2;
 
 interface GoogleUser {
   name: string;
@@ -50,21 +54,15 @@ const AuthContext = createContext<AuthContextValue>({
   signOut: () => {},
 });
 
-// Load the Google Identity Services script
-function loadGisScript(): Promise<void> {
-  return new Promise((resolve, reject) => {
-    if (document.getElementById("gis-script")) {
-      resolve();
-      return;
-    }
-    const script = document.createElement("script");
-    script.id = "gis-script";
-    script.src = "https://accounts.google.com/gsi/client";
-    script.async = true;
-    script.onload = () => resolve();
-    script.onerror = () => reject(new Error("Failed to load Google Identity Services"));
-    document.head.appendChild(script);
-  });
+/**
+ * Fired on window when a sign-in attempt ends without a token. A successful sign-in is announced by
+ * the "storage-token-renewed" event (see setGoogleAccessToken).
+ */
+export const SIGN_IN_FAILED_EVENT = "google-sign-in-failed";
+export type SignInFailure = "cancelled" | "failed";
+
+function notifySignInFailed(reason: SignInFailure) {
+  window.dispatchEvent(new CustomEvent<SignInFailure>(SIGN_IN_FAILED_EVENT, { detail: reason }));
 }
 
 // Fetch user profile using the access token
@@ -87,7 +85,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   });
 
   const tokenClientRef = useRef<google.accounts.oauth2.TokenClient | null>(null);
-  const gisReadyRef = useRef(false);
+  const gisRef = useRef<GisOAuth2 | null>(null);
 
   // Listen for token changes from other tabs (popup/redirect login)
   useEffect(() => {
@@ -127,17 +125,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("storage-token-renewed", handleTokenRenewed);
   }, [user]);
 
-  // Initialize GIS on mount
-  useEffect(() => {
+  // Initialize GIS on mount: once the script has really loaded (lib/gisLoader: one shared load,
+  // waits for the global; null when blocked or offline). The token client is made once.
+  const ensureClient = useCallback(() => {
     if (!GOOGLE_CLIENT_ID) return;
-
-    loadGisScript().then(() => {
-      tokenClientRef.current = google.accounts.oauth2.initTokenClient({
+    void loadGis().then((api) => {
+      if (!api || tokenClientRef.current) return;
+      const oauth2 = api as unknown as GisOAuth2;
+      gisRef.current = oauth2;
+      tokenClientRef.current = oauth2.initTokenClient({
         client_id: GOOGLE_CLIENT_ID,
         scope: SCOPES,
         callback: async (response: google.accounts.oauth2.TokenResponse) => {
           if (response.error) {
             console.error("Google OAuth error:", response.error);
+            notifySignInFailed(response.error === "access_denied" ? "cancelled" : "failed");
             return;
           }
           const accessToken = response.access_token;
@@ -150,29 +152,40 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             console.error("Failed to fetch profile:", err);
           }
         },
+        // The popup was closed or could not open: no token is coming.
+        error_callback: (error) => {
+          notifySignInFailed(error.type === "popup_closed" ? "cancelled" : "failed");
+        },
       });
-      gisReadyRef.current = true;
     });
   }, []);
+
+  useEffect(() => {
+    ensureClient();
+  }, [ensureClient]);
 
   const signInWithGoogle = useCallback(() => {
     if (!GOOGLE_CLIENT_ID) {
       console.warn("VITE_GOOGLE_CLIENT_ID is not configured — Google sign-in unavailable");
       return;
     }
-    if (!gisReadyRef.current || !tokenClientRef.current) {
-      console.error("Google Identity Services not ready");
+    if (!tokenClientRef.current) {
+      // Still loading, or the script could not be loaded (blocked / offline): try loading again.
+      console.warn("Google Identity Services not ready: sign-in unavailable for now");
+      notifySignInFailed("failed");
+      ensureClient();
       return;
     }
     tokenClientRef.current.requestAccessToken();
-  }, []);
+  }, [ensureClient]);
 
   const signOut = useCallback(() => {
     const token = localStorage.getItem(ACCESS_TOKEN_KEY);
     if (token) {
-      google.accounts.oauth2.revoke(token, () => {});
+      // Only when the script is loaded (never a "google is not defined" error).
+      gisRef.current?.revoke(token, () => {});
     }
-    clearGoogleAccessToken();
+    clearGoogleDriveOnSignOut();
     localStorage.removeItem(USER_PROFILE_KEY);
     setUser(null);
   }, []);

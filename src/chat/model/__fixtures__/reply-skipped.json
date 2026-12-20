@@ -1,0 +1,193 @@
+{
+ "roster": "7d",
+ "text": "put dawn on kitchen all week except friday",
+ "forms": {
+  "forms": [
+   {
+    "form": "assign",
+    "who": [
+     {
+      "said": "dawn"
+     }
+    ],
+    "where": [
+     {
+      "said": "kitchen"
+     }
+    ],
+    "when": [],
+    "except": [
+     {
+      "days": [
+       "friday"
+      ],
+      "shifts": "all",
+      "from": null,
+      "until": null
+     }
+    ]
+   }
+  ]
+ },
+ "answers": [],
+ "response": {
+  "kind": "card",
+  "changes": [
+   {
+    "op": "set_cell",
+    "post": "post_kitchen",
+    "day": "sunday",
+    "shift": "06:00",
+    "person": "u_dawn"
+   },
+   {
+    "op": "set_cell",
+    "post": "post_kitchen",
+    "day": "sunday",
+    "shift": "14:00",
+    "person": "u_dawn"
+   },
+   {
+    "op": "set_cell",
+    "post": "post_kitchen",
+    "day": "sunday",
+    "shift": "22:00",
+    "person": "u_dawn"
+   },
+   {
+    "op": "set_cell",
+    "post": "post_kitchen",
+    "day": "monday",
+    "shift": "06:00",
+    "person": "u_dawn"
+   },
+   {
+    "op": "set_cell",
+    "post": "post_kitchen",
+    "day": "monday",
+    "shift": "14:00",
+    "person": "u_dawn"
+   },
+   {
+    "op": "set_cell",
+    "post": "post_kitchen",
+    "day": "monday",
+    "shift": "22:00",
+    "person": "u_dawn"
+   },
+   {
+    "op": "set_cell",
+    "post": "post_kitchen",
+    "day": "tuesday",
+    "shift": "06:00",
+    "person": "u_dawn"
+   },
+   {
+    "op": "set_cell",
+    "post": "post_kitchen",
+    "day": "tuesday",
+    "shift": "14:00",
+    "person": "u_dawn"
+   },
+   {
+    "op": "set_cell",
+    "post": "post_kitchen",
+    "day": "tuesday",
+    "shift": "22:00",
+    "person": "u_dawn"
+   },
+   {
+    "op": "set_cell",
+    "post": "post_kitchen",
+    "day": "wednesday",
+    "shift": "06:00",
+    "person": "u_dawn"
+   },
+   {
+    "op": "set_cell",
+    "post": "post_kitchen",
+    "day": "wednesday",
+    "shift": "14:00",
+    "person": "u_dawn"
+   },
+   {
+    "op": "set_cell",
+    "post": "post_kitchen",
+    "day": "wednesday",
+    "shift": "22:00",
+    "person": "u_dawn"
+   },
+   {
+    "op": "set_cell",
+    "post": "post_kitchen",
+    "day": "thursday",
+    "shift": "06:00",
+    "person": "u_dawn"
+   },
+   {
+    "op": "set_cell",
+    "post": "post_kitchen",
+    "day": "thursday",
+    "shift": "14:00",
+    "person": "u_dawn"
+   },
+   {
+    "op": "set_cell",
+    "post": "post_kitchen",
+    "day": "thursday",
+    "shift": "22:00",
+    "person": "u_dawn"
+   },
+   {
+    "op": "set_cell",
+    "post": "post_kitchen",
+    "day": "saturday",
+    "shift": "06:00",
+    "person": "u_dawn"
+   },
+   {
+    "op": "set_cell",
+    "post": "post_kitchen",
+    "day": "saturday",
+    "shift": "14:00",
+    "person": "u_dawn"
+   },
+   {
+    "op": "set_cell",
+    "post": "post_kitchen",
+    "day": "saturday",
+    "shift": "22:00",
+    "person": "u_dawn"
+   }
+  ],
+  "notes": [
+   {
+    "key": "skipped",
+    "people": [
+     "u_dawn"
+    ],
+    "posts": [
+     "post_kitchen"
+    ],
+    "cells": [
+     {
+      "day": "friday",
+      "shift": "06:00"
+     },
+     {
+      "day": "friday",
+      "shift": "14:00"
+     },
+     {
+      "day": "friday",
+      "shift": "22:00"
+     }
+    ]
+   }
+  ],
+  "not_done": [],
+  "blocked": [],
+  "confirmable": true,
+  "answers": []
+ }
+}

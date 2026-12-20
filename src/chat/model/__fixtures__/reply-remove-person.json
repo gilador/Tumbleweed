@@ -1,0 +1,29 @@
+{
+ "roster": "7d",
+ "text": "remove daniel",
+ "forms": {
+  "forms": [
+   {
+    "form": "remove_person",
+    "name": {
+     "said": "daniel"
+    }
+   }
+  ]
+ },
+ "answers": [],
+ "response": {
+  "kind": "card",
+  "changes": [
+   {
+    "op": "remove_person",
+    "person": "u_daniel"
+   }
+  ],
+  "notes": [],
+  "not_done": [],
+  "blocked": [],
+  "confirmable": true,
+  "answers": []
+ }
+}

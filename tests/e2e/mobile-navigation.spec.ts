@@ -27,7 +27,7 @@ test.describe("Mobile Navigation", () => {
   test("settings tab is the default tab", async ({ page }) => {
     await waitForMobileApp(page);
     await expect(
-      page.getByRole("heading", { name: /^Operation Hours$/ })
+      page.getByRole("heading", { name: /^Operating Range$/ })
     ).toBeVisible();
     await expect(
       page.getByRole("heading", { name: /^Posts$/ })
@@ -68,7 +68,7 @@ test.describe("Mobile Navigation", () => {
 
     await nav.getByRole("button", { name: "Posts" }).click();
     await expect(
-      page.getByRole("heading", { name: /^Operation Hours$/ })
+      page.getByRole("heading", { name: /^Operating Range$/ })
     ).toBeVisible();
   });
 });

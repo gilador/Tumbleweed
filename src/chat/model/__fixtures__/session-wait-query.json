@@ -1,0 +1,160 @@
+{
+ "roster": "7d",
+ "waiting": {
+  "forms": [
+   {
+    "form": "assign",
+    "who": [
+     {
+      "said": "noa"
+     }
+    ],
+    "where": [
+     {
+      "said": "gate"
+     }
+    ],
+    "when": [
+     {
+      "days": [
+       {
+        "from": "sunday",
+        "to": "thursday"
+       }
+      ],
+      "shifts": [
+       "morning"
+      ],
+      "from": null,
+      "until": null
+     }
+    ],
+    "except": []
+   }
+  ]
+ },
+ "text": "who is free on friday",
+ "forms": {
+  "forms": [
+   {
+    "form": "query",
+    "kind": "who_is_free",
+    "when": [
+     {
+      "days": [
+       "friday"
+      ],
+      "shifts": "all",
+      "from": null,
+      "until": null
+     }
+    ]
+   }
+  ]
+ },
+ "answers": [],
+ "response": {
+  "kind": "answer",
+  "answers": [
+   {
+    "query": "who_is_free",
+    "on": "roster",
+    "rows": [
+     {
+      "post": null,
+      "day": "friday",
+      "shift": "06:00",
+      "person": "u_noa"
+     },
+     {
+      "post": null,
+      "day": "friday",
+      "shift": "06:00",
+      "person": "u_daniel"
+     },
+     {
+      "post": null,
+      "day": "friday",
+      "shift": "06:00",
+      "person": "u_jonathan"
+     },
+     {
+      "post": null,
+      "day": "friday",
+      "shift": "06:00",
+      "person": "u_emmanuel"
+     },
+     {
+      "post": null,
+      "day": "friday",
+      "shift": "06:00",
+      "person": "u_dawn"
+     },
+     {
+      "post": null,
+      "day": "friday",
+      "shift": "14:00",
+      "person": "u_noa"
+     },
+     {
+      "post": null,
+      "day": "friday",
+      "shift": "14:00",
+      "person": "u_daniel"
+     },
+     {
+      "post": null,
+      "day": "friday",
+      "shift": "14:00",
+      "person": "u_jonathan"
+     },
+     {
+      "post": null,
+      "day": "friday",
+      "shift": "14:00",
+      "person": "u_emmanuel"
+     },
+     {
+      "post": null,
+      "day": "friday",
+      "shift": "14:00",
+      "person": "u_dawn"
+     },
+     {
+      "post": null,
+      "day": "friday",
+      "shift": "22:00",
+      "person": "u_noa"
+     },
+     {
+      "post": null,
+      "day": "friday",
+      "shift": "22:00",
+      "person": "u_daniel"
+     },
+     {
+      "post": null,
+      "day": "friday",
+      "shift": "22:00",
+      "person": "u_jonathan"
+     },
+     {
+      "post": null,
+      "day": "friday",
+      "shift": "22:00",
+      "person": "u_emmanuel"
+     },
+     {
+      "post": null,
+      "day": "friday",
+      "shift": "22:00",
+      "person": "u_dawn"
+     }
+    ]
+   }
+  ],
+  "notes": [],
+  "not_done": [],
+  "waiting_card": "kept"
+ }
+}

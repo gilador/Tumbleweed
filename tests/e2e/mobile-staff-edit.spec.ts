@@ -5,11 +5,13 @@ test.use({ ...devices["Pixel 7"] });
 
 // Group C — Mobile staff name editing. Re-authored after the
 // fix-mobile-staff-item-align-with-desktop-multiselect change: the inline
-// pencil button is gone. Rename is now entered via a long-press (≥500 ms)
-// on the leading name span (`[data-longpress-zone="name"]`). The inline
+// pencil button is gone. Rename is entered via a long-press (≥500 ms)
+// anywhere on a staff row (the name text is just a convenient target). The inline
 // input still surfaces as `[data-testid="edit-staff-name-input"]` with the
 // current name pre-filled; Enter saves, Escape cancels, the trailing check
 // button also saves.
+
+const NAME = "button.flex-1 > span";
 
 const navigateToStaff = async (page: Page) => {
   await page
@@ -20,9 +22,7 @@ const navigateToStaff = async (page: Page) => {
 };
 
 async function longPressOnName(page: Page, rowLocator: string) {
-  const nameSpan = page
-    .locator(`${rowLocator} [data-longpress-zone="name"]`)
-    .first();
+  const nameSpan = page.locator(`${rowLocator} ${NAME}`).first();
   await expect(nameSpan).toBeVisible();
   const box = await nameSpan.boundingBox();
   expect(box).not.toBeNull();
@@ -53,7 +53,7 @@ test.describe("Mobile Staff Name Editing (long-press)", () => {
   }) => {
     const firstRow = page.locator(ROW).first();
     const originalName = (
-      await firstRow.locator('[data-longpress-zone="name"]').first().textContent()
+      await firstRow.locator(NAME).first().textContent()
     )?.trim();
     expect(originalName).toBeTruthy();
 
@@ -78,7 +78,7 @@ test.describe("Mobile Staff Name Editing (long-press)", () => {
   test("pressing Escape cancels edit without saving", async ({ page }) => {
     const firstRow = page.locator(ROW).first();
     const originalName = (
-      await firstRow.locator('[data-longpress-zone="name"]').first().textContent()
+      await firstRow.locator(NAME).first().textContent()
     )?.trim();
     expect(originalName).toBeTruthy();
 
@@ -89,6 +89,16 @@ test.describe("Mobile Staff Name Editing (long-press)", () => {
     await expect(input).toHaveCount(0);
     await expect(firstRow.getByText(originalName!)).toBeVisible();
     await expect(firstRow.getByText("ShouldNotPersist")).toHaveCount(0);
+  });
+
+  test("edit row offers save, cancel and delete with accessible names", async ({
+    page,
+  }) => {
+    await longPressOnName(page, ROW);
+    const firstRow = page.locator(ROW).first();
+    await expect(firstRow.getByRole("button", { name: "Save" })).toBeVisible();
+    await expect(firstRow.getByRole("button", { name: "Cancel" })).toBeVisible();
+    await expect(page.locator('[data-testid="edit-staff-delete"]')).toBeVisible();
   });
 
   test("pressing Enter saves the edit", async ({ page }) => {
@@ -137,5 +147,27 @@ test.describe("Mobile Staff Name Editing — Hebrew RTL", () => {
       document.documentElement.getAttribute("dir")
     );
     expect(dir).toBe("rtl");
+  });
+});
+
+test.describe("Mobile Staff Name Editing — long-press anywhere", () => {
+  test.beforeEach(async ({ page }) => {
+    await installInitScript(page);
+    await waitForMobileApp(page);
+    await navigateToStaff(page);
+  });
+
+  test("long-press on the chevron side of a row opens inline edit", async ({
+    page,
+  }) => {
+    const box = await page.locator(ROW).first().boundingBox();
+    expect(box).not.toBeNull();
+    await page.mouse.move(box!.x + box!.width * 0.85, box!.y + box!.height / 2);
+    await page.mouse.down();
+    await page.waitForTimeout(700);
+    await page.mouse.up();
+    await expect(
+      page.locator('[data-testid="edit-staff-name-input"]')
+    ).toBeVisible();
   });
 });

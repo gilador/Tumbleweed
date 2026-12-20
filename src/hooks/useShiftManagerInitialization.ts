@@ -1,21 +1,25 @@
 import { useEffect } from "react";
 import { useRecoilState } from "recoil";
-import { shiftState, PersistedShiftData, isLegacyFormat, migrateLegacyState } from "../stores/shiftStore";
+import { shiftState, type PersistedShiftData, type ShiftState } from "../stores/shiftStore";
+import { migrateSavedState, NewerSavedDataError } from "../service/stateMigrations";
 import {
   loadStateFromLocalStorage,
+  backupUnreadableRoster,
   LOCAL_STORAGE_KEY,
 } from "../lib/localStorageUtils";
-import { UserShiftData, RosterState } from "../models";
 import {
   defaultPosts,
   OPERATION_START_TIME,
   OPERATION_END_TIME,
   MINIMUM_REST_TIME,
 } from "../constants/shiftManagerConstants";
-import {
-  generateDynamicHours,
-  getDefaultConstraints,
-} from "../service/shiftManagerUtils";
+import { generateDynamicHours } from "../service/shiftManagerUtils";
+import { hydrateSavedShiftState } from "../service/hydrateShiftState";
+import { buildDefaultShiftData, fallbackAfterFailedLoad } from "../service/defaultShiftState";
+import { getLocalLoadState, newLocalDataId, noteUnreadableBackup, setLocalLoadState } from "../lib/localLoadState";
+import { getLastLocalSave, noteLocalSave } from "../lib/localSaveEvents";
+import { markNonUserWrite } from "../lib/persistentStorage";
+import { persistedPart } from "../stores/persistenceHold";
 
 export function useShiftManagerInitialization() {
   const [recoilState, setRecoilState] = useRecoilState(shiftState);
@@ -55,16 +59,9 @@ export function useShiftManagerInitialization() {
           MINIMUM_REST_TIME
         );
 
-        // Detect and migrate legacy format
+        // Legacy shapes become version 1 here; a newer schemaVersion throws (service/stateMigrations).
         let savedData: PersistedShiftData | null = null;
-        if (rawSavedData) {
-          if (isLegacyFormat(rawSavedData)) {
-            console.log("[ShiftManager] Detected legacy format, migrating...");
-            savedData = migrateLegacyState(rawSavedData);
-          } else if (rawSavedData.rosters) {
-            savedData = rawSavedData as PersistedShiftData;
-          }
-        }
+        if (rawSavedData) savedData = migrateSavedState(rawSavedData);
 
         if (savedData && savedData.hasInitialized) {
           console.log(
@@ -72,102 +69,61 @@ export function useShiftManagerInitialization() {
             savedData
           );
 
-          const activeRoster = savedData.rosters.find(
-            (r) => r.id === savedData!.activeRosterId
-          ) ?? savedData.rosters[0];
+          const hydrated = hydrateSavedShiftState(savedData, dynamicHours);
 
-          const savedHours = activeRoster?.hours || [];
-          const hoursToUse = savedHours.length > 0 ? savedHours : dynamicHours;
-
-          // Fix user constraints to have consistent hourIDs matching saved hours
-          const adjustedUserShiftData = (savedData.userShiftData || []).map(
-            (userData) => {
-              const updatedConstraints = (activeRoster?.posts || []).map(
-                (post, postIndex) => {
-                  return hoursToUse.map((hour, hourIndex) => {
-                    const existingConstraint =
-                      userData.constraints?.[postIndex]?.[hourIndex];
-                    return {
-                      postID: post.id,
-                      hourID: hour.id,
-                      availability: existingConstraint?.availability ?? true,
-                    };
-                  });
-                }
-              );
-
-              return {
-                ...userData,
-                constraints: updatedConstraints,
-                constraintsByRoster: userData.constraintsByRoster || {
-                  [savedData!.activeRosterId]: updatedConstraints,
-                },
-              };
-            }
-          );
-
-          setRecoilState((prev) => ({
-            ...prev,
-            rosters: savedData!.rosters,
-            activeRosterId: savedData!.activeRosterId,
-            userShiftData: adjustedUserShiftData,
-            hasInitialized: true,
-            syncStatus: "syncing",
-            selectedShiftCount: savedData!.selectedShiftCount ?? null,
-            optimizationSignature: savedData!.optimizationSignature ?? null,
-          }));
+          let loaded: ShiftState | null = null;
+          setRecoilState((prev) => {
+            const next: ShiftState = {
+              ...prev,
+              ...savedData,
+              ...hydrated,
+              // names this device's local store for Drive sync (lib/localLoadState); kept once saved
+              localDataId: savedData!.localDataId ?? newLocalDataId(),
+              hasInitialized: true,
+              syncStatus: "syncing",
+            };
+            loaded = next;
+            // Writing the loaded roster back is not the user's edit (lib/persistentStorage).
+            return markNonUserWrite(next);
+          });
+          // The sync icon's "saved locally" half reads this in-memory marker. A load is already
+          // saved: seed it from the persisted part just put in place. Not on a fresh, failed, or
+          // newer/unreadable load (those branches do not call this).
+          if (loaded) noteLocalSave(persistedPart(loaded));
+          setLocalLoadState("loaded");
         } else {
-          // 3. No saved data, so set default workers and initial assignments
-          const defaultRosterId = "default-roster";
-          const defaultRoster: RosterState = {
-            id: defaultRosterId,
-            name: "",
-            posts: defaultPosts,
-            hours: dynamicHours,
-            assignments: defaultPosts.map(() => dynamicHours.map(() => null)),
-            manuallyEditedSlots: {},
-            customCellDisplayNames: {},
-            scheduleMode: "24h",
-            startTime: "08:00",
-            endTime: "18:00",
-            startDate: null,
-            cachedWeeklyState: null,
-          };
-
-          const defaultWorkers: UserShiftData[] = [
-            {
-              user: { id: "worker-2", name: "עובד 2" },
-              constraints: getDefaultConstraints(defaultPosts, dynamicHours),
-              constraintsByRoster: {
-                [defaultRosterId]: getDefaultConstraints(defaultPosts, dynamicHours),
-              },
-              totalAssignments: 0,
-            },
-            {
-              user: { id: "worker-1", name: "עובד 1" },
-              constraints: getDefaultConstraints(defaultPosts, dynamicHours),
-              constraintsByRoster: {
-                [defaultRosterId]: getDefaultConstraints(defaultPosts, dynamicHours),
-              },
-              totalAssignments: 0,
-            },
-          ];
-
-          setRecoilState({
-            rosters: [defaultRoster],
-            activeRosterId: defaultRosterId,
-            userShiftData: defaultWorkers,
+          // 3. No saved data, so set default workers and initial assignments (service/defaultShiftState)
+          const fresh: ShiftState = {
+            ...buildDefaultShiftData(dynamicHours),
+            localDataId: newLocalDataId(),
             hasInitialized: true,
             syncStatus: "syncing",
             selectedShiftCount: null,
             optimizationSignature: null,
-          });
+          };
+          setRecoilState(markNonUserWrite(fresh));
+          setLocalLoadState("fresh");
         }
       } catch (error) {
+        if (error instanceof NewerSavedDataError) {
+          if (error.reason === "malformed") setLocalLoadState("malformed");
+          else setLocalLoadState("newer");
+          // The setup above set "syncing". This screen is not a sync: leave the idle status.
+          if (isMounted.current) {
+            setRecoilState((prev) => ({ ...prev, syncStatus: "idle" }));
+          }
+          return;
+        }
         console.error(
           "[ShiftManager useEffect] setupInitialData: Error during initial data setup:",
           error
         );
+        // The fallback below is not the user's data: Drive sync stays off, and nothing is saved over
+        // the unreadable record until a copy of it is kept (lib/localLoadState, stores/shiftStore).
+        setLocalLoadState("failed");
+        void backupUnreadableRoster()
+          .catch(() => "failed" as const)
+          .then((result) => noteUnreadableBackup(result));
         if (isMounted.current) {
           // Generate fallback hours for error case
           const fallbackHours = generateDynamicHours(
@@ -177,33 +133,18 @@ export function useShiftManagerInitialization() {
             2, // default bootstrap creates 2 workers
             MINIMUM_REST_TIME
           );
-          const fallbackRoster: RosterState = {
-            id: "fallback-roster",
-            name: "",
-            posts: defaultPosts,
-            hours: fallbackHours,
-            assignments: defaultPosts.map(() => fallbackHours.map(() => null)),
-            manuallyEditedSlots: {},
-            customCellDisplayNames: {},
-            scheduleMode: "24h",
-            startTime: "08:00",
-            endTime: "18:00",
-            startDate: null,
-            cachedWeeklyState: null,
-          };
-
-          setRecoilState((prev) => ({
-            ...prev,
-            rosters: prev.rosters.length > 0 ? prev.rosters : [fallbackRoster],
-            activeRosterId: prev.activeRosterId || fallbackRoster.id,
-            hasInitialized: true,
-            syncStatus: "out-of-sync",
-          }));
+          // The same default roster and people as a fresh install (service/defaultShiftState).
+          setRecoilState((prev) => fallbackAfterFailedLoad(prev, fallbackHours));
         }
       }
     };
 
-    if (!recoilState.hasInitialized) {
+    if (recoilState.hasInitialized) {
+      // Hot reload clears the marker while the loaded state stays. Seed again only for a real load.
+      if (getLastLocalSave() === null && getLocalLoadState() === "loaded") {
+        noteLocalSave(persistedPart(recoilState));
+      }
+    } else {
       setupInitialData();
     }
 

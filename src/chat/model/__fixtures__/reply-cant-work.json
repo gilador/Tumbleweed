@@ -1,0 +1,110 @@
+{
+ "roster": "7d",
+ "text": "noa can't work friday",
+ "forms": {
+  "forms": [
+   {
+    "form": "cant_work",
+    "who": [
+     {
+      "said": "noa"
+     }
+    ],
+    "when": [
+     {
+      "days": [
+       "friday"
+      ],
+      "shifts": "all",
+      "from": null,
+      "until": null
+     }
+    ],
+    "except": []
+   }
+  ]
+ },
+ "answers": [],
+ "response": {
+  "kind": "card",
+  "changes": [
+   {
+    "op": "set_availability",
+    "person": "u_noa",
+    "post": "post_gate",
+    "day": "friday",
+    "shift": "06:00",
+    "available": false
+   },
+   {
+    "op": "set_availability",
+    "person": "u_noa",
+    "post": "post_gate",
+    "day": "friday",
+    "shift": "14:00",
+    "available": false
+   },
+   {
+    "op": "set_availability",
+    "person": "u_noa",
+    "post": "post_gate",
+    "day": "friday",
+    "shift": "22:00",
+    "available": false
+   },
+   {
+    "op": "set_availability",
+    "person": "u_noa",
+    "post": "post_kitchen",
+    "day": "friday",
+    "shift": "06:00",
+    "available": false
+   },
+   {
+    "op": "set_availability",
+    "person": "u_noa",
+    "post": "post_kitchen",
+    "day": "friday",
+    "shift": "14:00",
+    "available": false
+   },
+   {
+    "op": "set_availability",
+    "person": "u_noa",
+    "post": "post_kitchen",
+    "day": "friday",
+    "shift": "22:00",
+    "available": false
+   },
+   {
+    "op": "set_availability",
+    "person": "u_noa",
+    "post": "post_tower",
+    "day": "friday",
+    "shift": "06:00",
+    "available": false
+   },
+   {
+    "op": "set_availability",
+    "person": "u_noa",
+    "post": "post_tower",
+    "day": "friday",
+    "shift": "14:00",
+    "available": false
+   },
+   {
+    "op": "set_availability",
+    "person": "u_noa",
+    "post": "post_tower",
+    "day": "friday",
+    "shift": "22:00",
+    "available": false
+   }
+  ],
+  "notes": [],
+  "not_done": [],
+  "blocked": [],
+  "confirmable": true,
+  "answers": []
+ }
+}

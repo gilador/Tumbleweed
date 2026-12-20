@@ -1,0 +1,145 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import type { EngineStatus } from "../model/engineTypes";
+import { en, he } from "../model/strings";
+
+let mockStatus: EngineStatus = { phase: "idle" };
+let mockEngine: object | null = null;
+
+jest.mock("react-i18next", () => ({
+  useTranslation: () => ({ t: (k: string) => ({ "chat.placeholder": "Write a request", "chat.send": "Send", "chat.title": "Assistant" })[k] ?? k, i18n: { language: "en" } }),
+}));
+jest.mock("../model/useFreeTextMode", () => ({
+  useFreeTextMode: () => ({ mode: "model", available: true, engine: mockEngine, status: mockStatus, retry: () => {}, setMode: () => {} }),
+}));
+jest.mock("../useChatSession", () => ({
+  useChatSession: () => ({ messages: [], send: () => {}, choose: () => {}, decide: () => {}, busy: false }),
+}));
+
+import ChatPanel, { EngineStatusView } from "../ChatPanel";
+
+const card = (status: EngineStatus, T = en) =>
+  renderToStaticMarkup(<EngineStatusView status={status} engine={null} onRetry={() => {}} onDownloadAnyway={() => {}} T={T} />);
+const MB = 1024 * 1024;
+
+describe("model loading card", () => {
+  it("idle: spinner, title, indeterminate bar, no progressbar", () => {
+    const html = card({ phase: "idle" });
+    expect(html).toContain('data-testid="chat-model-status"');
+    expect(html).toContain('data-phase="idle"');
+    expect(html).toContain("Getting the model ready…");
+    expect(html).toContain("animate-spin");
+    expect(html).toContain("motion-reduce:animate-none");
+    expect(html).toContain('data-testid="chat-model-indeterminate"');
+    expect(html).not.toContain('role="progressbar"');
+    expect(html).toContain('role="status" aria-live="polite"');
+  });
+  it("starting: title and the write-soon note", () => {
+    const html = card({ phase: "starting" });
+    expect(html).toContain('data-phase="starting"');
+    expect(html).toContain("Getting the model ready…");
+    expect(html).toContain("You can write in a moment");
+    expect(html).toContain("chat-model-indeterminate");
+  });
+  it("downloading with total: percent, determinate bar, megabytes note", () => {
+    const html = card({ phase: "downloading", loadedBytes: 430 * MB, totalBytes: 1000 * MB });
+    expect(html).toContain('data-phase="downloading"');
+    expect(html).toContain("Downloading the model… 43%");
+    expect(html).toContain('role="progressbar"');
+    expect(html).toContain(`aria-valuenow="${430 * MB}"`);
+    expect(html).toContain("width:43%");
+    expect(html).not.toContain("chat-model-indeterminate");
+    expect(html).toContain("430 of 1,000 MB · one-time download, kept on this device");
+  });
+  it("downloading without total: megabytes, indeterminate bar", () => {
+    const html = card({ phase: "downloading", loadedBytes: 120 * MB, totalBytes: 0 });
+    expect(html).toContain("Downloading the model… 120 MB");
+    expect(html).not.toContain("%");
+    expect(html).not.toContain('role="progressbar"');
+    expect(html).toContain("chat-model-indeterminate");
+  });
+  it("an update does not use the first-download wording", () => {
+    const html = card({ phase: "downloading", loadedBytes: 430 * MB, totalBytes: 1000 * MB, updating: true });
+    expect(html).toContain("Updating the assistant (43%)");
+    expect(html).not.toContain("Downloading the model");
+    expect(html).not.toContain("one-time download");
+    expect(html).toContain('role="progressbar"');
+    const heHtml = card({ phase: "downloading", loadedBytes: 430 * MB, totalBytes: 1000 * MB, updating: true }, he);
+    expect(heHtml).toContain("מעדכן את העוזר (43%)");
+    expect(heHtml).not.toContain("מוריד את המודל");
+  });
+  it("data saver on an update tells the user the assistant needs a download", () => {
+    const html = card({ phase: "needsDownload" });
+    expect(html).toContain("Data saver is on. The assistant needs a 1.1 GB download.");
+    expect(html).toContain('data-phase="needsDownload"');
+    expect(html).toContain('data-testid="chat-model-retry"');
+    expect(html).toContain('data-testid="chat-model-download"');
+    expect(html).toContain("Download anyway");
+    const heHtml = card({ phase: "needsDownload" }, he);
+    expect(heHtml).toContain("חיסכון בנתונים פועל. העוזר צריך הורדה של 1.1 GB.");
+    expect(heHtml).toContain("להוריד בכל זאת");
+  });
+  it("Hebrew texts", () => {
+    expect(card({ phase: "downloading", loadedBytes: 430 * MB, totalBytes: 1000 * MB }, he)).toContain("מוריד את המודל… 43%");
+    expect(card({ phase: "downloading", loadedBytes: 430 * MB, totalBytes: 1000 * MB }, he)).toContain("430 מתוך 1,000 מגה-בייט · הורדה חד-פעמית, נשמרת במכשיר");
+    expect(card({ phase: "starting" }, he)).toContain("מכין את המודל…");
+    expect(card({ phase: "starting" }, he)).toContain("עוד רגע אפשר לכתוב");
+    expect(he.loadingPlaceholder).toBe("המודל נטען…");
+    expect(Object.keys(he).sort()).toEqual(Object.keys(en).sort());
+  });
+  it("ready and error keep their old markup", () => {
+    const ready = card({ phase: "ready" });
+    expect(ready).toContain("text-xs text-muted-foreground");
+    expect(ready).not.toContain("data-phase");
+    const err = card({ phase: "error", message: "boom" });
+    expect(err).toContain("The model could not be loaded: boom");
+    expect(err).toContain('data-testid="chat-model-retry"');
+    expect(err).not.toContain("animate-spin");
+  });
+});
+
+describe("composer while the model loads", () => {
+  const panel = () => renderToStaticMarkup(<ChatPanel variant="column" framed={false} showTitle={false} />);
+  const sendTag = (html: string) => html.match(/<button[^>]*data-testid="chat-send"[^>]*>/)?.[0] ?? "";
+  const inputTag = (html: string) => html.match(/<input[^>]*data-testid="chat-input"[^>]*>/)?.[0] ?? "";
+
+  for (const status of [{ phase: "idle" }, { phase: "starting" }, { phase: "downloading", loadedBytes: 1, totalBytes: 10 }] as EngineStatus[]) {
+    it(`${status.phase}: send disabled, loading placeholder, card shown`, () => {
+      mockStatus = status;
+      mockEngine = null;
+      const html = panel();
+      expect(sendTag(html)).toContain('disabled=""');
+      expect(inputTag(html)).toContain('placeholder="The model is loading…"');
+      expect(inputTag(html)).not.toContain('disabled=""');
+      expect(html).toContain(`data-phase="${status.phase}"`);
+    });
+  }
+  it("canSend also requires the model not to be loading (source)", () => {
+    const src = require("fs").readFileSync(require("path").join(__dirname, "..", "ChatPanel.tsx"), "utf8") as string;
+    expect(src).toContain('const modelLoading = model && free.status.phase !== "ready" && free.status.phase !== "error" && free.status.phase !== "needsDownload";');
+    expect(src).toContain('!(model && !free.engine) && !modelLoading && free.status.phase !== "needsDownload";');
+  });
+  it("ready: normal placeholder, no card", () => {
+    mockStatus = { phase: "ready" };
+    mockEngine = {};
+    const html = panel();
+    expect(inputTag(html)).toContain('placeholder="Write a request"');
+    expect(html).not.toContain("chat-model-status");
+  });
+  it("needs a download: send stays off, and the sentence is not the loading placeholder", () => {
+    mockStatus = { phase: "needsDownload" };
+    mockEngine = {};
+    const html = panel();
+    expect(sendTag(html)).toContain('disabled=""');
+    expect(inputTag(html)).not.toContain("The model is loading");
+    expect(html).toContain("Data saver is on. The assistant needs a 1.1 GB download.");
+    expect(html).toContain('data-testid="chat-model-retry"');
+    expect(html).toContain('data-testid="chat-model-download"');
+  });
+  it("error: normal placeholder, retry row", () => {
+    mockStatus = { phase: "error", message: "boom" };
+    mockEngine = null;
+    const html = panel();
+    expect(inputTag(html)).toContain('placeholder="Write a request"');
+    expect(html).toContain("chat-model-retry");
+  });
+});

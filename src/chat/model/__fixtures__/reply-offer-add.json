@@ -1,0 +1,46 @@
+{
+ "roster": "7d",
+ "text": "put ami on kitchen monday afternoon",
+ "forms": {
+  "forms": [
+   {
+    "form": "assign",
+    "who": [
+     {
+      "said": "ami"
+     }
+    ],
+    "where": [
+     {
+      "said": "kitchen"
+     }
+    ],
+    "when": [
+     {
+      "days": [
+       "monday"
+      ],
+      "shifts": [
+       "afternoon"
+      ],
+      "from": null,
+      "until": null
+     }
+    ],
+    "except": []
+   }
+  ]
+ },
+ "answers": [],
+ "response": {
+  "kind": "question",
+  "reason": "offer_add",
+  "answer_mode": "choices",
+  "choices": [
+   {
+    "create": "Ami"
+   }
+  ],
+  "said": "ami"
+ }
+}

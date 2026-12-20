@@ -1,0 +1,66 @@
+{
+ "roster": "7d",
+ "text": "put ami on kitchen monday afternoon",
+ "forms": {
+  "forms": [
+   {
+    "form": "assign",
+    "who": [
+     {
+      "said": "ami"
+     }
+    ],
+    "where": [
+     {
+      "said": "kitchen"
+     }
+    ],
+    "when": [
+     {
+      "days": [
+       "monday"
+      ],
+      "shifts": [
+       "afternoon"
+      ],
+      "from": null,
+      "until": null
+     }
+    ],
+    "except": []
+   }
+  ]
+ },
+ "answers": [
+  {
+   "reason": "offer_add",
+   "said": "ami",
+   "choice": {
+    "type": "create",
+    "name": "Ami"
+   }
+  }
+ ],
+ "response": {
+  "kind": "card",
+  "changes": [
+   {
+    "op": "add_person",
+    "key": "new:Ami",
+    "name": "Ami"
+   },
+   {
+    "op": "set_cell",
+    "post": "post_kitchen",
+    "day": "monday",
+    "shift": "14:00",
+    "person": "new:Ami"
+   }
+  ],
+  "notes": [],
+  "not_done": [],
+  "blocked": [],
+  "confirmable": true,
+  "answers": []
+ }
+}

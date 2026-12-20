@@ -32,7 +32,7 @@ test.describe("Action hint reflects infeasible state", () => {
 
     // Wait for the hint to settle.
     const runOptimizerHint = page.getByText(
-      "Click the optimize button to generate assignments"
+      'Press "Find a schedule" to create assignments'
     );
     const overCapacityHint = page.getByText(/Not enough staff/i);
 
@@ -51,7 +51,7 @@ test.describe("Action hint reflects infeasible state", () => {
     const hasOverCapacity = await overCapacityHint.isVisible().catch(() => false);
     expect(
       !hasRunOptimizer || hasOverCapacity,
-      `When config is infeasible, should not show "Click the optimize button". hasRunOptimizer=${hasRunOptimizer}, hasOverCapacity=${hasOverCapacity}`
+      `When config is infeasible, should not show "Press Find a schedule". hasRunOptimizer=${hasRunOptimizer}, hasOverCapacity=${hasOverCapacity}`
     ).toBe(true);
   });
 
@@ -62,7 +62,7 @@ test.describe("Action hint reflects infeasible state", () => {
 
     // Default: 2 staff, 2 posts — feasible. Should show the run-optimizer hint.
     await expect(
-      page.getByText("Click the optimize button to generate assignments")
+      page.getByText('Press "Find a schedule" to create assignments')
     ).toBeVisible({ timeout: 5000 });
   });
 });

@@ -1,0 +1,75 @@
+{
+ "roster": "7d",
+ "text": "noa and dawn on gate and kitchen tuesday afternoon",
+ "forms": {
+  "forms": [
+   {
+    "form": "clarify",
+    "said": "noa and dawn on gate and kitchen",
+    "why": "pairing",
+    "who": [
+     {
+      "said": "noa"
+     },
+     {
+      "said": "dawn"
+     }
+    ],
+    "where": [
+     {
+      "said": "gate"
+     },
+     {
+      "said": "kitchen"
+     }
+    ],
+    "when": [
+     {
+      "days": [
+       "tuesday"
+      ],
+      "shifts": [
+       "afternoon"
+      ],
+      "from": null,
+      "until": null
+     }
+    ],
+    "except": []
+   }
+  ]
+ },
+ "answers": [],
+ "response": {
+  "kind": "question",
+  "reason": "pairing",
+  "answer_mode": "choices",
+  "choices": [
+   {
+    "pair": [
+     {
+      "person": "u_noa",
+      "post": "post_gate"
+     },
+     {
+      "person": "u_dawn",
+      "post": "post_kitchen"
+     }
+    ]
+   },
+   {
+    "pair": [
+     {
+      "person": "u_noa",
+      "post": "post_kitchen"
+     },
+     {
+      "person": "u_dawn",
+      "post": "post_gate"
+     }
+    ]
+   }
+  ],
+  "said": "noa and dawn on gate and kitchen"
+ }
+}

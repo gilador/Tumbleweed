@@ -3,13 +3,13 @@ import { installInitScript, waitForMobileApp } from "./helpers";
 
 test.use({ ...devices["Pixel 7"] });
 
-// Schedule Mode card has buttons "24H" / "7D". When 7D is active a date input
+// Operating Range card has buttons "24H" / "7D". When 7D is active a date input
 // (input[type="date"]) appears under "Starting date".
 
 function scheduleModeCard(page: Page) {
   return page
     .locator(".rounded-lg.border")
-    .filter({ has: page.getByRole("heading", { name: /^Schedule Mode$/ }) });
+    .filter({ has: page.getByRole("heading", { name: /^Operating Range$/ }) });
 }
 
 test.describe("Mobile Weekly Roster", () => {

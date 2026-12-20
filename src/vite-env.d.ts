@@ -1,6 +1,19 @@
 /// <reference types="vite/client" />
 
+declare module "virtual:pwa-register" {
+  export function registerSW(options?: {
+    onNeedRefresh?: () => void;
+    onRegisteredSW?: (swScriptUrl: string, registration: ServiceWorkerRegistration | undefined) => void;
+  }): (reloadPage?: boolean) => Promise<void>;
+}
+
 declare const APP_VERSION: string;
+/** package.json version, defined in vite.config.ts. */
+declare const __APP_VERSION__: string;
+/** Short git commit of this build, or "unknown" when git could not be read. */
+declare const __BUILD_ID__: string;
+/** true in builds made with VITE_COI=1 (cross-origin isolation through the service worker) */
+declare const __COI_BUILD__: boolean;
 
 declare module "*.png" {
   const value: string;

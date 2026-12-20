@@ -4,7 +4,7 @@ import type { RosterState, UserShiftData } from "@/models";
 import { getDaySlice, getDisplayTime } from "@/service/weeklyScheduleUtils";
 import { getDayLabel, getTodayISO } from "@/service/dayLabelUtils";
 import { registerFonts } from "./registerFonts";
-import { processRtl, shapeHebrew } from "./rtlText";
+import { keepTextVisual, processRtl, shapeHebrew, withFontSafeMarks } from "./rtlText";
 
 interface StaffPdfOptions {
   staffName: string;
@@ -75,10 +75,13 @@ function getAssignmentsForStaff(
 export async function generateStaffPdf(options: StaffPdfOptions): Promise<Blob> {
   const { staffName, staffId, rosters, locale } = options;
   const isRtl = locale.startsWith("he");
-  const shape = (text: string) => (isRtl ? processRtl(text) : shapeHebrew(text));
+  const shape = (text: string) =>
+    isRtl ? processRtl(withFontSafeMarks(text)) : shapeHebrew(withFontSafeMarks(text));
 
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
   await registerFonts(doc);
+  // shape() already returns visual order; stop jsPDF from reordering it a second time
+  keepTextVisual(doc);
 
   const fontName = "NotoSans";
 

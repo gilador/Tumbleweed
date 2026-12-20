@@ -28,9 +28,17 @@ export function setGoogleAccessToken(token: string): void {
 
 export function clearGoogleAccessToken(): void {
   localStorage.removeItem("tumbleweed_google_access_token");
-  cachedFolderId = null;
+  // A 401 must not forget a folder this page already resolved. The name search
+  // can lag after create, and dropping the id made the retry create a second
+  // root. The in-flight resolve stays shared. Per-file ids still drop.
+  // Sign-out uses clearGoogleDriveOnSignOut, which also drops the folder id.
   cachedFileIds.clear();
-  folderInitPromise = null;
+}
+
+/** Explicit sign-out. Drops the folder id so the next account cannot reuse it. A 401 must not call this. */
+export function clearGoogleDriveOnSignOut(): void {
+  cachedFolderId = null;
+  clearGoogleAccessToken();
 }
 
 export function hasGoogleDriveAccess(): boolean {
@@ -67,49 +75,95 @@ async function driveRequest(url: string, options: RequestInit = {}): Promise<Res
 
 let folderInitPromise: Promise<string> | null = null;
 
-async function findFolderByName(name: string): Promise<string | null> {
+const FOLDER_MIME = "application/vnd.google-apps.folder";
+
+interface DriveFolder {
+  id: string;
+  createdTime?: string;
+}
+
+/** Oldest createdTime, then smaller id. A missing time sorts last. */
+function isOlderFolder(a: DriveFolder, b: DriveFolder): boolean {
+  const ta = a.createdTime ?? "";
+  const tb = b.createdTime ?? "";
+  if (ta !== tb) {
+    if (!ta) return false;
+    if (!tb) return true;
+    return ta < tb;
+  }
+  return a.id < b.id;
+}
+
+function pickOldest(files: DriveFolder[]): DriveFolder | null {
+  let best: DriveFolder | null = null;
+  for (const file of files) {
+    if (!file?.id) continue;
+    if (!best || isOlderFolder(file, best)) best = file;
+  }
+  return best;
+}
+
+async function listFolders(name: string): Promise<DriveFolder[]> {
   const searchRes = await driveRequest(
     `${DRIVE_API}/files?q=${encodeURIComponent(
-      `name='${name}' and mimeType='application/vnd.google-apps.folder' and trashed=false`
-    )}&fields=files(id,name)`
+      `name='${name}' and mimeType='${FOLDER_MIME}' and trashed=false`
+    )}&fields=files(id,name,createdTime)`
   );
+  if (!searchRes.ok) throw new Error(`Drive API error: ${searchRes.status}`);
   const searchData = await searchRes.json();
-  return searchData.files?.length > 0 ? searchData.files[0].id : null;
+  return Array.isArray(searchData.files) ? searchData.files : [];
+}
+
+async function knownFolderStillThere(id: string): Promise<boolean> {
+  const res = await driveRequest(
+    `${DRIVE_API}/files/${encodeURIComponent(id)}?fields=id,mimeType,trashed`
+  );
+  // Only a real miss counts as gone. A 5xx must not lead to creating another folder.
+  if (res.status === 404) return false;
+  if (!res.ok) throw new Error(`Drive API error: ${res.status}`);
+  const data = await res.json();
+  if (data?.trashed === true) return false;
+  return data?.mimeType === FOLDER_MIME;
 }
 
 async function findOrCreateFolder(): Promise<string> {
-  if (cachedFolderId) return cachedFolderId;
-
-  // Deduplicate concurrent calls — only one folder lookup/create at a time
+  // Concurrent callers share one lookup. Every call re-lists so each device
+  // picks the oldest root, not whichever copy it cached first.
   if (folderInitPromise) return folderInitPromise;
 
   folderInitPromise = (async () => {
-    // Check for current folder name
-    const folderId = await findFolderByName(FOLDER_NAME);
-    if (folderId) {
-      cachedFolderId = folderId;
-      return cachedFolderId;
+    const knownId = cachedFolderId;
+
+    const oldest = pickOldest(await listFolders(FOLDER_NAME));
+    if (oldest) {
+      cachedFolderId = oldest.id;
+      return oldest.id;
     }
 
-    // Check for legacy folder and rename it
-    const legacyId = await findFolderByName(LEGACY_FOLDER_NAME);
-    if (legacyId) {
-      await driveRequest(`${DRIVE_API}/files/${legacyId}`, {
+    // Name search can lag after create. Keep the id this page already resolved
+    // when a direct get still sees it. Create only if the list and the get both say it is gone.
+    if (knownId && (await knownFolderStillThere(knownId))) {
+      cachedFolderId = knownId;
+      return knownId;
+    }
+
+    const legacy = pickOldest(await listFolders(LEGACY_FOLDER_NAME));
+    if (legacy) {
+      await driveRequest(`${DRIVE_API}/files/${legacy.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name: FOLDER_NAME }),
       });
-      cachedFolderId = legacyId;
-      return cachedFolderId;
+      cachedFolderId = legacy.id;
+      return legacy.id;
     }
 
-    // Create new folder
     const createRes = await driveRequest(`${DRIVE_API}/files`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         name: FOLDER_NAME,
-        mimeType: "application/vnd.google-apps.folder",
+        mimeType: FOLDER_MIME,
       }),
     });
     const folder = await createRes.json();
@@ -122,6 +176,11 @@ async function findOrCreateFolder(): Promise<string> {
   } finally {
     folderInitPromise = null;
   }
+}
+
+/** The app's root Drive folder id (found, renamed from the legacy name, or created). */
+export function getAppFolderId(): Promise<string> {
+  return findOrCreateFolder();
 }
 
 // --- File operations (parameterized by filename) ---

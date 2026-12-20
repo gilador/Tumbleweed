@@ -37,7 +37,7 @@ export function useToast() {
   );
 
   const showError = useCallback(
-    (message: string, duration = 3000) => {
+    (message: string, duration = 7000) => {
       addToast({ message, type: "error", duration });
     },
     [addToast]

@@ -1,4 +1,48 @@
-import { computeLevels } from "../shiftLevels";
+import {
+  computeLevels,
+  computeOpHours,
+  canCoverRoster,
+  needsMoreStaffToCover,
+  staffShortfall,
+  requiredStaff,
+  explainStaffingProblem,
+} from "../shiftLevels";
+
+describe("staffShortfall", () => {
+  it("without shiftCount: one person per post is the minimum", () => {
+    expect(staffShortfall(2, 1)).toBe(1);
+    expect(staffShortfall(2, 2)).toBe(0);
+    expect(staffShortfall(3, 1)).toBe(2);
+    expect(staffShortfall(0, 0)).toBe(0);
+    expect(staffShortfall(0, 5)).toBe(0);
+  });
+
+  it("with a shift count: one crew for a single shift, two crews for two or more", () => {
+    expect(staffShortfall(2, 2, 4)).toBe(2); // needs 4
+    expect(staffShortfall(2, 4, 4)).toBe(0);
+    // was 0 under the old capacity formula ceil(6/2) = 3; the solver needs two crews of 2
+    expect(staffShortfall(2, 3, 3)).toBe(1);
+    expect(staffShortfall(2, 2, 3)).toBe(2);
+  });
+
+  it("the reported weekly case: 7 posts, 8 staff, 1 shift a day for 7 days -> 6 missing", () => {
+    expect(staffShortfall(7, 8, 7)).toBe(6);
+    expect(staffShortfall(7, 14, 7)).toBe(0);
+  });
+
+  it("is 0 exactly when the matching computeLevels level is feasible", () => {
+    for (const posts of [1, 2, 3, 4]) {
+      for (const staff of [1, 2, 3, 4, 5, 8]) {
+        for (const level of computeLevels(12, posts, staff)) {
+          expect(staffShortfall(posts, staff, level.shifts) === 0).toBe(level.feasible);
+          if (!level.feasible) {
+            expect(staffShortfall(posts, staff, level.shifts)).toBe(level.staffGap);
+          }
+        }
+      }
+    }
+  });
+});
 
 describe("computeLevels", () => {
   // ── Clean divisions filter ──────────────────────────────────
@@ -30,7 +74,7 @@ describe("computeLevels", () => {
   });
 
   // ── Feasibility formula ─────────────────────────────────────
-  describe("feasibility: staff × ceil(shifts/2) ≥ shifts × posts", () => {
+  describe("feasibility: staff ≥ requiredStaff(posts, shifts × days)", () => {
     it("marks feasible when capacity is sufficient", () => {
       // 2 shifts, 5 posts, 12 staff
       // needed = 10, maxPerWorker = ceil(2/2) = 1, available = 12
@@ -43,14 +87,23 @@ describe("computeLevels", () => {
     });
 
     it("marks infeasible when capacity is insufficient", () => {
-      // 5 shifts, 5 posts, 6 staff
-      // needed = 25, maxPerWorker = ceil(5/2) = 3, available = 18
+      // 5 shifts, 5 posts, 6 staff: two crews of 5 needed (10)
+      // needed = 25 post-shifts a day; 6 staff keep floor(6/2) = 3 posts covered -> 15
       const levels = computeLevels(10, 5, 6);
       const level5 = levels.find((l) => l.shifts === 5);
       expect(level5).toBeDefined();
       expect(level5!.feasible).toBe(false);
       expect(level5!.neededSlots).toBe(25);
-      expect(level5!.availableSlots).toBe(18);
+      expect(level5!.availableSlots).toBe(15);
+      expect(level5!.staffGap).toBe(4);
+    });
+
+    it("an odd daily shift count needs two crews too (3 shifts, 2 posts, 3 staff)", () => {
+      // the old capacity formula (3 × ceil(3/2) = 6 ≥ 6) said feasible; the solver says no
+      const three = computeLevels(24, 2, 3).find((l) => l.shifts === 3)!;
+      expect(three.feasible).toBe(false);
+      expect(three.staffGap).toBe(1);
+      expect(computeLevels(24, 2, 4).find((l) => l.shifts === 3)!.feasible).toBe(true);
     });
 
     it("single shift feasible when staff >= posts", () => {
@@ -201,5 +254,85 @@ describe("computeLevels", () => {
       expect(feasible.length).toBe(1);
       expect(feasible[0].shifts).toBe(1);
     });
+  });
+});
+
+describe("requiredStaff (the solver's no-neighbouring-shifts rule)", () => {
+  it("one shift: one person per post; two or more in a row: two crews", () => {
+    expect(requiredStaff(7, 1)).toBe(7);
+    expect(requiredStaff(7, 2)).toBe(14);
+    expect(requiredStaff(7, 7)).toBe(14); // weekly, one shift a day
+    expect(requiredStaff(2, 3)).toBe(4);
+    expect(requiredStaff(0, 5)).toBe(0);
+    expect(requiredStaff(3, 0)).toBe(0);
+  });
+});
+
+describe("weekly levels (days: 7)", () => {
+  it("the reported case: 7 posts, 8 staff, 08:00-18:00 -> no option is feasible, 1 shift needs 6 more", () => {
+    const levels = computeLevels(10, 7, 8, { days: 7 });
+    expect(levels.some((l) => l.feasible)).toBe(false);
+    const one = levels.find((l) => l.shifts === 1)!;
+    expect(one.staffGap).toBe(6);
+    expect(one.postGap).toBe(3); // 8 people keep 4 posts covered on alternate days
+    for (const l of levels) expect(l.staffGap).toBe(6);
+    expect(canCoverRoster(10, 7, 8, 7)).toBe(false);
+    expect(needsMoreStaffToCover("08:00", "18:00", 7, 8, 7)).toBe(true);
+  });
+
+  it("the same staff covers a daily roster with one shift", () => {
+    expect(computeLevels(10, 7, 8).find((l) => l.shifts === 1)!.feasible).toBe(true);
+    expect(canCoverRoster(10, 7, 8)).toBe(true);
+  });
+
+  it("boundary: exactly two crews make every weekly option feasible", () => {
+    expect(computeLevels(10, 7, 14, { days: 7 }).every((l) => l.feasible)).toBe(true);
+    expect(computeLevels(10, 7, 13, { days: 7 }).some((l) => l.feasible)).toBe(false);
+    expect(staffShortfall(7, 13, 7)).toBe(1);
+  });
+
+  it("the minimum-duration number form still works", () => {
+    expect(computeLevels(10, 2, 20, 2.0)).toEqual(computeLevels(10, 2, 20, { minShiftDuration: 2 }));
+  });
+});
+
+describe("explainStaffingProblem", () => {
+  it("a headcount shortfall carries the count; otherwise availability is the problem", () => {
+    expect(explainStaffingProblem(7, 8, 7)).toEqual({ kind: "needs_staff", count: 6 });
+    expect(explainStaffingProblem(7, 14, 7)).toEqual({ kind: "availability" });
+    expect(explainStaffingProblem(2, 1, 1)).toEqual({ kind: "needs_staff", count: 1 });
+  });
+});
+
+describe("computeOpHours", () => {
+  it("computes the span and wraps past midnight", () => {
+    expect(computeOpHours("08:00", "18:00")).toBe(10);
+    expect(computeOpHours("22:00", "06:00")).toBe(8);
+    expect(computeOpHours("08:00", "08:00")).toBe(24);
+  });
+  it("falls back to 08:00-18:00", () => {
+    expect(computeOpHours(undefined, undefined)).toBe(10);
+  });
+});
+
+describe("canCoverRoster", () => {
+  it("cannot cover with fewer staff than posts", () => {
+    expect(canCoverRoster(10, 2, 1)).toBe(false);
+  });
+  it("can cover with staff equal to posts", () => {
+    expect(canCoverRoster(10, 2, 2)).toBe(true);
+  });
+  it("cannot cover with zero posts or zero staff", () => {
+    expect(canCoverRoster(10, 0, 3)).toBe(false);
+    expect(canCoverRoster(10, 3, 0)).toBe(false);
+  });
+});
+
+describe("needsMoreStaffToCover", () => {
+  it("is true only when posts and staff exist but cannot cover", () => {
+    expect(needsMoreStaffToCover("08:00", "18:00", 2, 1)).toBe(true);
+    expect(needsMoreStaffToCover("08:00", "18:00", 2, 2)).toBe(false);
+    expect(needsMoreStaffToCover("08:00", "18:00", 0, 3)).toBe(false);
+    expect(needsMoreStaffToCover("08:00", "18:00", 3, 0)).toBe(false);
   });
 });

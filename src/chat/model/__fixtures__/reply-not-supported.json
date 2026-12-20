@@ -1,0 +1,70 @@
+{
+ "roster": "7d",
+ "text": "add post parking and create a night shift from 23:00 to 03:00",
+ "forms": {
+  "forms": [
+   {
+    "form": "add_post",
+    "name": {
+     "said": "parking"
+    },
+    "store_as": "Parking"
+   },
+   {
+    "form": "not_supported",
+    "said": "create a night shift from 23:00 to 03:00",
+    "why": "custom_shift"
+   }
+  ]
+ },
+ "answers": [],
+ "response": {
+  "kind": "card",
+  "changes": [
+   {
+    "op": "add_post",
+    "key": "new:Parking",
+    "name": "Parking"
+   },
+   {
+    "op": "set_availability",
+    "person": "u_eve",
+    "post": "new:Parking",
+    "day": "friday",
+    "shift": "06:00",
+    "available": false
+   },
+   {
+    "op": "set_availability",
+    "person": "u_eve",
+    "post": "new:Parking",
+    "day": "friday",
+    "shift": "14:00",
+    "available": false
+   },
+   {
+    "op": "set_availability",
+    "person": "u_eve",
+    "post": "new:Parking",
+    "day": "friday",
+    "shift": "22:00",
+    "available": false
+   }
+  ],
+  "notes": [],
+  "not_done": [
+   {
+    "action": "not_supported",
+    "target": {
+     "people": [],
+     "posts": []
+    },
+    "why": "custom_shift",
+    "said": "create a night shift from 23:00 to 03:00"
+   }
+  ],
+  "blocked": [],
+  "confirmable": true,
+  "answers": []
+ }
+}

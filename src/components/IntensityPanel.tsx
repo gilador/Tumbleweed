@@ -1,9 +1,20 @@
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { IconUser } from "@tabler/icons-react";
 import { ShiftLevel } from "../service/shiftLevels";
 
+export const formatHours = (d: number) => String(Number(d.toFixed(1)));
+
 export interface IntensityPanelProps {
+  /** Hide the panel's own title (when a parent header already shows it). */
+  hideTitle?: boolean;
   levels: ShiftLevel[];
   selectedLevel: ShiftLevel | null;
+  /**
+   * The level the roster's shifts are cut into now (useLevels `currentLevel`). When it needs more
+   * staff it is shown as the selected chip, blocked, with its "+N" staff gap.
+   */
+  currentLevel?: ShiftLevel | null;
   postsCount: number;
   staffCount: number;
   onLevelChange: (level: ShiftLevel) => void;
@@ -13,136 +24,151 @@ export interface IntensityPanelProps {
 
 export function IntensityPanel({
   levels,
-  selectedLevel,
+  selectedLevel: selectedLevelProp,
+  currentLevel = null,
   postsCount,
   staffCount,
   onLevelChange,
   variant,
   className = "",
+  hideTitle = false,
 }: IntensityPanelProps) {
   const { t } = useTranslation();
   const isMobile = variant === "mobile";
-  const feasibleLevels = levels.filter((l) => l.feasible);
-  const selectedSliderIndex = selectedLevel
-    ? levels.indexOf(selectedLevel)
-    : feasibleLevels.length > 0
-      ? levels.indexOf(feasibleLevels[Math.floor(feasibleLevels.length / 2)])
+  const [hintIndex, setHintIndex] = useState<number | null>(null);
+  useEffect(() => {
+    setHintIndex(null);
+  }, [levels]);
+  // The roster's own shifts need more staff: that chip is the selected one (blocked), and no
+  // other level is shown as chosen or described below.
+  const blockedSelectedIndex =
+    currentLevel && !currentLevel.feasible
+      ? levels.findIndex((l) => l.shifts === currentLevel.shifts)
       : -1;
+  const blockedSelected = blockedSelectedIndex >= 0 ? levels[blockedSelectedIndex] : null;
+  const selectedLevel = blockedSelected ? null : selectedLevelProp;
+  const feasibleLevels = levels.filter((l) => l.feasible);
+  const selectedSliderIndex = blockedSelected
+    ? -1
+    : selectedLevel
+      ? levels.indexOf(selectedLevel)
+      : feasibleLevels.length > 0
+        ? levels.indexOf(feasibleLevels[Math.floor(feasibleLevels.length / 2)])
+        : -1;
 
-  // Sub-block: empty / single / slider
-  const renderSlider = () => {
+  // Sub-block: empty / option chips
+  const renderChips = () => {
     if (levels.length === 0) {
       return (
-        <p
-          className={`${isMobile ? "text-xs" : "text-xs"} text-muted-foreground text-center py-1`}
-        >
+        <p className="text-xs text-muted-foreground text-center py-1">
           {t("noFeasibleSchedule")}
         </p>
       );
     }
 
-    if (levels.length === 1 && feasibleLevels.length <= 1) {
-      const onlyLevel = levels[0];
+    const renderChip = (level: ShiftLevel, i: number) => {
+      const selectedBlocked = i === blockedSelectedIndex;
+      const selected = (level.feasible && i === selectedSliderIndex) || selectedBlocked;
+      const optionLabel = t("intensityOptionLabel", {
+        shifts: level.shifts,
+        duration: level.duration.toFixed(1),
+      });
+      const ariaLabel =
+        !level.feasible && level.staffGap
+          ? `${optionLabel} — ${t("needMoreStaff", { count: level.staffGap })}`
+          : optionLabel;
+      const size = isMobile ? "min-w-[56px] min-h-[44px] px-3 py-1" : "min-w-[56px] min-h-[40px] px-2.5 py-0.5";
+      const state = selectedBlocked
+        ? "border-2 border-foreground bg-muted text-foreground cursor-not-allowed"
+        : selected
+        ? "bg-foreground text-background border border-transparent"
+        : level.feasible
+          ? "border border-border bg-transparent hover:bg-muted cursor-pointer"
+          : "border border-dashed border-border/50 bg-muted text-muted-foreground opacity-70 cursor-not-allowed";
       return (
-        <div className="flex flex-col items-center gap-2 py-2">
-          <div
-            className={`${isMobile ? "w-1.5 h-5" : "w-1 h-3.5"} rounded-sm ${
-              feasibleLevels.length === 1 ? "bg-primary" : "bg-muted-foreground/30"
-            }`}
-          />
-          <span
-            className={`${isMobile ? "text-sm" : "text-xs"} font-medium`}
-            dir="ltr"
-          >
-            {onlyLevel.shifts}×{onlyLevel.duration.toFixed(1)}h
+        <button
+          type="button"
+          key={i}
+          aria-label={ariaLabel}
+          aria-pressed={selected ? "true" : undefined}
+          aria-disabled={level.feasible ? undefined : "true"}
+          className={`flex flex-col items-center justify-center rounded-xl leading-tight transition-colors ${size} ${state}`}
+          onClick={() => {
+            if (level.feasible) {
+              setHintIndex(null);
+              onLevelChange(level);
+            } else if (level.staffGap) {
+              setHintIndex((prev) => (prev === i ? null : i));
+            }
+          }}
+        >
+          <span className={`${isMobile ? "text-base" : "text-sm"} font-medium`} dir="ltr">
+            {level.shifts}
           </span>
-          {feasibleLevels.length === 0 && onlyLevel.staffGap && (
-            <span className="text-xs text-red-500">
+          <span className="text-[11px] flex items-center gap-0.5">
+            {level.feasible || !level.staffGap ? (
+              t("intensityHours", { hours: formatHours(level.duration) })
+            ) : (
+              <>
+                <IconUser size={12} aria-hidden="true" />
+                <span dir="ltr">+{level.staffGap}</span>
+              </>
+            )}
+          </span>
+        </button>
+      );
+    };
+
+    const single = levels.length === 1 ? levels[0] : null;
+    return (
+      <div className="flex flex-col gap-2">
+        <span className="text-xs text-muted-foreground">{t("intensityQuestion")}</span>
+        <div
+          role="group"
+          aria-label={t("shiftIntensity")}
+          className="flex flex-wrap gap-2"
+        >
+          {levels.map(renderChip)}
+        </div>
+        {(() => {
+          // The roster's own (selected) shifts, or the only option, need more staff: say how many.
+          const short = blockedSelected ?? (single && !single.feasible ? single : null);
+          return short?.staffGap ? (
+            <span data-testid="intensity-staff-gap" className="text-xs text-red-500">
               {t("needMoreStaff", {
-                count: onlyLevel.staffGap,
-                defaultValue: `Need ${onlyLevel.staffGap} more staff`,
+                count: short.staffGap,
+                defaultValue: `Need ${short.staffGap} more staff`,
               })}
             </span>
-          )}
-        </div>
+          ) : null;
+        })()}
+      </div>
+    );
+  };
+
+  // Sub-block: mobile hint for a tapped infeasible step
+  const renderHint = () => {
+    const level = hintIndex === null ? undefined : levels[hintIndex];
+    if (!level || level.feasible || !level.staffGap) {
+      if (!levels.some((l) => !l.feasible)) return null;
+      return (
+        <p className="text-xs text-muted-foreground text-center">
+          {t("intensityBlockedNote")}
+        </p>
       );
     }
-
     return (
-      <div className={`flex items-center ${isMobile ? "gap-3" : "gap-2"} ${isMobile ? "min-h-[2.75rem]" : "min-h-[1.5rem]"}`}>
-        <span
-          className={`${isMobile ? "text-xs" : "text-xs"} text-muted-foreground whitespace-nowrap`}
-        >
-          {t("intensityFew")}
-        </span>
-        <div
-          className={`flex-1 flex items-center relative ${isMobile ? "h-11" : "h-4"}`}
-        >
-          <div
-            className={`absolute ${isMobile ? "inset-x-[22px]" : "inset-x-[7px]"} h-0.5 bg-border rounded-full`}
-          />
-          <div className="relative w-full flex items-center justify-between">
-            {levels.map((level, i) => {
-              const tooltipText = level.feasible
-                ? `${level.shifts}×${level.duration.toFixed(1)}h · ${t("rest")}: ${level.restBetween.toFixed(1)}h`
-                : level.staffGap
-                  ? `${level.shifts}×${level.duration.toFixed(1)}h — ${t(
-                      "needMoreStaffOrLessPosts",
-                      {
-                        staffGap: level.staffGap,
-                        postGap: level.postGap,
-                        defaultValue: `Need ${level.staffGap} more staff or ${level.postGap} fewer posts`,
-                      }
-                    )}`
-                  : "";
-              const hitBox = isMobile
-                ? "w-11 h-11"
-                : "w-3.5 h-3.5";
-              const dotSelected = isMobile
-                ? "w-1.5 h-5 rounded-sm bg-primary shadow-sm"
-                : "w-1 h-3.5 rounded-sm bg-primary shadow-sm";
-              const dotIdle = isMobile
-                ? "w-0.5 h-4 rounded-sm bg-muted-foreground/40 group-hover:bg-muted-foreground/70 group-hover:h-[1.125rem]"
-                : "w-0.5 h-3 rounded-sm bg-muted-foreground/40 group-hover:bg-muted-foreground/70 group-hover:h-3.5";
-              const dotInfeasible = isMobile
-                ? "w-0.5 h-4 rounded-sm bg-muted-foreground/20"
-                : "w-0.5 h-3 rounded-sm bg-muted-foreground/20";
-              return (
-                <div
-                  key={i}
-                  className={`relative group flex items-center justify-center ${hitBox} ${level.feasible ? "cursor-pointer" : "cursor-default"}`}
-                  onClick={() => {
-                    if (level.feasible) onLevelChange(level);
-                  }}
-                >
-                  <div
-                    className={`transition-all pointer-events-none ${
-                      level.feasible
-                        ? i === selectedSliderIndex
-                          ? dotSelected
-                          : dotIdle
-                        : dotInfeasible
-                    }`}
-                  />
-                  {tooltipText && (
-                    <div
-                      className={`absolute bottom-full left-1/2 -translate-x-1/2 ${isMobile ? "mb-2" : "mb-1.5"} px-2 py-1 rounded bg-foreground text-background text-[10px] whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity duration-75 pointer-events-none z-20`}
-                      dir="ltr"
-                    >
-                      {tooltipText}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-        <span
-          className={`${isMobile ? "text-xs" : "text-xs"} text-muted-foreground whitespace-nowrap`}
-        >
-          {t("intensityMany")}
-        </span>
-      </div>
+      <p className="text-xs text-muted-foreground text-center" role="status">
+        <span dir="ltr">
+          {level.shifts}×{level.duration.toFixed(1)}h
+        </span>{" "}
+        —{" "}
+        {t("needMoreStaffOrLessPosts", {
+          staffGap: level.staffGap,
+          postGap: level.postGap,
+          defaultValue: `Need ${level.staffGap} more staff or ${level.postGap} fewer posts`,
+        })}
+      </p>
     );
   };
 
@@ -159,16 +185,16 @@ export function IntensityPanel({
             {selectedLevel.shifts}
           </span>
         </span>
-        <span className="whitespace-nowrap" dir="ltr">
+        <span className="whitespace-nowrap">
           {t("duration")}:{" "}
-          <span className="font-medium text-primary">
+          <span className="font-medium text-primary" dir="ltr">
             {selectedLevel.duration.toFixed(2)}h
           </span>
         </span>
         {selectedLevel.restBetween > 0 && (
-          <span className="whitespace-nowrap" dir="ltr">
-            {t("minRest", { defaultValue: "Min. rest" })}:{" "}
-            <span className="font-medium text-foreground">
+          <span className="whitespace-nowrap">
+            {t("rest")}:{" "}
+            <span className="font-medium text-foreground" dir="ltr">
               {selectedLevel.restBetween.toFixed(1)}h
             </span>
           </span>
@@ -188,14 +214,14 @@ export function IntensityPanel({
             <span dir="ltr">
               {selectedLevel.shifts}×{selectedLevel.duration.toFixed(1)}h
             </span>{" "}
-            {t("shifts").toLowerCase()} <span className="text-border-strong">·</span>{" "}
+            {t("shiftsLabel").toLowerCase()} <span className="text-border-strong">·</span>{" "}
             {postsCount} {t("posts").toLowerCase()}{" "}
             <span className="text-border-strong">·</span> {staffCount}{" "}
             {t("staff").toLowerCase()}
           </p>
           <p className="text-muted-foreground">
             {t("eachWorker", { defaultValue: "Each worker" })}:{" "}
-            {selectedLevel.shiftsPerWorker} {t("shifts").toLowerCase()},{" "}
+            {selectedLevel.shiftsPerWorker} {t("shiftsLabel").toLowerCase()},{" "}
             <span dir="ltr">{selectedLevel.workHours.toFixed(1)}h</span>{" "}
             {t("work", { defaultValue: "work" })}
             {selectedLevel.restBetween > 0 && (
@@ -217,12 +243,15 @@ export function IntensityPanel({
 
   return (
     <div className={`flex flex-col ${isMobile ? "gap-3" : "gap-2"} ${className}`}>
-      <h3
-        className={`${isMobile ? "text-sm" : "text-xs"} font-semibold ${isMobile ? "" : "text-muted-foreground"}`}
-      >
-        {t("shiftIntensity")}
-      </h3>
-      {renderSlider()}
+      {!hideTitle && (
+        <h3
+          className={`${isMobile ? "text-sm" : "text-xs"} font-semibold ${isMobile ? "" : "text-muted-foreground"}`}
+        >
+          {t("shiftIntensity")}
+        </h3>
+      )}
+      {renderChips()}
+      {renderHint()}
       {renderStats()}
       {renderHowItWorks()}
     </div>

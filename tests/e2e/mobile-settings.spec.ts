@@ -4,13 +4,13 @@ import { installInitScript, waitForMobileApp } from "./helpers";
 test.use({ ...devices["Pixel 7"] });
 
 // SettingsTab.tsx layout reference:
-//   - <h2>Operation Hours</h2> with two <TimeInput /> components — these are
+//   - <h2>Operating Range</h2> with two <TimeInput /> components — these are
 //     now custom popover buttons (not <input type="time">). The trigger
 //     button shows the time inside a span with dir="ltr" and an IconClock
 //     suffix. The picker portal lives under document.body.
-//   - <h2>Schedule Mode</h2> card.
-//   - <h2>Posts</h2> card with rows inside a `.space-y-2` container, then
-//     "Add Post" <button>.
+//   - (merged into the Operating Range card).
+//   - <h2>Posts</h2> card with rows inside a `.space-y-2` container; adding is a
+//     floating "+" button (data-testid="posts-add-fab", aria-label "Add Post").
 //   - <h2>Shift Intensity</h2> card. The <input type="range"> is gone — now a
 //     custom click-track of clickable `<div>` ticks. Slider labels are "Few"
 //     and "Many" (i18n keys `intense` / `relaxed`). Shift info row uses
@@ -38,7 +38,7 @@ async function changeTimeInput(page: Page, which: "first" | "last", targetHour: 
 function operationHoursCard(page: Page) {
   return page
     .locator(".rounded-lg.border")
-    .filter({ has: page.getByRole("heading", { name: /^Operation Hours$/ }) });
+    .filter({ has: page.getByRole("heading", { name: /^Operating Range$/ }) });
 }
 
 function timeInputButtons(page: Page) {
@@ -74,7 +74,7 @@ test.describe("Mobile Settings Tab", () => {
   }) => {
     await waitForMobileApp(page);
     await expect(
-      page.getByRole("heading", { name: /^Operation Hours$/ })
+      page.getByRole("heading", { name: /^Operating Range$/ })
     ).toBeVisible();
     // Two TimeInput trigger buttons (start/end). Each shows a HH:MM span.
     const inputs = timeInputButtons(page);

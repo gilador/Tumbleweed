@@ -1,9 +1,12 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useRecoilState } from "recoil";
-import { shiftState, getActiveRosterFromState, updateRosterById } from "../stores/shiftStore";
-import { optimizeAllRosters, RosterInput } from "../service/shiftOptimizedService";
-import { UserShiftData } from "../models";
+import { shiftState, getActiveRosterFromState, holdPersistence } from "../stores/shiftStore";
+import { optimizeAllRosters } from "../service/shiftOptimizedService";
+import { explainStaffingProblem, staffShortfall } from "../service/shiftLevels";
+import { deriveOptimizeStatus } from "../service/optimizeStatus";
+import { runFindSchedule } from "../service/findScheduleRun";
+import { waitForPaint } from "../lib/waitForPaint";
 
 export function formatOptimizationDuration(ms: number): string {
   const rounded = Math.max(0, ms);
@@ -13,17 +16,6 @@ export function formatOptimizationDuration(ms: number): string {
   const minutes = Math.floor(totalSec / 60);
   const seconds = totalSec % 60;
   return `${minutes}m ${seconds}s`;
-}
-
-function buildSignature(state: { userShiftData: UserShiftData[]; posts: any[]; hours: any[]; startTime: string; endTime: string; selectedShiftCount: number | null }): string {
-  return JSON.stringify({
-    userShiftData: state.userShiftData,
-    posts: state.posts,
-    hours: state.hours,
-    startTime: state.startTime,
-    endTime: state.endTime,
-    selectedShiftCount: state.selectedShiftCount,
-  });
 }
 
 export function useShiftOptimization(
@@ -38,103 +30,86 @@ export function useShiftOptimization(
 ) {
   const { t } = useTranslation();
   const [recoilState, setRecoilState] = useRecoilState(shiftState);
-  const [isOptimizeDisabled, setIsOptimizeDisabled] = useState(true);
-  const [optimizeButtonTitle, setOptimizeButtonTitle] = useState(
-    ""
-  );
+  // A weekly roster is solved day by day: the day being solved (1-based) of how many, while it runs.
+  const [optimizeProgress, setOptimizeProgress] = useState<{ day: number; total: number } | null>(null);
+  // The roster the run in progress is solving (null when none runs): the user can switch rosters
+  // meanwhile, and the day strip's progress marks belong to this roster only.
+  const [optimizingRosterId, setOptimizingRosterId] = useState<string | null>(null);
+  // The user's stop of the run in progress (null when none runs), and "stop was pressed, the run is ending".
+  const runStop = useRef<AbortController | null>(null);
+  const [isStopping, setIsStopping] = useState(false);
+
+  /**
+   * Stops the calculation in progress: the worker's solve ends at once (a main-thread solve cannot
+   * be interrupted and ends first); the run then puts the roster back as it was before it started.
+   */
+  const stopOptimize = useCallback(() => {
+    const run = runStop.current;
+    if (!run || run.signal.aborted) return;
+    setIsStopping(true);
+    run.abort();
+  }, []);
 
   const activeRoster = getActiveRosterFromState(recoilState);
 
-  // Update optimization button state based on conditions
+  // The button's status, derived during the render from the current state (service/optimizeStatus):
+  // a roster switch shows the new roster's status in the same frame, never a frame later.
+  const optimizeStatus = useMemo(
+    () =>
+      deriveOptimizeStatus({
+        isEditing,
+        hasInitialized: recoilState.hasInitialized,
+        syncStatus: recoilState.syncStatus,
+        optimizationSignature: recoilState.optimizationSignature,
+        activeRosterId: recoilState.activeRosterId,
+        userShiftData: recoilState.userShiftData,
+        selectedShiftCount: recoilState.selectedShiftCount,
+        roster: {
+          posts: activeRoster.posts,
+          hours: activeRoster.hours,
+          startTime: activeRoster.startTime,
+          endTime: activeRoster.endTime,
+          assignments: activeRoster.assignments,
+          customCellDisplayNames: activeRoster.customCellDisplayNames,
+        },
+      }),
+    [
+      isEditing,
+      recoilState.hasInitialized,
+      recoilState.activeRosterId,
+      recoilState.syncStatus,
+      recoilState.optimizationSignature,
+      activeRoster.assignments,
+      activeRoster.customCellDisplayNames,
+      recoilState.userShiftData,
+      activeRoster.posts,
+      activeRoster.hours,
+      activeRoster.startTime,
+      activeRoster.endTime,
+      recoilState.selectedShiftCount,
+    ]
+  );
+  const isOptimizeDisabled = optimizeStatus.disabled;
+  const isAlreadyOptimized = optimizeStatus.alreadyOptimized;
+  const optimizeButtonTitle = t(optimizeStatus.titleKey);
+
+  // The status's state change, after the render (it never changes what the button shows).
   useEffect(() => {
-    const currentSyncStatus = recoilState.syncStatus;
-    const currentAssignments = activeRoster.assignments;
-    const currentUserShiftData = recoilState.userShiftData;
-    const savedSignature = recoilState.optimizationSignature;
-    let newTitle = t("optimizeShiftAssignments"); // Default title
-
-    // Condition 1: Edit mode is active
-    if (isEditing) {
-      setIsOptimizeDisabled(true);
-      newTitle = t("cannotOptimizeEditMode");
-      setOptimizeButtonTitle(newTitle);
-      return;
-    }
-
-    // Condition 2: Sync status is out-of-sync (error state)
-    if (currentSyncStatus === "out-of-sync") {
-      setIsOptimizeDisabled(true);
-      newTitle = t("cannotOptimizeOutOfSync");
-      setOptimizeButtonTitle(newTitle);
-      return;
-    }
-
-    // Condition 3: No actual assignments currently exist in the state.
-    const hasAnyActualAssignments =
-      currentAssignments &&
-      currentAssignments.flat().some((userId) => userId !== null);
-
-    if (!hasAnyActualAssignments) {
-      if (currentUserShiftData && currentUserShiftData.length > 0) {
-        setIsOptimizeDisabled(false);
-        newTitle = t("generateInitialAssignments");
-
-        setRecoilState((prev) => ({
-          ...prev,
-          syncStatus: "no-optimised",
-        }));
-      } else {
-        setIsOptimizeDisabled(true);
-        newTitle = t("cannotOptimizeNoUsers");
-      }
-      setOptimizeButtonTitle(newTitle);
-      return;
-    }
-
-    // Condition 4: Assignments exist — check if still optimized
-    if (!savedSignature) {
-      setIsOptimizeDisabled(false);
-      newTitle = t("optimizeWithNewConstraints");
-      setOptimizeButtonTitle(newTitle);
-      return;
-    }
-
-    const currentSignature = buildSignature({
-      userShiftData: currentUserShiftData,
-      posts: activeRoster.posts,
-      hours: activeRoster.hours,
-      startTime: activeRoster.startTime,
-      endTime: activeRoster.endTime,
-      selectedShiftCount: recoilState.selectedShiftCount,
-    });
-
-    if (currentSignature === savedSignature) {
-      setIsOptimizeDisabled(true);
-      newTitle = t("alreadyOptimized");
-    } else {
-      setIsOptimizeDisabled(false);
-      newTitle = t("optimizeWithUpdatedConstraints");
+    if (optimizeStatus.effect === "mark-not-optimised") {
+      setRecoilState((prev) => ({
+        ...prev,
+        syncStatus: "no-optimised",
+      }));
+    } else if (optimizeStatus.effect === "clear-signature") {
+      // The inputs changed: the saved signature no longer applies (never before the saved roster
+      // has loaded: deriveOptimizeStatus asks for it only once hasInitialized).
       setRecoilState((prev) => ({
         ...prev,
         syncStatus: "no-optimised",
         optimizationSignature: null,
       }));
     }
-    setOptimizeButtonTitle(newTitle);
-  }, [
-    isEditing,
-    recoilState.syncStatus,
-    recoilState.optimizationSignature,
-    activeRoster.assignments,
-    recoilState.userShiftData,
-    activeRoster.posts,
-    activeRoster.hours,
-    activeRoster.startTime,
-    activeRoster.endTime,
-    recoilState.selectedShiftCount,
-    t,
-    setRecoilState,
-  ]);
+  }, [optimizeStatus, setRecoilState]);
 
   const handleOptimize = async () => {
     console.log("Optimization process started.");
@@ -144,135 +119,80 @@ export function useShiftOptimization(
       return;
     }
 
+    // Nothing can be assigned: no posts, no staff, no shifts, or too few staff for the roster's
+    // own shifts (all of them in a row: a weekly roster's hours span the week). Report it, with
+    // how many people are missing, instead of running the solver.
+    const guardPosts = activeRoster.posts?.length || 0;
+    const guardStaff = recoilState.userShiftData?.length || 0;
+    const guardHours = activeRoster.hours?.length || 0;
+    const guardShortfall = staffShortfall(guardPosts, guardStaff, guardHours);
+    if (guardPosts === 0 || guardStaff === 0 || guardHours === 0 || guardShortfall > 0) {
+      if (guardShortfall > 0) {
+        // the Staff tab's red dot
+        setRecoilState((prev) => ({ ...prev, optimizationFailed: true }));
+        showError(t("optimizationNeedsStaff", { count: guardShortfall }));
+      } else {
+        showError(t("optimizationInfeasible"));
+      }
+      return;
+    }
+
+    // The solver could not fill the roster: how many people are missing for its shifts, or, when
+    // the headcount is enough, the staff's availability (never a misleading "add staff").
+    const staffingProblemMessage = () => {
+      const problem = explainStaffingProblem(guardPosts, guardStaff, guardHours);
+      return problem.kind === "needs_staff"
+        ? t("optimizationNeedsStaff", { count: problem.count })
+        : t("optimizationAvailabilityInfeasible");
+    };
+
+    // The user's stop for this run (stopOptimize aborts it), in place before anything is awaited, so a
+    // stop pressed while the busy button is first drawn is not lost.
+    const stop = new AbortController();
+    runStop.current = stop;
+    setOptimizingRosterId(activeRoster.id);
     try {
-      // Build inputs for ALL rosters
-      const inputs: RosterInput[] = recoilState.rosters.map((roster) => {
-        // Build per-roster user data using constraintsByRoster
-        const rosterUserData: UserShiftData[] = (recoilState.userShiftData || []).map((u) => ({
-          ...u,
-          constraints: u.constraintsByRoster?.[roster.id] || u.constraints,
-        }));
-
-        return {
-          rosterId: roster.id,
-          userData: rosterUserData,
-          posts: roster.posts,
-          hours: roster.hours,
-        };
+      await runFindSchedule({
+        state: recoilState,
+        rosterId: activeRoster.id,
+        update: setRecoilState,
+        optimize: optimizeAllRosters,
+        holdPersistence,
+        waitForPaint: () => waitForPaint(),
+        setProgress: setOptimizeProgress,
+        stop,
+        t: (key, options) => t(key, options),
+        showSuccess,
+        showError,
+        showInfo,
+        staffingProblemMessage,
+        formatDuration: formatOptimizationDuration,
       });
-
-      const { results, allOptimal, durationMs } = await optimizeAllRosters(inputs);
-
-      if (!allOptimal) {
-        // Check if the active roster failed
-        const activeResult = results.get(recoilState.activeRosterId);
-        if (activeResult && !activeResult.isOptim) {
-          let detailedMessage = t("optimizationInfeasible");
-          if (activeResult.infeasiblePositions?.length) {
-            const problematicSlots = activeResult.infeasiblePositions
-              .map((pos) => pos.description)
-              .join(", ");
-            detailedMessage += `\n\n${t("problematicTimeSlots")}:\n${problematicSlots}`;
-            detailedMessage += `\n\n${t("fixAvailabilityHint")}`;
-          }
-          showError(detailedMessage);
-        }
-      }
-
-      // Capture the signature BEFORE applying (uses current inputs)
-      const signature = buildSignature({
-        userShiftData: recoilState.userShiftData,
-        posts: activeRoster.posts,
-        hours: activeRoster.hours,
-        startTime: activeRoster.startTime,
-        endTime: activeRoster.endTime,
-        selectedShiftCount: recoilState.selectedShiftCount,
-      });
-
-      // Apply results to all rosters
-      setRecoilState((prev) => {
-        let newState = { ...prev };
-
-        for (const [rosterId, result] of results) {
-          if (!result.isOptim) continue;
-
-          const roster = newState.rosters.find((r) => r.id === rosterId);
-          if (!roster) continue;
-
-          let newAssignments: (string | null)[][] = roster.posts.map(
-            () => roster.hours.map(() => null)
-          );
-
-          // Build per-roster user data for mapping
-          const rosterUserData = (newState.userShiftData || []).map((u) => ({
-            ...u,
-            constraints: u.constraintsByRoster?.[rosterId] || u.constraints,
-          }));
-
-          result.result.forEach((postAssignments, postIndex) => {
-            if (postIndex < newAssignments.length) {
-              postAssignments.forEach((shiftAssignments, shiftIndex) => {
-                if (shiftIndex < newAssignments[postIndex].length) {
-                  const assignedUserIndex = shiftAssignments.findIndex(
-                    (isAssigned) => isAssigned
-                  );
-                  if (
-                    assignedUserIndex >= 0 &&
-                    assignedUserIndex < rosterUserData.length
-                  ) {
-                    newAssignments[postIndex][shiftIndex] =
-                      rosterUserData[assignedUserIndex]?.user.id || null;
-                  }
-                }
-              });
-            }
-          });
-
-          newState = updateRosterById(newState, rosterId, (r) => ({
-            ...r,
-            assignments: newAssignments,
-          }));
-        }
-
-        // Persist optimization signature only when all rosters optimized successfully
-        if (allOptimal) {
-          newState.syncStatus = "synced";
-          newState.optimizationSignature = signature;
-          newState.optimizationFailed = false;
-        } else {
-          newState.syncStatus = "no-optimised";
-          newState.optimizationSignature = null;
-          newState.optimizationFailed = true;
-        }
-        return newState;
-      });
-
-      console.log("Optimization successful, new assignments applied.");
-
-      if (allOptimal) {
-        const formatted = `(${formatOptimizationDuration(durationMs)})`;
-        showSuccess(
-          t("optimizationSuccessWithDuration", { duration: formatted }),
-          undefined,
-          formatted,
-        );
-      }
-    } catch (error) {
-      console.error("Error during optimization:", error);
-      setRecoilState((prev) =>
-        updateRosterById(prev, prev.activeRosterId, (r) => ({
-          ...r,
-          assignments: r.posts.map(() => r.hours.map(() => null)),
-        }))
-      );
-
-      showError(t("optimizationError"));
+    } finally {
+      setOptimizeProgress(null);
+      setOptimizingRosterId(null);
+      if (runStop.current === stop) runStop.current = null;
+      setIsStopping(false);
     }
   };
 
+  // Leaving (e.g. the layout switches between desktop and phone) stops the run in progress the same
+  // way as the stop button: its days go back, and saving is released by the run itself.
+  useEffect(
+    () => () => {
+      runStop.current?.abort();
+    },
+    []
+  );
+
   return {
     isOptimizeDisabled,
+    isAlreadyOptimized,
     optimizeButtonTitle,
     handleOptimize,
+    optimizeProgress,
+    optimizingRosterId,
+    stopOptimize,
+    isStopping,
   };
 }

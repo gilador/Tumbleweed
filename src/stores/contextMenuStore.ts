@@ -1,3 +1,4 @@
+import { useCallback } from "react";
 import { atom, useRecoilState, useSetRecoilState } from "recoil";
 import { trackEvent } from "../lib/analytics";
 
@@ -36,6 +37,21 @@ export const renameTargetState = atom<RenameTarget | null>({
   default: null,
 });
 
+/**
+ * Only the menu's `open`, without reading the menu's state: a roster row that can open the menu
+ * does not re-render whenever the menu or the assign picker opens or closes. Stable identity.
+ */
+export function useOpenContextMenu(): (args: ContextMenuOpenArgs) => void {
+  const setState = useSetRecoilState(contextMenuState);
+  return useCallback(
+    (args: ContextMenuOpenArgs) => {
+      trackEvent("context-menu-open", { kind: args.kind });
+      setState({ ...args, assignPopoverOpen: false });
+    },
+    [setState]
+  );
+}
+
 export function useContextMenu() {
   const [state, setState] = useRecoilState(contextMenuState);
   const setRenameTarget = useSetRecoilState(renameTargetState);
@@ -51,6 +67,27 @@ export function useContextMenu() {
 
   const openAssignPopover = () => {
     setState((prev) => (prev ? { ...prev, assignPopoverOpen: true } : prev));
+  };
+
+  // Open the assign picker straight on a cell (assign-on-click mode), with no
+  // context menu in between.
+  const openAssignPopoverFor = (args: {
+    targetId: string;
+    anchorEl: HTMLElement | null;
+    postIndex: number;
+    shiftIndex: number;
+  }) => {
+    const rect = args.anchorEl?.getBoundingClientRect();
+    setState({
+      kind: "posts",
+      targetId: args.targetId,
+      anchorEl: args.anchorEl,
+      x: rect?.left ?? 0,
+      y: rect?.bottom ?? 0,
+      postIndex: args.postIndex,
+      shiftIndex: args.shiftIndex,
+      assignPopoverOpen: true,
+    });
   };
 
   const closeAssignPopover = () => {
@@ -70,6 +107,7 @@ export function useContextMenu() {
     open,
     close,
     openAssignPopover,
+    openAssignPopoverFor,
     closeAssignPopover,
     requestRename,
   };

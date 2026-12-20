@@ -1,0 +1,59 @@
+{
+ "roster": "7d",
+ "text": "put eve on kitchen friday night",
+ "forms": {
+  "forms": [
+   {
+    "form": "assign",
+    "who": [
+     {
+      "said": "eve"
+     }
+    ],
+    "where": [
+     {
+      "said": "kitchen"
+     }
+    ],
+    "when": [
+     {
+      "days": [
+       "friday"
+      ],
+      "shifts": [
+       "night"
+      ],
+      "from": null,
+      "until": null
+     }
+    ],
+    "except": []
+   }
+  ]
+ },
+ "answers": [],
+ "response": {
+  "kind": "card",
+  "changes": [
+   {
+    "op": "set_cell",
+    "post": "post_kitchen",
+    "day": "friday",
+    "shift": "22:00",
+    "person": "u_eve"
+   }
+  ],
+  "notes": [],
+  "not_done": [],
+  "blocked": [
+   {
+    "post": "post_kitchen",
+    "day": "friday",
+    "shift": "22:00",
+    "person": "u_eve"
+   }
+  ],
+  "confirmable": false,
+  "answers": []
+ }
+}

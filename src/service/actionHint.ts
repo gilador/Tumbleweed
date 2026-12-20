@@ -7,13 +7,14 @@ export type HintKey =
   | { key: "hintNotOptimized" }
   | { key: "hintOverCapacity"; capacity: string; needed: string }
   | { key: "hintRunOptimizer" }
+  | { key: "hintConflicts"; count: number }
   | null;
 
 export type HintVariant = "info" | "warning" | "success";
 
 /**
  * Determine the action hint based on current state.
- * Uses the level-based feasibility model: staff × ceil(shifts/2) ≥ shifts × posts.
+ * Uses the level-based feasibility model (shiftLevels requiredStaff).
  */
 export function getActionHint(params: {
   posts: number;
@@ -23,8 +24,12 @@ export function getActionHint(params: {
   isOptimized: boolean;
   selectedShiftCount: number | null;
   optimizationFailed?: boolean;
+  /** Assigned slots on the active roster with a double booking or an unavailable person. */
+  conflictCount?: number;
+  /** Days the shifts repeat over (7 for a weekly roster; default 1). */
+  days?: number;
 }): { hint: HintKey; variant: HintVariant } {
-  const { posts, staff, opHours, hasAssignments, isOptimized, optimizationFailed } = params;
+  const { posts, staff, opHours, hasAssignments, isOptimized, optimizationFailed, days = 1 } = params;
 
   // 1. Missing inputs
   if (staff === 0) {
@@ -35,7 +40,7 @@ export function getActionHint(params: {
   }
 
   // 2. Check feasibility via levels
-  const levels = computeLevels(opHours, posts, staff);
+  const levels = computeLevels(opHours, posts, staff, { days });
   const feasibleLevels = levels.filter((l) => l.feasible);
   const hasFeasibleLevels = feasibleLevels.length > 0;
 
@@ -73,7 +78,14 @@ export function getActionHint(params: {
     };
   }
 
-  // 4. Optimizer ran successfully and assignments exist
+  // 4. The roster on screen has assignments that need a look (double booked / unavailable).
+  //    After the missing-input and capacity warnings, before any "optimal" or "changed" notice.
+  const conflictCount = params.conflictCount ?? 0;
+  if (conflictCount > 0) {
+    return { hint: { key: "hintConflicts", count: conflictCount }, variant: "warning" };
+  }
+
+  // 5. Optimizer ran successfully and assignments exist
   if (isOptimized && hasAssignments) {
     return { hint: { key: "hintOptimized" }, variant: "success" };
   }

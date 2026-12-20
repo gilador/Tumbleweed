@@ -1,0 +1,102 @@
+{
+ "roster": "7d",
+ "text": "put noa on gate sunday to thursday mornings",
+ "forms": {
+  "forms": [
+   {
+    "form": "assign",
+    "who": [
+     {
+      "said": "noa"
+     }
+    ],
+    "where": [
+     {
+      "said": "gate"
+     }
+    ],
+    "when": [
+     {
+      "days": [
+       {
+        "from": "sunday",
+        "to": "thursday"
+       }
+      ],
+      "shifts": [
+       "morning"
+      ],
+      "from": null,
+      "until": null
+     }
+    ],
+    "except": []
+   }
+  ]
+ },
+ "answers": [],
+ "response": {
+  "kind": "card",
+  "changes": [
+   {
+    "op": "set_cell",
+    "post": "post_gate",
+    "day": "sunday",
+    "shift": "06:00",
+    "person": "u_noa"
+   },
+   {
+    "op": "set_cell",
+    "post": "post_gate",
+    "day": "monday",
+    "shift": "06:00",
+    "person": "u_noa"
+   },
+   {
+    "op": "set_cell",
+    "post": "post_gate",
+    "day": "tuesday",
+    "shift": "06:00",
+    "person": "u_noa"
+   },
+   {
+    "op": "set_cell",
+    "post": "post_gate",
+    "day": "wednesday",
+    "shift": "06:00",
+    "person": "u_noa"
+   },
+   {
+    "op": "set_cell",
+    "post": "post_gate",
+    "day": "thursday",
+    "shift": "06:00",
+    "person": "u_noa"
+   }
+  ],
+  "notes": [
+   {
+    "key": "replaces",
+    "post": "post_gate",
+    "day": "monday",
+    "shift": "06:00",
+    "person": "u_daniel",
+    "by": "u_noa"
+   },
+   {
+    "key": "also_on",
+    "person": "u_noa",
+    "post": "post_gate",
+    "day": "monday",
+    "shift": "06:00",
+    "others": [
+     "post_tower"
+    ]
+   }
+  ],
+  "not_done": [],
+  "blocked": [],
+  "confirmable": true,
+  "answers": []
+ }
+}

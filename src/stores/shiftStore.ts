@@ -8,6 +8,10 @@ import {
   LAST_LOCAL_SAVE_KEY,
   computeChecksum,
 } from "../lib/localStorageUtils";
+import { PersistenceHold, latestSave, persistedPart, savedPart } from "./persistenceHold";
+import { noteLocalSave } from "../lib/localSaveEvents";
+import { localSaveAllowed, subscribeLocalLoadState } from "../lib/localLoadState";
+import { isNonUserWrite, noteUserEditSaved } from "../lib/persistentStorage";
 
 // Data structure for persistence, excluding syncStatus
 export interface PersistedShiftData {
@@ -22,6 +26,10 @@ export interface PersistedShiftData {
   // Snapshot of inputs used for the last successful optimization.
   // If current inputs match this, the schedule is considered optimized.
   optimizationSignature?: string | null;
+  // Names this device's local store (never synced to Drive): see lib/localLoadState.ts.
+  localDataId?: string;
+  // Missing on a current shape means 1. Every save writes the current number (service/stateMigrations).
+  schemaVersion?: number;
 }
 
 // Full state including syncStatus
@@ -134,90 +142,153 @@ export function migrateLegacyState(legacy: LegacyPersistedShiftData): PersistedS
   };
 }
 
-// Define the persistence effect
-const persistenceEffect: AtomEffect<ShiftState> = ({
+// Saving can be held while the find-schedule button writes a weekly roster day by day (each save
+// serialises the whole state): see stores/persistenceHold.ts.
+const persistenceHold = new PersistenceHold<ShiftState | DefaultValue>();
+
+/**
+ * Holds saving the roster until the returned release is called. Holds count: the last release saves
+ * what changed meanwhile, once (the state as it is then, including a write not yet committed).
+ */
+export function holdPersistence(): () => void {
+  return persistenceHold.hold();
+}
+
+/** True while saving is held (a find-schedule run is writing): Drive sync waits too (hooks/useDrivePersistence). */
+export function isPersistenceHeld(): boolean {
+  return persistenceHold.held;
+}
+
+/** Resolves once a held save has been released (and its pending save flushed, if there was one). */
+export function whenPersistenceIdle(): Promise<void> {
+  return persistenceHold.whenIdle();
+}
+
+const concreteState = (value: ShiftState | DefaultValue): ShiftState =>
+  value instanceof DefaultValue ? initialLoadState : value;
+
+// Define the persistence effect (exported for its tests)
+export const persistenceEffect: AtomEffect<ShiftState> = ({
   setSelf,
   onSet,
 }) => {
-  onSet(async (newValue, oldValue) => {
+  let blockedBase: ShiftState | null = null;
+  onSet((newValue, oldValue) => {
     console.log("[persistenceEffect] onSet triggered.");
-    if (newValue instanceof DefaultValue) {
-      console.log("[persistenceEffect] Atom was reset.");
-      try {
-        const { syncStatus, optimizationFailed: _of, ...persistableDefault } = initialLoadState;
-        await saveStateToLocalStorage(LOCAL_STORAGE_KEY, persistableDefault);
-      } catch (error) {
-        console.error("[shiftStore] onSet (DefaultValue): Error saving:", error);
-      }
+    // After a failed load, nothing is saved over the unreadable record until a copy of it is kept
+    // (lib/localLoadState; hooks/useShiftManagerInitialization makes the copy). The first value
+    // seen meanwhile (the fallback) is the base of one catch-up save once the copy is kept.
+    if (!localSaveAllowed()) {
+      if (blockedBase === null && !(newValue instanceof DefaultValue)) blockedBase = newValue;
       return;
     }
-
-    const oldConcreteValue =
-      oldValue instanceof DefaultValue ? initialLoadState : oldValue;
-
-    const { syncStatus: _newSS, optimizationFailed: _newOF, ...newPersistedData } = newValue;
-    const { syncStatus: _oldSS, optimizationFailed: _oldOF, ...oldPersistedData } = oldConcreteValue;
-
-    // If userShiftData is empty and initialized, clear per-roster slot edits
-    if (
-      newPersistedData.hasInitialized &&
-      newPersistedData.userShiftData?.length === 0
-    ) {
-      for (const roster of newPersistedData.rosters) {
-        if (Object.keys(roster.manuallyEditedSlots).length > 0) {
-          roster.manuallyEditedSlots = {};
-        }
-        if (Object.keys(roster.customCellDisplayNames).length > 0) {
-          roster.customCellDisplayNames = {};
-        }
-      }
+    if (newValue instanceof DefaultValue) {
+      void saveDefault();
+      return;
     }
-
-    const newSerialized = JSON.stringify(newPersistedData);
-    const oldSerialized = JSON.stringify(oldPersistedData);
-    const persistableDataChanged = newSerialized !== oldSerialized;
-
-    if (persistableDataChanged) {
-      console.log("[persistenceEffect] Data changed, proceeding with save.");
-      const startTime = Date.now();
-
-      setSelf({
-        ...newPersistedData,
-        syncStatus: "syncing" as SyncStatus,
-      });
-
-      try {
-        await saveStateToLocalStorage(LOCAL_STORAGE_KEY, newPersistedData);
-
-        // Only update local save timestamp if content actually changed (by checksum)
-        const newChecksum = await computeChecksum(newPersistedData);
-        const lastChecksum = localStorage.getItem("tumbleweed-local-checksum");
-        if (newChecksum !== lastChecksum) {
-          localStorage.setItem("tumbleweed-local-checksum", newChecksum);
-          localStorage.setItem(LAST_LOCAL_SAVE_KEY, new Date().toISOString());
-        }
-
-        console.log("[persistenceEffect] Successfully saved to localStorage.");
-
-        const delayNeeded = Math.max(0, 1000 - (Date.now() - startTime));
-        setTimeout(() => {
-          setSelf((currentState) => {
-            const base = currentState instanceof DefaultValue ? initialLoadState : currentState;
-            return { ...base, syncStatus: "synced" as SyncStatus };
-          });
-        }, delayNeeded);
-      } catch (error) {
-        console.error("[shiftStore] onSet: Error saving:", error);
-        const delayNeeded = Math.max(0, 1000 - (Date.now() - startTime));
-        setTimeout(() => {
-          setSelf((currentState) => {
-            const base = currentState instanceof DefaultValue ? initialLoadState : currentState;
-            return { ...base, syncStatus: "out-of-sync" as SyncStatus };
-          });
-        }, delayNeeded);
-      }
-    }
+    // A marked state is a load or a Drive pull (lib/persistentStorage), not the user's edit.
+    const userEdit = !isNonUserWrite(newValue);
+    if (persistenceHold.note(oldValue, (base) => saveLatest(base, undefined, undefined, userEdit))) return;
+    const oldSerialized = JSON.stringify(savedPart(concreteState(oldValue)));
+    const change = latestSave(newValue, concreteState(oldValue), oldSerialized);
+    // Nothing saved changed: no save and no status update.
+    if (!change) return;
+    saveLatest(oldValue, oldSerialized, { value: newValue, change }, userEdit);
   });
+
+  const saveDefault = async () => {
+    console.log("[persistenceEffect] Atom was reset.");
+    try {
+      await saveStateToLocalStorage(LOCAL_STORAGE_KEY, persistedPart(initialLoadState));
+    } catch (error) {
+      console.error("[shiftStore] onSet (DefaultValue): Error saving:", error);
+    }
+  };
+
+  /**
+   * Saves the state as it is now, against `base`. The state is read inside a functional update, so
+   * a write that is queued but not yet committed (e.g. the find-schedule run's final write, just
+   * before it releases the hold) is kept and is what gets saved; only the sync status is changed.
+   * Never writes a captured value back. `known`: the save already worked out for a value (reused
+   * when the state is still that value, so a big roster is not serialised twice).
+   */
+  const saveLatest = (
+    base: ShiftState | DefaultValue,
+    serializedBase?: string,
+    known?: { value: ShiftState; change: NonNullable<ReturnType<typeof latestSave>> },
+    userEdit = true
+  ) => {
+    // A hold's release runs this later: saving may have been disallowed since the change was noted.
+    // That is not a sync. Do not leave the status on "syncing".
+    if (!localSaveAllowed()) {
+      setSelf((current) => {
+        if (current instanceof DefaultValue || current.syncStatus !== "syncing") return current;
+        return { ...current, syncStatus: "idle" };
+      });
+      return;
+    }
+    const out: { data?: PersistedShiftData } = {};
+    setSelf((current) => {
+      if (current instanceof DefaultValue) return current;
+      const change =
+        known && current === known.value ? known.change : latestSave(current, concreteState(base), serializedBase);
+      if (!change) return current;
+      out.data = change.data;
+      return change.next;
+    });
+    if (out.data) void persist(out.data, userEdit);
+  };
+
+  const persist = async (newPersistedData: PersistedShiftData, userEdit: boolean) => {
+    console.log("[persistenceEffect] Data changed, proceeding with save.");
+    const startTime = Date.now();
+
+    try {
+      await saveStateToLocalStorage(LOCAL_STORAGE_KEY, newPersistedData);
+      // What is saved now (the sync icon compares the state with it: lib/localSaveEvents).
+      noteLocalSave(newPersistedData);
+      if (userEdit) noteUserEditSaved();
+
+      // Only update local save timestamp if content actually changed (by checksum)
+      const newChecksum = await computeChecksum(newPersistedData);
+      const lastChecksum = localStorage.getItem("tumbleweed-local-checksum");
+      if (newChecksum !== lastChecksum) {
+        localStorage.setItem("tumbleweed-local-checksum", newChecksum);
+        localStorage.setItem(LAST_LOCAL_SAVE_KEY, new Date().toISOString());
+      }
+
+      console.log("[persistenceEffect] Successfully saved to localStorage.");
+
+      const delayNeeded = Math.max(0, 1000 - (Date.now() - startTime));
+      setTimeout(() => {
+        setSelf((currentState) => {
+          const base = currentState instanceof DefaultValue ? initialLoadState : currentState;
+          return { ...base, syncStatus: "synced" as SyncStatus };
+        });
+      }, delayNeeded);
+    } catch (error) {
+      console.error("[shiftStore] onSet: Error saving:", error);
+      const delayNeeded = Math.max(0, 1000 - (Date.now() - startTime));
+      setTimeout(() => {
+        setSelf((currentState) => {
+          const base = currentState instanceof DefaultValue ? initialLoadState : currentState;
+          return { ...base, syncStatus: "out-of-sync" as SyncStatus };
+        });
+      }, delayNeeded);
+    }
+  };
+
+  // Once the copy of an unreadable record is kept: one save of the edits made while saving waited
+  // (the state as it is then, against the fallback; nothing when only the fallback was shown). A
+  // find-schedule run holding saving does it when it releases.
+  const unsubscribe = subscribeLocalLoadState(() => {
+    if (blockedBase === null || !localSaveAllowed()) return;
+    const base = blockedBase;
+    blockedBase = null;
+    if (persistenceHold.note(base, (b) => saveLatest(b))) return;
+    saveLatest(base);
+  });
+  return unsubscribe;
 };
 
 export const shiftState = atom<ShiftState>({

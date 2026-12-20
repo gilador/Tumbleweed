@@ -25,6 +25,18 @@ describe("shouldAutoApplyLevel", () => {
     ).toBe(true);
   });
 
+  it("regenerates emptied hours when staff goes 1 -> 2 with 2 posts (no signature)", () => {
+    const oneShift: ShiftLevel = { ...feasibleLevel, shifts: 1, duration: 10, neededSlots: 2, availableSlots: 2 };
+    expect(shouldAutoApplyLevel(oneShift, 2, 2, 0, null, "24h")).toBe(true);
+  });
+
+  it("regenerates a roster with no shifts even when a stale signature is saved", () => {
+    const oneShift: ShiftLevel = { ...feasibleLevel, shifts: 1, duration: 10, neededSlots: 2, availableSlots: 2 };
+    expect(shouldAutoApplyLevel(oneShift, 2, 2, 0, "stale-signature", "24h")).toBe(true);
+    // With shifts present, the signature still protects them.
+    expect(shouldAutoApplyLevel(oneShift, 2, 2, 4, "some-signature", "24h")).toBe(false);
+  });
+
   it("returns false when hour count already matches selected level", () => {
     expect(
       shouldAutoApplyLevel(feasibleLevel, 1, 2, 3, null, "24h")

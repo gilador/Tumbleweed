@@ -1,0 +1,55 @@
+{
+ "roster": "7d",
+ "text": "add post parking",
+ "forms": {
+  "forms": [
+   {
+    "form": "add_post",
+    "name": {
+     "said": "parking"
+    },
+    "store_as": "Parking"
+   }
+  ]
+ },
+ "answers": [],
+ "response": {
+  "kind": "card",
+  "changes": [
+   {
+    "op": "add_post",
+    "key": "new:Parking",
+    "name": "Parking"
+   },
+   {
+    "op": "set_availability",
+    "person": "u_eve",
+    "post": "new:Parking",
+    "day": "friday",
+    "shift": "06:00",
+    "available": false
+   },
+   {
+    "op": "set_availability",
+    "person": "u_eve",
+    "post": "new:Parking",
+    "day": "friday",
+    "shift": "14:00",
+    "available": false
+   },
+   {
+    "op": "set_availability",
+    "person": "u_eve",
+    "post": "new:Parking",
+    "day": "friday",
+    "shift": "22:00",
+    "available": false
+   }
+  ],
+  "notes": [],
+  "not_done": [],
+  "blocked": [],
+  "confirmable": true,
+  "answers": []
+ }
+}

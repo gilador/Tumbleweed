@@ -49,7 +49,7 @@ describe("WorkerList staff-scroll chevrons — horizontal centering above/below 
     expect(cls).toContain("p-1");
     // chip background styling
     expect(cls).toContain("bg-secondary");
-    expect(cls).toContain("rounded-md");
+    expect(cls).toContain("rounded-control");
     expect(cls).toContain("shadow-sm");
     expect(cls).toContain("hover:bg-secondary/80");
     expect(cls).toContain("text-secondary-foreground");
@@ -70,7 +70,7 @@ describe("WorkerList staff-scroll chevrons — horizontal centering above/below 
     expect(cls).toContain("p-1");
     // chip background styling
     expect(cls).toContain("bg-secondary");
-    expect(cls).toContain("rounded-md");
+    expect(cls).toContain("rounded-control");
     expect(cls).toContain("shadow-sm");
     expect(cls).toContain("hover:bg-secondary/80");
     expect(cls).toContain("text-secondary-foreground");
@@ -115,15 +115,16 @@ describe("AvailabilityTableView schedule-scroll chevrons — vertical centering 
     // scroll viewport) — only the self-centering -translate-y-1/2 remains as
     // a class.
     expect(cls).toContain("-translate-y-1/2");
-    // logical inline anchor preserved (negative offset) so RTL flips correctly
-    expect(cls).toMatch(/-start-8/);
+    // logical inline anchor (start-*) so RTL flips correctly. Changed on purpose from -start-8:
+    // the arrow now sits just inside the cards strip, so no clipping ancestor can hide it.
+    expect(cls).toMatch(/(?<!-)\bstart-1\b/);
     expect(cls).not.toMatch(/(?<!-)\bstart-0\b/);
     expect(cls).not.toMatch(/\btop-2\b/);
     expect(cls).toContain("z-10");
     expect(cls).toContain("p-1");
     // chip background styling
     expect(cls).toContain("bg-secondary");
-    expect(cls).toContain("rounded-md");
+    expect(cls).toContain("rounded-control");
     expect(cls).toContain("shadow-sm");
     expect(cls).toContain("hover:bg-secondary/80");
     expect(cls).toContain("text-secondary-foreground");
@@ -142,14 +143,15 @@ describe("AvailabilityTableView schedule-scroll chevrons — vertical centering 
     // scroll viewport) — only the self-centering -translate-y-1/2 remains as
     // a class.
     expect(cls).toContain("-translate-y-1/2");
-    expect(cls).toMatch(/-end-8/);
+    // inside the strip's end edge (was -end-8, outside it; see the start chevron)
+    expect(cls).toMatch(/(?<!-)\bend-1\b/);
     expect(cls).not.toMatch(/(?<!-)\bend-0\b/);
     expect(cls).not.toMatch(/\btop-2\b/);
     expect(cls).toContain("z-10");
     expect(cls).toContain("p-1");
     // chip background styling
     expect(cls).toContain("bg-secondary");
-    expect(cls).toContain("rounded-md");
+    expect(cls).toContain("rounded-control");
     expect(cls).toContain("shadow-sm");
     expect(cls).toContain("hover:bg-secondary/80");
     expect(cls).toContain("text-secondary-foreground");

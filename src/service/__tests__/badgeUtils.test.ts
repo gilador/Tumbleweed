@@ -31,18 +31,72 @@ describe("generateBadges", () => {
     expect(badges.get("2")).toBe("יעכ");
   });
 
-  it("falls back to numeric suffix when extended badge still collides", () => {
-    // Same first 2 chars + same last initial
+  // Changed on purpose: a collision used to end in an unrelated counter ("יוכ1" / "יוכ2"), which
+  // read like other people. It now takes more letters of the word that tells the names apart.
+  it("extends the distinguishing word instead of adding a counter when the extended badge still collides", () => {
     const badges = generateBadges([
       { id: "1", name: "יואב כהן" },
       { id: "2", name: "יואל כהן" },
     ]);
-    const b1 = badges.get("1")!;
-    const b2 = badges.get("2")!;
-    // Both extend to "יוכ", so should get numeric suffixes
-    expect(b1).toMatch(/^יוכ\d$/);
-    expect(b2).toMatch(/^יוכ\d$/);
-    expect(b1).not.toBe(b2);
+    expect(badges.get("1")).toBe("יואבכ");
+    expect(badges.get("2")).toBe("יואלכ");
+  });
+
+  it("keeps the number of a name that ends in one (default names)", () => {
+    const badges = generateBadges([
+      { id: "1", name: "עובד 1" },
+      { id: "10", name: "עובד 10" },
+      { id: "11", name: "עובד 11" },
+      { id: "12", name: "עובד 12" },
+    ]);
+    expect(badges.get("1")).toBe("ע1");
+    expect(badges.get("10")).toBe("ע10");
+    expect(badges.get("11")).toBe("ע11");
+    expect(badges.get("12")).toBe("ע12");
+  });
+
+  it("tells Dan Cohen and Dana Cohen apart by their first names", () => {
+    const badges = generateBadges([
+      { id: "dan", name: "Dan Cohen" },
+      { id: "dana", name: "Dana Cohen" },
+    ]);
+    expect(badges.get("dan")).toBe("DanC");
+    expect(badges.get("dana")).toBe("DanaC");
+  });
+
+  it("tells same-number names apart by more of their words, keeping the number", () => {
+    const badges = generateBadges([
+      { id: "a", name: "עובד 1" },
+      { id: "b", name: "עמית 1" },
+    ]);
+    expect(badges.get("a")).toBe("עו1");
+    expect(badges.get("b")).toBe("עמ1");
+  });
+
+  it("tells same-first-name people apart by their last names", () => {
+    const badges = generateBadges([
+      { id: "a", name: "Dan Cohen" },
+      { id: "b", name: "Dan Carmi" },
+    ]);
+    expect(badges.get("a")).toBe("DCo");
+    expect(badges.get("b")).toBe("DCa");
+  });
+
+  it("numbers only names that are identical", () => {
+    const badges = generateBadges([
+      { id: "a", name: "דן כהן" },
+      { id: "b", name: "דן כהן" },
+    ]);
+    expect(badges.get("a")).toBe("דכ1");
+    expect(badges.get("b")).toBe("דכ2");
+  });
+
+  it("gives a 30-person default roster unique badges, each traceable to its name", () => {
+    const users = Array.from({ length: 30 }, (_, i) => ({ id: `u${i + 1}`, name: `עובד ${i + 1}` }));
+    const badges = generateBadges(users);
+    const values = users.map((u) => badges.get(u.id)!);
+    expect(new Set(values).size).toBe(30);
+    users.forEach((u, i) => expect(badges.get(u.id)).toBe(`ע${i + 1}`));
   });
 
   it("is deterministic — same input produces same output", () => {

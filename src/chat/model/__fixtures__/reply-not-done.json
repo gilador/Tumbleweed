@@ -1,0 +1,81 @@
+{
+ "roster": "7d",
+ "text": "put noa on gate tuesday morning and take zebulun off tower",
+ "forms": {
+  "forms": [
+   {
+    "form": "assign",
+    "who": [
+     {
+      "said": "noa"
+     }
+    ],
+    "where": [
+     {
+      "said": "gate"
+     }
+    ],
+    "when": [
+     {
+      "days": [
+       "tuesday"
+      ],
+      "shifts": [
+       "morning"
+      ],
+      "from": null,
+      "until": null
+     }
+    ],
+    "except": []
+   },
+   {
+    "form": "unassign",
+    "who": [
+     {
+      "said": "zebulun"
+     }
+    ],
+    "where": [
+     {
+      "said": "tower"
+     }
+    ],
+    "when": [],
+    "except": []
+   }
+  ]
+ },
+ "answers": [],
+ "response": {
+  "kind": "card",
+  "changes": [
+   {
+    "op": "set_cell",
+    "post": "post_gate",
+    "day": "tuesday",
+    "shift": "06:00",
+    "person": "u_noa"
+   }
+  ],
+  "notes": [],
+  "not_done": [
+   {
+    "action": "unassign",
+    "target": {
+     "people": [
+      "zebulun"
+     ],
+     "posts": [
+      "post_tower"
+     ]
+    },
+    "why": "not_on_roster",
+    "said": null
+   }
+  ],
+  "blocked": [],
+  "confirmable": true,
+  "answers": []
+ }
+}

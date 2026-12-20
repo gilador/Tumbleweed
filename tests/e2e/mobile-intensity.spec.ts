@@ -24,7 +24,7 @@ test("adjusting intensity click-track changes shift count", async ({ page }) => 
   // Back to settings tab.
   await page.getByRole("navigation").getByRole("button", { name: "Posts" }).click();
   await expect(
-    page.getByRole("heading", { name: /^Operation Hours$/ })
+    page.getByRole("heading", { name: /^Operating Range$/ })
   ).toBeVisible();
 
   const intensityCard = page

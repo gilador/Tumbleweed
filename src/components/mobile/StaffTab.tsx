@@ -1,10 +1,23 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { UserShiftData } from "../../models";
-import { IconPlus, IconChevronRight, IconCheck, IconX } from "@tabler/icons-react";
+import { IconPlus, IconChevronRight, IconCheck, IconX, IconTrash, IconDotsVertical, IconSearch } from "@tabler/icons-react";
 import { useMultiSelect } from "../../stores/selectionStore";
 import { useLongPress } from "../../hooks/useLongPress";
 import { trackEvent } from "../../lib/analytics";
+import { filterStaffBySearch } from "../../service/staffSearch";
+import { countAssignments, readStaffSort, sortStaff, writeStaffSort, type StaffSortMode } from "../../service/staffSort";
+import { StaffSortMenu } from "../StaffSectionHeader";
+import { useBackToClose } from "../../hooks/useBackToClose";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "../elements/dialog";
+import { Button } from "../elements/button";
 
 interface StaffTabProps {
   userShiftData: UserShiftData[];
@@ -12,6 +25,8 @@ interface StaffTabProps {
   onSelectUser: (userId: string) => void;
   onAddUser: () => void;
   onUpdateUserName: (userId: string, newName: string) => void;
+  /** Removes every staff member; the trash button (only with staff) asks first. */
+  onClearAll?: () => void;
 }
 
 export function StaffTab({
@@ -20,10 +35,30 @@ export function StaffTab({
   onSelectUser,
   onAddUser,
   onUpdateUserName,
+  onClearAll,
 }: StaffTabProps) {
   const { t } = useTranslation();
   const [editingUserId, setEditingUserId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState("");
+  // Display order: the same remembered preference as the desktop staff box (the stored order never changes).
+  const [staffSort, setStaffSort] = useState<StaffSortMode>(readStaffSort);
+  const changeStaffSort = (mode: StaffSortMode) => {
+    setStaffSort(mode);
+    writeStaffSort(mode);
+  };
+  const [isClearDialogOpen, setIsClearDialogOpen] = useState(false);
+  // The phone's back button closes the clear-all confirmation instead of leaving the app.
+  useBackToClose(isClearDialogOpen, () => setIsClearDialogOpen(false));
+  // Search by name: the phone's own query (the desktop staff box keeps a separate one).
+  const [search, setSearch] = useState("");
+  // Sorted first (as on desktop), then filtered by the search; rows, long press and multi-select use this list.
+  const sortedStaff = sortStaff(
+    userShiftData.map((u) => ({ id: u.user.id, name: u.user.name, data: u })),
+    (userId) => countAssignments(assignments, userId),
+    staffSort
+  ).map((r) => r.data);
+  const visibleStaff = filterStaffBySearch(sortedStaff, search, (u) => u.user.name);
+  const searching = search.trim() !== "";
   const {
     inMulti,
     isMultiChecked,
@@ -32,6 +67,14 @@ export function StaffTab({
   } = useMultiSelect();
   const inStaffMulti = inMulti("staff");
 
+  // Row actions (rename, and delete from the edit row): opened by a long press or by the row's "more" button.
+  const openRowActions = (userId: string) => {
+    const userData = userShiftData.find((u) => u.user.id === userId);
+    if (userData === undefined) return;
+    setEditingUserId(userId);
+    setEditingName(userData.user.name);
+  };
+
   const longPress = useLongPress({
     onLongPress: (target) => {
       const el = target as HTMLElement;
@@ -39,20 +82,9 @@ export function StaffTab({
       if (row === null) return;
       const userId = row.getAttribute("data-staff-row-id");
       if (userId === null) return;
-      const userData = userShiftData.find((u) => u.user.id === userId);
-      if (userData === undefined) return;
-      const zone = el
-        .closest("[data-longpress-zone]")
-        ?.getAttribute("data-longpress-zone");
-      if (zone === "name") {
-        if (inStaffMulti) return;
-        setEditingUserId(userId);
-        setEditingName(userData.user.name);
-        return;
-      }
+      if (inStaffMulti) return;
       if (editingUserId !== null) return;
-      enterMulti([userId], "staff");
-      trackEvent("staff-multi-select-entered", { source: "mobile-long-press" });
+      openRowActions(userId);
     },
   });
 
@@ -69,12 +101,76 @@ export function StaffTab({
   return (
     <div className="px-4 py-4 space-y-4">
       {/* Header */}
-      <div className="flex items-center justify-between">
-        <h1 className="text-lg font-bold">{t("staff")}</h1>
-        <span className="text-sm text-muted-foreground">
-          {t("membersCount", { count: userShiftData.length })}
-        </span>
+      <div className="flex items-center justify-between min-h-[44px]">
+        <div className="flex items-center gap-2">
+          <h1 className="text-lg font-bold">{t("staff")}</h1>
+          <span className="text-sm text-muted-foreground tabular-nums">
+            {searching
+              ? `${visibleStaff.length}/${userShiftData.length}`
+              : t("membersCount", { count: userShiftData.length })}
+          </span>
+        </div>
+        {userShiftData.length > 0 && (
+          <div className="flex items-center gap-2">
+            <StaffSortMenu
+              value={staffSort}
+              onChange={changeStaffSort}
+              triggerClassName="p-2 rounded-control hover:bg-accent min-h-[44px] min-w-[44px] flex items-center justify-center text-muted-foreground"
+              iconSize={18}
+              menuAlign="end"
+              itemClassName="min-h-[44px]"
+            />
+            {onClearAll && (
+              <button
+                type="button"
+                data-testid="staff-clear"
+                aria-label={t("clear")}
+                title={t("clear")}
+                onClick={() => setIsClearDialogOpen(true)}
+                className="p-2 rounded-control hover:bg-accent min-h-[44px] min-w-[44px] flex items-center justify-center"
+              >
+                <IconTrash size={18} className="text-muted-foreground" />
+              </button>
+            )}
+          </div>
+        )}
       </div>
+
+      {/* Search by name (only with staff): 44px tall, 16px text so iOS does not zoom on focus */}
+      {userShiftData.length > 0 && (
+        <div className="relative flex items-center">
+          <IconSearch
+            size={18}
+            aria-hidden="true"
+            className="pointer-events-none absolute start-3 text-muted-foreground"
+          />
+          <input
+            type="text"
+            role="searchbox"
+            data-testid="staff-search-input"
+            aria-label={t("searchStaff")}
+            placeholder={t("searchStaffPlaceholder")}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            enterKeyHint="search"
+            autoComplete="off"
+            spellCheck={false}
+            className="h-11 w-full min-w-0 rounded-lg border-0 bg-muted ps-10 pe-11 text-base text-foreground placeholder:text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          />
+          {search !== "" && (
+            <button
+              type="button"
+              data-testid="staff-search-clear"
+              aria-label={t("clearSearch")}
+              title={t("clearSearch")}
+              onClick={() => setSearch("")}
+              className="absolute end-0 h-11 w-11 flex items-center justify-center rounded-lg text-muted-foreground"
+            >
+              <IconX size={18} aria-hidden="true" />
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Staff List */}
       {userShiftData.length === 0 ? (
@@ -82,9 +178,13 @@ export function StaffTab({
           <p className="text-sm">{t("noStaffYet")}</p>
           <p className="text-xs mt-1">{t("tapToAddFirstStaff")}</p>
         </div>
+      ) : visibleStaff.length === 0 ? (
+        <p data-testid="staff-no-match" className="px-1 py-6 text-center text-sm text-muted-foreground">
+          {t("searchStaffNone")}
+        </p>
       ) : (
         <div className="space-y-1">
-          {userShiftData.map((userData) => {
+          {visibleStaff.map((userData) => {
             const assignmentCount = getAssignmentCount(userData.user.id);
             const isEditing = editingUserId === userData.user.id;
             const isChecked = isMultiChecked(userData.user.id, "staff");
@@ -105,13 +205,14 @@ export function StaffTab({
                 onContextMenu={isEditing ? undefined : longPress.onContextMenu}
               >
                 {isEditing ? (
-                  <div className="flex-1 flex items-center gap-2 px-4 py-2">
+                  <div className="flex-1 min-w-0 flex items-center gap-1 px-2 py-2">
                     <input
                       type="text"
                       value={editingName}
                       onChange={(e) => setEditingName(e.target.value)}
-                      className="flex-1 px-3 py-2 border border-border rounded-md text-sm bg-background text-foreground"
+                      className="min-w-0 flex-1 px-3 py-2 border border-border rounded-md text-sm bg-background text-foreground"
                       autoFocus
+                      onFocus={(e) => e.currentTarget.select()}
                       data-testid="edit-staff-name-input"
                       onKeyDown={(e) => {
                         if (e.key === "Enter") {
@@ -127,6 +228,9 @@ export function StaffTab({
                       }}
                     />
                     <button
+                      type="button"
+                      aria-label={t("saveName")}
+                      title={t("saveName")}
                       onClick={() => {
                         const trimmed = editingName.trim();
                         if (trimmed && trimmed !== userData.user.name) {
@@ -134,15 +238,34 @@ export function StaffTab({
                         }
                         setEditingUserId(null);
                       }}
-                      className="p-2 rounded-md hover:bg-accent min-h-[44px] min-w-[44px] flex items-center justify-center"
+                      className="p-2 rounded-control hover:bg-accent min-h-[44px] min-w-[44px] flex items-center justify-center"
                     >
-                      <IconCheck size={18} className="text-primary" />
+                      <IconCheck size={18} className="text-primary" aria-hidden="true" />
                     </button>
                     <button
+                      type="button"
+                      aria-label={t("cancel")}
+                      title={t("cancel")}
                       onClick={() => setEditingUserId(null)}
-                      className="p-2 rounded-md hover:bg-accent min-h-[44px] min-w-[44px] flex items-center justify-center"
+                      className="p-2 rounded-control hover:bg-accent min-h-[44px] min-w-[44px] flex items-center justify-center"
                     >
-                      <IconX size={18} />
+                      <IconX size={18} aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="edit-staff-delete"
+                      aria-label={t("delete")}
+                      title={t("delete")}
+                      onClick={() => {
+                        setEditingUserId(null);
+                        enterMulti([userData.user.id], "staff");
+                        trackEvent("staff-multi-select-entered", {
+                          source: "mobile-edit-delete",
+                        });
+                      }}
+                      className="p-2 rounded-control hover:bg-accent min-h-[44px] min-w-[44px] flex items-center justify-center"
+                    >
+                      <IconTrash size={18} className="text-destructive" aria-hidden="true" />
                     </button>
                   </div>
                 ) : (
@@ -160,7 +283,7 @@ export function StaffTab({
                     }}
                     className="flex-1 flex items-center justify-between px-4 py-2 min-h-[52px] text-start"
                   >
-                    <span data-longpress-zone="name" className="text-sm font-medium">
+                    <span className="text-sm font-medium">
                       {userData.user.name}
                     </span>
                     <div className="flex items-center gap-2">
@@ -181,10 +304,34 @@ export function StaffTab({
                     </div>
                   </button>
                 )}
+                {/* Visible way to the long-press actions (rename / delete) at the row's end */}
+                {!isEditing && !inStaffMulti && (
+                  <button
+                    type="button"
+                    data-testid="staff-row-more"
+                    aria-label={t("moreActions")}
+                    title={t("moreActions")}
+                    // keep the row's long press from starting under the button
+                    onPointerDown={(e) => e.stopPropagation()}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      openRowActions(userData.user.id);
+                    }}
+                    className="flex-none min-h-[44px] min-w-[44px] me-1 flex items-center justify-center rounded-control text-muted-foreground hover:bg-accent"
+                  >
+                    <IconDotsVertical size={18} aria-hidden="true" />
+                  </button>
+                )}
               </div>
             );
           })}
         </div>
+      )}
+
+      {userShiftData.length > 0 && !inStaffMulti && (
+        <p data-testid="staff-edit-hint" className="px-1 pt-2 text-xs text-muted-foreground">
+          {t("staffLongPressHint")}
+        </p>
       )}
 
       {/* Add soldier FAB */}
@@ -194,6 +341,36 @@ export function StaffTab({
       >
         <IconPlus size={24} />
       </button>
+
+      {/* Clear-all confirmation (same layout as the Assignments tab's) */}
+      <Dialog open={isClearDialogOpen} onOpenChange={setIsClearDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t("clearAllStaffTitle")}</DialogTitle>
+            <DialogDescription>
+              {t("clearAllStaffDescription", { count: userShiftData.length })}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 sm:space-x-0">
+            <Button variant="outline" onClick={() => setIsClearDialogOpen(false)} size="sm">
+              {t("cancel")}
+            </Button>
+            <Button
+              variant="destructive"
+              data-testid="staff-clear-confirm"
+              onClick={() => {
+                onClearAll?.();
+                setSearch("");
+                setEditingUserId(null);
+                setIsClearDialogOpen(false);
+              }}
+              size="sm"
+            >
+              {t("clearAllStaffConfirm")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

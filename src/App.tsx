@@ -14,9 +14,14 @@ import { PrintView } from "./components/PrintView";
 import { PrivacyPolicyDialog } from "./components/PrivacyPolicyDialog";
 import { TermsOfServiceDialog } from "./components/TermsOfServiceDialog";
 import { useIsMobile } from "./hooks/useIsMobile";
+import { useIsShort } from "./hooks/useIsShort";
 import { useDrivePersistence } from "./hooks/useDrivePersistence";
 import { DriveConflictDialog } from "./components/DriveConflictDialog";
+import { LocalLoadNotice } from "./components/LocalLoadNotice";
+import { NewerDataScreen } from "./components/NewerDataScreen";
+import { DriveFileSyncContext } from "./lib/driveSyncContext";
 import { AuthProvider, useAuth, isGoogleAuthAvailable } from "./lib/auth";
+import { useLayoutVariant } from "./components/layout/layoutVariant";
 import {
   Dialog,
   DialogContent,
@@ -50,10 +55,10 @@ function useHashRoute(hash: string) {
   return [isOpen, close] as const;
 }
 
-function AppFooter() {
+function AppFooter({ fullWidth = false }: { fullWidth?: boolean }) {
   const { t } = useTranslation();
   return (
-    <footer className="container flex items-center justify-center gap-3 py-1 text-[11px] text-gray-400 select-none flex-none">
+    <footer className={`${fullWidth ? "px-6" : "container"} flex items-center justify-center gap-3 py-1 text-[11px] text-gray-400 select-none flex-none`}>
       <button onClick={() => { location.hash = "privacy_policy"; }} className="hover:text-gray-600 hover:underline transition-colors">
         {t("privacyPolicy")}
       </button>
@@ -195,7 +200,12 @@ function SyncOverlay() {
 
 function AppContent() {
   const isMobile = useIsMobile();
-  const { conflicts, resolveConflict, isSyncing, cloudSyncStatus, triggerSync } = useDrivePersistence();
+  // a short viewport (phone held sideways) gets the compact arrangement whatever is stored
+  const isShort = useIsShort();
+  // arrangement C uses the full viewport; only the legacy "current" layout (desktop browser tests) does not
+  const storedVariant = useLayoutVariant();
+  const fullWidth = storedVariant !== "current" || isShort;
+  const { conflicts, resolveConflict, isSyncing, cloudSyncStatus, fileSync, triggerSync } = useDrivePersistence();
   const [privacyOpen, closePrivacy] = useHashRoute("privacy_policy");
   const [tosOpen, closeTos] = useHashRoute("term_of_service");
   const [forceShowDrivePrompt, setForceShowDrivePrompt] = useState(false);
@@ -216,6 +226,8 @@ function AppContent() {
         }}
       />
       <DriveConflictDialog conflicts={conflicts} onResolve={resolveConflict} />
+      <LocalLoadNotice />
+      <NewerDataScreen />
       <DriveConnectPrompt
         cloudSyncStatus={cloudSyncStatus}
         forceShow={forceShowDrivePrompt}
@@ -225,11 +237,12 @@ function AppContent() {
     </>
   );
 
-  const footer = <AppFooter />;
+  const footer = <AppFooter fullWidth={fullWidth} />;
 
   if (isMobile) {
     return (
       <CloudSyncContext.Provider value={cloudSyncStatus}>
+      <DriveFileSyncContext.Provider value={fileSync}>
       <TriggerSyncContext.Provider value={triggerSync}>
       <ShowDrivePromptContext.Provider value={showDrivePrompt}>
         {isSyncing && <SyncOverlay />}
@@ -238,26 +251,30 @@ function AppContent() {
         {dialogs}
       </ShowDrivePromptContext.Provider>
       </TriggerSyncContext.Provider>
+      </DriveFileSyncContext.Provider>
       </CloudSyncContext.Provider>
     );
   }
 
   return (
     <CloudSyncContext.Provider value={cloudSyncStatus}>
+    <DriveFileSyncContext.Provider value={fileSync}>
     <TriggerSyncContext.Provider value={triggerSync}>
     <ShowDrivePromptContext.Provider value={showDrivePrompt}>
-      <div className="bg-background flex flex-col h-screen pb-1">
+      <div className={`bg-background flex flex-col h-screen ${isShort ? "pb-2" : "pb-1"}`}>
         {isSyncing && <SyncOverlay />}
-        <div className="container flex h-4"></div>
-        <main className="container flex-1 overflow-hidden">
+        <div className={`${isShort ? "h-2" : fullWidth ? "h-6" : "container h-4"} flex`}></div>
+        <main className={`${isShort ? "px-3 min-h-0" : fullWidth ? "px-6 min-h-0" : "container"} flex-1 overflow-hidden`}>
           <ShiftManager />
         </main>
-        {footer}
+        {/* short viewport: no footer (the phone UI has none either) */}
+        {!isShort && footer}
         <PrintView />
         {dialogs}
       </div>
     </ShowDrivePromptContext.Provider>
     </TriggerSyncContext.Provider>
+    </DriveFileSyncContext.Provider>
     </CloudSyncContext.Provider>
   );
 }

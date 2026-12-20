@@ -41,6 +41,8 @@ import {
   loadStateFromLocalStorage,
   saveStateToLocalStorage,
   computeChecksum,
+  serializeShiftStateForStorage,
+  parseStoredShiftState,
   LOCAL_STORAGE_KEY,
   DRIVE_ROSTER_CHECKSUM_KEY,
   DRIVE_PREFS_CHECKSUM_KEY,
@@ -81,6 +83,53 @@ describe("localStorageUtils", () => {
         "test-key",
         '{"hello":"world"}'
       );
+    });
+  });
+
+  describe("roster state (LOCAL_STORAGE_KEY) is stored compactly", () => {
+    const cell = (p: number, h: number, availability = true) => ({ postID: `post-${p}`, hourID: `hour-${h}`, availability });
+    const grid = (offP = -1, offH = -1) =>
+      [1, 2, 3].map((p) => [1, 2, 3, 4].map((h) => cell(p, h, !(p === offP && h === offH))));
+    const state = {
+      rosters: [
+        {
+          id: "default-roster",
+          posts: [1, 2, 3].map((p) => ({ id: `post-${p}`, value: `P${p}` })),
+          hours: [1, 2, 3, 4].map((h) => ({ id: `hour-${h}`, value: `H${h}` })),
+          cachedWeeklyState: null,
+        },
+      ],
+      activeRosterId: "default-roster",
+      userShiftData: [
+        { user: { id: "worker-1", name: "A" }, constraints: grid(), constraintsByRoster: { "default-roster": grid() }, totalAssignments: 0 },
+        { user: { id: "worker-2", name: "B" }, constraints: grid(2, 3), constraintsByRoster: { "default-roster": grid(2, 3) }, totalAssignments: 1 },
+      ],
+      hasInitialized: true,
+      selectedShiftCount: null,
+    };
+
+    it("save -> load returns data deep-equal (and byte-identical) to the input", async () => {
+      await saveStateToLocalStorage(LOCAL_STORAGE_KEY, state);
+      const stored = localStorageMock.setItem.mock.calls[0][1] as string;
+      expect(stored.length).toBeLessThan(JSON.stringify(state).length);
+      expect(JSON.parse(stored).__format).toBe("compact-1");
+      const loaded = await loadStateFromLocalStorage(LOCAL_STORAGE_KEY);
+      expect(loaded).toEqual(state);
+      expect(JSON.stringify(loaded)).toBe(JSON.stringify(state));
+    });
+
+    it("loads data saved verbosely by older versions", async () => {
+      localStorageMock.setItem(LOCAL_STORAGE_KEY, JSON.stringify(state));
+      expect(await loadStateFromLocalStorage(LOCAL_STORAGE_KEY)).toEqual(state);
+    });
+
+    it("keeps other keys verbose", async () => {
+      await saveStateToLocalStorage("other-key", state);
+      expect(localStorageMock.setItem).toHaveBeenCalledWith("other-key", JSON.stringify(state));
+    });
+
+    it("serialize/parse helpers round-trip", () => {
+      expect(parseStoredShiftState(serializeShiftStateForStorage(state))).toEqual(state);
     });
   });
 
