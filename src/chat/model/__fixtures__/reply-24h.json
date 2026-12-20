@@ -1,0 +1,50 @@
+{
+ "roster": "24h",
+ "text": "put noa on gate night",
+ "forms": {
+  "forms": [
+   {
+    "form": "assign",
+    "who": [
+     {
+      "said": "noa"
+     }
+    ],
+    "where": [
+     {
+      "said": "gate"
+     }
+    ],
+    "when": [
+     {
+      "days": "all",
+      "shifts": [
+       "night"
+      ],
+      "from": null,
+      "until": null
+     }
+    ],
+    "except": []
+   }
+  ]
+ },
+ "answers": [],
+ "response": {
+  "kind": "card",
+  "changes": [
+   {
+    "op": "set_cell",
+    "post": "post_gate",
+    "day": null,
+    "shift": "22:00",
+    "person": "u_noa"
+   }
+  ],
+  "notes": [],
+  "not_done": [],
+  "blocked": [],
+  "confirmable": true,
+  "answers": []
+ }
+}

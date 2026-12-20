@@ -12,6 +12,7 @@ async function installHebrewInitScript(page: Page) {
     try {
       localStorage.clear();
       localStorage.setItem("tumbleweed-lang", "he");
+      localStorage.setItem("ui.layoutVariant", "legacy-e2e"); // desktop layout of today, not the layout prototype
       localStorage.setItem("tumbleweed-drive-connect-dismissed", "true");
     } catch {
       /* ignore */

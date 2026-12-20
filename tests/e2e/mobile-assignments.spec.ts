@@ -4,7 +4,8 @@ import { installInitScript, waitForMobileApp } from "./helpers";
 test.use({ ...devices["Pixel 7"] });
 
 // AssignmentsTab.tsx layout reference:
-//   - Empty state: <h1>Assignments</h1>, "No assignments yet" + hint copy.
+//   - Empty roster: <h1>Assignments</h1>, a "Get started" setup checklist
+//     (Add posts / Add staff / Auto-assign rows) above the normal roster rows.
 //   - FAB: button.fixed.rounded-full (FloatingActionButton).
 //   - Header has trash button with title="Clear All Assignments?".
 //   - Group toggle: two <button>s with text "Time" and "Post".
@@ -51,7 +52,7 @@ async function runOptimization(page: Page) {
   const fab = page.locator("button.fixed.rounded-full");
   await expect(fab).toBeVisible();
   await fab.click();
-  await expect(page.getByText("No assignments yet")).not.toBeVisible({
+  await expect(page.getByRole("heading", { name: "Get started" })).not.toBeVisible({
     timeout: 30000,
   });
 }
@@ -61,11 +62,11 @@ test.describe("Mobile Assignments Tab", () => {
     await installInitScript(page);
   });
 
-  test("shows empty state when no assignments", async ({ page }) => {
+  test("shows empty notice when no assignments", async ({ page }) => {
     await gotoAssignments(page);
-    await expect(page.getByText("No assignments yet")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Get started" })).toBeVisible();
     await expect(
-      page.getByText("Tap the optimize button to generate assignments")
+      page.getByText("Tap a row to assign by hand, or fill them all automatically.")
     ).toBeVisible();
   });
 
@@ -115,7 +116,7 @@ test.describe("Mobile Assignments Tab", () => {
 
     await dialog.getByRole("button", { name: /^Clear$/ }).click();
 
-    await expect(page.getByText("No assignments yet")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Get started" })).toBeVisible();
   });
 
   test("can cancel clear assignments dialog", async ({ page }) => {
@@ -132,7 +133,7 @@ test.describe("Mobile Assignments Tab", () => {
 
     await dialog.getByRole("button", { name: /^Cancel$/ }).click();
 
-    await expect(page.getByText("No assignments yet")).not.toBeVisible();
+    await expect(page.getByRole("heading", { name: "Get started" })).not.toBeVisible();
   });
 
   test("assignment cards are expandable/collapsible", async ({ page }) => {

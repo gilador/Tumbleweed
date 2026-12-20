@@ -1,0 +1,122 @@
+/**
+ * The panel's "Rules / Model" choice. Only available when a model URL is configured; the choice is
+ * kept in localStorage (default Rules). Choosing Model creates the engine once (the engine and the
+ * config are loaded with dynamic imports, so nothing here pulls `import.meta` or the model runtime
+ * into the Jest suites or the main bundle) and starts loading it.
+ */
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { EngineStatus, FreeTextEngine } from "./engineTypes";
+
+export type ReadingMode = "rules" | "model";
+
+const STORAGE_KEY = "chat.readingMode";
+
+function storedMode(): ReadingMode {
+  try {
+    return globalThis.localStorage?.getItem(STORAGE_KEY) === "model" ? "model" : "rules";
+  } catch {
+    return "rules";
+  }
+}
+
+export interface FreeTextMode {
+  /** True when a model URL is configured (the switch is shown). */
+  available: boolean;
+  /** The model address in use (the release URL or a developer override), null until known. */
+  modelUrl?: string | null;
+  /** The effective mode: always "rules" when the model is not available. */
+  mode: ReadingMode;
+  setMode(mode: ReadingMode): void;
+  /** The engine, once created (Model chosen at least once). */
+  engine: FreeTextEngine | null;
+  status: EngineStatus;
+  /** Loads again after an error or a skipped update. Does not override data saver. */
+  retry(): void;
+  /** Ignores data saver for this load only. */
+  downloadAnyway(): void;
+}
+
+/**
+ * `force` (layout prototype): overrides the stored choice without changing it, e.g. "model" makes
+ * the panel use the model whenever one is configured and the rules otherwise.
+ */
+export function useFreeTextMode(force?: ReadingMode): FreeTextMode {
+  const [url, setUrl] = useState<string | null>(null);
+  const [stored, setChosen] = useState<ReadingMode>(storedMode);
+  const chosen = force ?? stored;
+  const [engine, setEngine] = useState<FreeTextEngine | null>(null);
+  const [status, setStatus] = useState<EngineStatus>({ phase: "idle" });
+  const creating = useRef(false);
+  /** Bumped by Retry when the engine module itself failed to load. */
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    let live = true;
+    import("./config")
+      .then((m) => live && setUrl(m.freeTextModelUrl()))
+      .catch(() => live && setUrl(null));
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  const mode: ReadingMode = url && chosen === "model" ? "model" : "rules";
+
+  // the engine is created the first time Model is in effect, and kept across switches
+  useEffect(() => {
+    if (mode !== "model" || !url || engine || creating.current) return;
+    creating.current = true;
+    import("./engine")
+      .then((m) => {
+        const e = m.createFreeTextEngine({ modelUrl: url });
+        setEngine(e);
+        setStatus(e.status());
+        void e.load().catch(() => undefined);
+        // dev server only: the console hook gets this engine (importing the hook module creates an
+        // engine object of its own, which is never loaded and is replaced here)
+        void import("./config")
+          .then((c) => (c.isDevBuild() ? import("./engineDevHook").then((h) => void h.installFreeTextDevHook(e)) : undefined))
+          .catch(() => undefined);
+      })
+      .catch((err: unknown) => {
+        creating.current = false;
+        setStatus({ phase: "error", message: err instanceof Error ? err.message : String(err) });
+      });
+  }, [mode, url, engine, attempt]);
+
+  useEffect(() => {
+    if (!engine) return;
+    setStatus(engine.status());
+    return engine.subscribe(setStatus);
+  }, [engine]);
+
+  // the panel going away for good releases the model
+  useEffect(() => () => void engine?.dispose().catch(() => undefined), [engine]);
+
+  const setMode = useCallback((next: ReadingMode) => {
+    setChosen(next);
+    try {
+      globalThis.localStorage?.setItem(STORAGE_KEY, next);
+    } catch {
+      // private mode: the choice lasts for this page only
+    }
+  }, []);
+
+  const retry = useCallback(() => {
+    if (engine) {
+      void engine.load().catch(() => undefined);
+      return;
+    }
+    // the engine module itself failed to load: try creating it again
+    creating.current = false;
+    setStatus({ phase: "idle" });
+    setAttempt((n) => n + 1);
+  }, [engine]);
+
+  const downloadAnyway = useCallback(() => {
+    if (!engine) return;
+    void engine.load({ ignoreSaveData: true }).catch(() => undefined);
+  }, [engine]);
+
+  return { available: !!url, modelUrl: url, mode, setMode, engine, status, retry, downloadAnyway };
+}

@@ -19,6 +19,22 @@ export const selectedStaffIdState = atom<string | null>({
   default: null,
 });
 
+// Current layouts (short + desktop): the staff "check mode" — checkboxes on every row and the footer
+// selection line. Entered only from the staff row menu's Select; every write that leaves no staff
+// set (exit, last uncheck, switching to posts) turns it off. Outside it, the staff set in
+// `multiSelectState` is the plain view selection. The legacy layout and the phone ignore it.
+export const staffCheckModeState = atom<boolean>({
+  key: "staffCheckModeState",
+  default: false,
+});
+
+// Current layouts (desktop staff box): the staff search query. Page-session only, never persisted;
+// the header's search row writes it and ShiftManager filters the displayed staff by it.
+export const staffSearchState = atom<string>({
+  key: "staffSearchState",
+  default: "",
+});
+
 // --- Pure helpers (testable without Recoil) ---
 
 export function inMultiPure(
@@ -116,11 +132,64 @@ export function cancelMultiSelectAction(
   return { exit: true, clearStaffSelection: kind === "staff" };
 }
 
+// --- Staff view selection (current layouts, no checkboxes) ---
+
+/** Ctrl/Cmd held (`toggle`), Shift held (`range`). */
+export interface StaffClickModifiers {
+  toggle: boolean;
+  range: boolean;
+}
+
+export interface StaffViewSelection {
+  ids: string[];
+  /** The last plain / Ctrl-clicked person: where the next Shift-click range starts. */
+  anchor: string | null;
+}
+
+/**
+ * A click on a staff row in the view selection. Plain: select only that person; on the only
+ * selected person, deselect. Ctrl/Cmd: add or remove. Shift: the range from the anchor to the
+ * clicked person (in `orderedIds` order), replacing the selection, or added to it with Ctrl/Cmd.
+ * Without a usable anchor, Shift ranges from the clicked person itself.
+ */
+export function staffViewClickPure(
+  selected: string[],
+  clickedId: string,
+  orderedIds: string[],
+  anchor: string | null,
+  mods: StaffClickModifiers
+): StaffViewSelection {
+  if (mods.range) {
+    const start = anchor !== null && orderedIds.includes(anchor) ? anchor : clickedId;
+    const from = orderedIds.indexOf(start);
+    const to = orderedIds.indexOf(clickedId);
+    const range =
+      from === -1 || to === -1
+        ? [clickedId]
+        : orderedIds.slice(Math.min(from, to), Math.max(from, to) + 1);
+    const ids = mods.toggle
+      ? [...selected, ...range.filter((id) => !selected.includes(id))]
+      : range;
+    return { ids, anchor: start };
+  }
+  if (mods.toggle) {
+    const ids = selected.includes(clickedId)
+      ? selected.filter((id) => id !== clickedId)
+      : [...selected, clickedId];
+    return { ids, anchor: clickedId };
+  }
+  if (selected.length === 1 && selected[0] === clickedId) {
+    return { ids: [], anchor: clickedId };
+  }
+  return { ids: [clickedId], anchor: clickedId };
+}
+
 // --- Hook wrapper (call from components) ---
 
 export function useMultiSelect() {
   const [multi, setMulti] = useRecoilState(multiSelectState);
   const [selectedStaffId, setSelectedStaffId] = useRecoilState(selectedStaffIdState);
+  const [staffCheckMode, setStaffCheckMode] = useRecoilState(staffCheckModeState);
 
   const inMulti = (kind?: MultiSelectKind) => inMultiPure(multi, kind);
 
@@ -130,12 +199,24 @@ export function useMultiSelect() {
   const enterMulti = (ids: string[], kind: MultiSelectKind) => {
     setMulti(enterMultiPure(ids, kind));
     if (kind === "staff") setSelectedStaffId(null);
+    else setStaffCheckMode(false);
   };
 
-  const exitMulti = () => setMulti(null);
+  const exitMulti = () => {
+    setMulti(null);
+    setStaffCheckMode(false);
+  };
 
   const toggleInMulti = (id: string) => {
     setMulti((prev) => toggleInMultiPure(prev, id));
+    if (toggleInMultiPure(multi, id) === null) setStaffCheckMode(false);
+  };
+
+  // Current layouts: the staff row menu's Select — check mode, starting with that person checked.
+  const enterStaffCheckMode = (userId: string) => {
+    setMulti(enterMultiPure([userId], "staff"));
+    setSelectedStaffId(null);
+    setStaffCheckMode(true);
   };
 
   // Row-click handlers encode the upgrade-to-multi rule from the spec.
@@ -148,7 +229,9 @@ export function useMultiSelect() {
       return;
     }
     if (multi !== null && multi.kind === "staff") {
-      setMulti(toggleInMultiPure(multi, userId));
+      const next = toggleInMultiPure(multi, userId);
+      setMulti(next);
+      if (next === null) setStaffCheckMode(false);
       setSelectedStaffId(userId);
       return;
     }
@@ -169,6 +252,7 @@ export function useMultiSelect() {
     if (multi !== null && multi.kind === "staff") {
       setMulti(enterMultiPure([postId], "posts"));
       setSelectedStaffId(null);
+      setStaffCheckMode(false);
       return;
     }
     if (multi !== null && multi.kind === "posts") {
@@ -183,6 +267,8 @@ export function useMultiSelect() {
     multiSelectKind: multi?.kind ?? null,
     selectedStaffId,
     setSelectedStaffId,
+    staffCheckMode,
+    enterStaffCheckMode,
     inMulti,
     isMultiChecked,
     enterMulti,

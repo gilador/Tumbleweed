@@ -1,0 +1,29 @@
+{
+ "roster": "7d",
+ "text": "take jonathan off gate",
+ "forms": {
+  "forms": [
+   {
+    "form": "unassign",
+    "who": [
+     {
+      "said": "jonathan"
+     }
+    ],
+    "where": [
+     {
+      "said": "gate"
+     }
+    ],
+    "when": [],
+    "except": []
+   }
+  ]
+ },
+ "answers": [],
+ "response": {
+  "kind": "refusal",
+  "reason": "nothing_to_do",
+  "said": null
+ }
+}

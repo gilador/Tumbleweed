@@ -6,6 +6,7 @@ import { UserShiftData, Constraint } from "../models";
 import { defaultHours } from "../constants/shiftManagerConstants";
 import { getDefaultConstraints } from "../service/shiftManagerUtils";
 import { trackEvent } from "../lib/analytics";
+import { removeStaffFromState } from "../service/removeStaff";
 
 export function useUserHandlers() {
   const { t } = useTranslation();
@@ -82,13 +83,10 @@ export function useUserHandlers() {
     }));
   };
 
+  // Also empties their roster cells (every roster) and drops a single selection of a removed person.
   const removeUsers = (userIds: string[]) => {
-    setRecoilState((prev) => ({
-      ...prev,
-      userShiftData: (prev.userShiftData || []).filter(
-        (userData) => !userIds.includes(userData.user.id)
-      ),
-    }));
+    setRecoilState((prev) => removeStaffFromState(prev, userIds));
+    if (selectedUserId !== null && userIds.includes(selectedUserId)) setSelectedUserId(null);
   };
 
   const removeSingleUser = (userId: string) => {

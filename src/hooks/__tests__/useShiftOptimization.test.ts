@@ -2,7 +2,86 @@ jest.mock("../../lib/analytics", () => ({
   trackEvent: jest.fn(),
 }));
 
+import { readFileSync } from "fs";
+import { resolve } from "path";
 import { formatOptimizationDuration } from "../useShiftOptimization";
+
+describe("handleOptimize infeasibility guard (source)", () => {
+  const src = readFileSync(resolve(__dirname, "../useShiftOptimization.ts"), "utf-8");
+  const lvl = readFileSync(resolve(__dirname, "../useLevels.ts"), "utf-8");
+  // the run itself (after the guard) is service/findScheduleRun.ts; its behaviour: service/__tests__/findScheduleRun.test.ts
+  const run = readFileSync(resolve(__dirname, "../../service/findScheduleRun.ts"), "utf-8");
+  const start = src.indexOf("const handleOptimize");
+  const body = src.slice(start);
+  const guardAt = body.indexOf("guardPosts === 0");
+  const solverAt = body.indexOf("await runFindSchedule(");
+
+  it("checks posts, staff, shifts and the staff the roster's own shifts need before the solver runs", () => {
+    expect(guardAt).toBeGreaterThan(-1);
+    expect(solverAt).toBeGreaterThan(guardAt);
+    const pre = body.slice(0, solverAt);
+    // all of the roster's shifts in a row (a weekly roster's hours span the week)
+    expect(pre).toContain("const guardShortfall = staffShortfall(guardPosts, guardStaff, guardHours);");
+    const guard = body.slice(guardAt, solverAt);
+    expect(guard).toContain("guardStaff === 0");
+    expect(guard).toContain("guardHours === 0");
+    expect(guard).toContain("guardShortfall > 0");
+    expect(guard).not.toContain("canCoverRoster");
+    expect(guard).toContain('t("optimizationNeedsStaff", { count: guardShortfall })');
+    // a staff shortfall lights the Staff tab's red dot, as a failed run does
+    expect(guard).toMatch(/if \(guardShortfall > 0\) \{\s+\/\/[^\n]*\n\s+setRecoilState\(\(prev\) => \(\{ \.\.\.prev, optimizationFailed: true \}\)\);/);
+    expect(guard).toMatch(/\} else \{\s+showError\(t\("optimizationInfeasible"\)\);\s+\}\s+return;/);
+  });
+
+  it("post-run failures say how many people are missing, else that availability is the problem", () => {
+    expect(body).toContain("const problem = explainStaffingProblem(guardPosts, guardStaff, guardHours);");
+    expect(body).toMatch(
+      /problem\.kind === "needs_staff"\s+\? t\("optimizationNeedsStaff", \{ count: problem\.count \}\)\s+: t\("optimizationAvailabilityInfeasible"\)/
+    );
+    expect(body.slice(solverAt)).toContain("staffingProblemMessage,");
+    expect(run).toContain("let detailedMessage = deps.staffingProblemMessage();");
+    // no 7d exclusion any more: the count covers weekly rosters too
+    expect(run).not.toContain('scheduleMode !== "7d"');
+    expect(run).not.toContain('t("optimizationInfeasible")');
+  });
+
+  it("only flags optimizationFailed when the failure is not engine-unavailable", () => {
+    expect(run).toContain('optimizationFailed: result?.errorCode !== "engine-unavailable" ? true : next.optimizationFailed,');
+    expect(run.match(/optimizationFailed: /g)).toHaveLength(2);
+  });
+
+  it("both locales define optimizationNeedsStaff with identical key sets", () => {
+    const en = JSON.parse(readFileSync(resolve(__dirname, "../../locales/en.json"), "utf-8"));
+    const he = JSON.parse(readFileSync(resolve(__dirname, "../../locales/he.json"), "utf-8"));
+    expect(en.optimizationNeedsStaff).toContain("{{count}}");
+    expect(he.optimizationNeedsStaff).toContain("{{count}}");
+    expect(Object.keys(he).sort()).toEqual(Object.keys(en).sort());
+  });
+
+  it("runs after the isOptimizeDisabled early return", () => {
+    expect(body.indexOf("if (isOptimizeDisabled)")).toBeLessThan(guardAt);
+  });
+
+  it("shows the staffing error instead of success when nothing got assigned", () => {
+    expect(run).toMatch(/if \(!assignedAny\) \{\s+deps\.showError\(deps\.staffingProblemMessage\(\)\);\s+return "failed";\s+\}/);
+  });
+
+  it("useLevels shares the opHours formula and judges weekly rosters over 7 days", () => {
+    expect(lvl).toContain("computeOpHours(startTime, endTime)");
+    expect(lvl).not.toContain("opHours += 24");
+    expect(lvl).toContain("const days = rosterDays(activeRoster.scheduleMode);");
+    expect(lvl).toContain("computeLevels(opHours, posts, staff, { days })");
+  });
+
+  it("both locales define the availability failure message", () => {
+    const en = JSON.parse(readFileSync(resolve(__dirname, "../../locales/en.json"), "utf-8"));
+    const he = JSON.parse(readFileSync(resolve(__dirname, "../../locales/he.json"), "utf-8"));
+    expect(en.optimizationAvailabilityInfeasible).toBeTruthy();
+    expect(he.optimizationAvailabilityInfeasible).toBeTruthy();
+    // number-neutral Hebrew (like needMoreStaff): "חסרים אנשי צוות: N"
+    expect(he.optimizationNeedsStaff).toContain("חסרים אנשי צוות: {{count}}");
+  });
+});
 
 describe("formatOptimizationDuration", () => {
   it("formats 0ms as '0ms'", () => {

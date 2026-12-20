@@ -8,10 +8,13 @@ import { shiftState, getActiveRosterFromState } from "../../stores/shiftStore";
 import { RosterSwitcher } from "../RosterSwitcher";
 import { DayTabStrip, DayIndicator } from "../DayTabStrip";
 import { AvailabilityCopyBar } from "../AvailabilityCopyBar";
-import { getDaySlice, getDisplayTime } from "../../service/weeklyScheduleUtils";
+import { getDaySlice, getDisplayTime, getShiftEndTime } from "../../service/weeklyScheduleUtils";
 import { getTodayISO } from "../../service/dayLabelUtils";
 import { trackEvent } from "../../lib/analytics";
 import { formatTimeRange } from "../../lib/formatTimeRange";
+import { BulkAvailabilityConfirmDialog } from "../BulkAvailabilityConfirmDialog";
+import { useBackToClose } from "../../hooks/useBackToClose";
+import { hasCustomAvailability, type BulkAvailabilityAction } from "../availabilityHeatmapHelpers";
 
 // Israeli workweek — hard-coded, NOT locale-derived (locale = UI language, not calendar).
 // Sun(0) Mon(1) Tue(2) Wed(3) Thu(4) | Fri(5) Sat(6)
@@ -133,6 +136,21 @@ export function StaffAvailability({
     [userData, userId, onUpdateConstraints, isWeekly, hours.length]
   );
 
+  // The four quick actions overwrite every shift: when that would wipe a custom pattern, ask first.
+  const [pendingBulk, setPendingBulk] = useState<BulkAvailabilityAction | null>(null);
+  // The phone's back button closes this confirmation first (then the screen itself, see MobileShell).
+  useBackToClose(pendingBulk !== null, () => setPendingBulk(null));
+  const runBulk = (action: BulkAvailabilityAction) => {
+    if (action === "available") setAll(true);
+    else if (action === "unavailable") setAll(false);
+    else setDaysOnly(action === "weekdays" ? ISRAELI_WEEKDAYS : ISRAELI_WEEKENDS);
+  };
+  const requestBulk = (action: BulkAvailabilityAction) => {
+    if (!userData) return;
+    if (hasCustomAvailability([userData.constraints], posts.length, hours.length)) setPendingBulk(action);
+    else runBulk(action);
+  };
+
   if (!userData) {
     return (
       <div className="px-4 py-4">
@@ -148,12 +166,9 @@ export function StaffAvailability({
   const buildTimeRangeLabel = (hourIndex: number): string => {
     const rawStart = hours[hourIndex]?.value || "";
     const startTime = isWeekly ? getDisplayTime(rawStart) : rawStart;
-    const nextHour = hours[hourIndex + 1];
-    if (nextHour) {
-      const end = isWeekly ? getDisplayTime(nextHour.value) : nextHour.value;
-      return formatTimeRange(startTime, end, dir);
-    }
-    return formatTimeRange(startTime, undefined, dir);
+    // The last shift of a day ends at the roster's end time (see getShiftEndTime).
+    const end = getShiftEndTime(hours, hourIndex, activeRoster.endTime);
+    return formatTimeRange(startTime, end || undefined, dir);
   };
 
   const handleCopyAvailability = (targetDayIndices: number[]) => {
@@ -197,7 +212,7 @@ export function StaffAvailability({
       <div className="flex items-center gap-3 px-4 py-3 border-b border-border flex-none">
         <button
           onClick={onBack}
-          className="p-2 -ms-2 rounded-md hover:bg-accent min-h-[44px] min-w-[44px] flex items-center justify-center"
+          className="p-2 -ms-2 rounded-control hover:bg-accent min-h-[44px] min-w-[44px] flex items-center justify-center"
         >
           <IconArrowLeft size={20} className="icon-flip" />
         </button>
@@ -227,15 +242,15 @@ export function StaffAvailability({
       <div className="flex flex-col gap-2 px-4 py-3 flex-none">
         <div className="flex gap-2">
           <button
-            onClick={() => setAll(true)}
-            className="flex-1 flex items-center justify-center gap-2 px-3 py-2 rounded-md border border-border text-sm min-h-[44px] hover:bg-accent"
+            onClick={() => requestBulk("available")}
+            className="flex-1 flex items-center justify-center gap-2 px-3 py-2 rounded-control border border-border text-sm min-h-[44px] hover:bg-accent"
           >
             <IconCheck size={16} className="text-green-600" />
             {t("allAvailable")}
           </button>
           <button
-            onClick={() => setAll(false)}
-            className="flex-1 flex items-center justify-center gap-2 px-3 py-2 rounded-md border border-border text-sm min-h-[44px] hover:bg-accent"
+            onClick={() => requestBulk("unavailable")}
+            className="flex-1 flex items-center justify-center gap-2 px-3 py-2 rounded-control border border-border text-sm min-h-[44px] hover:bg-accent"
           >
             <IconX size={16} className="text-red-500" />
             {t("allUnavailable")}
@@ -243,14 +258,14 @@ export function StaffAvailability({
         </div>
         <div className="flex gap-2">
           <button
-            onClick={() => setDaysOnly(ISRAELI_WEEKDAYS)}
-            className="flex-1 flex items-center justify-center gap-2 px-3 py-2 rounded-md border border-border text-sm min-h-[44px] hover:bg-accent"
+            onClick={() => requestBulk("weekdays")}
+            className="flex-1 flex items-center justify-center gap-2 px-3 py-2 rounded-control border border-border text-sm min-h-[44px] hover:bg-accent"
           >
             {t("weekdaysOnly")}
           </button>
           <button
-            onClick={() => setDaysOnly(ISRAELI_WEEKENDS)}
-            className="flex-1 flex items-center justify-center gap-2 px-3 py-2 rounded-md border border-border text-sm min-h-[44px] hover:bg-accent"
+            onClick={() => requestBulk("weekends")}
+            className="flex-1 flex items-center justify-center gap-2 px-3 py-2 rounded-control border border-border text-sm min-h-[44px] hover:bg-accent"
           >
             {t("weekendsOnly")}
           </button>
@@ -311,6 +326,16 @@ export function StaffAvailability({
           );
         })}
       </div>
+
+      <BulkAvailabilityConfirmDialog
+        action={pendingBulk}
+        count={1}
+        onCancel={() => setPendingBulk(null)}
+        onConfirm={() => {
+          if (pendingBulk) runBulk(pendingBulk);
+          setPendingBulk(null);
+        }}
+      />
     </div>
   );
 }

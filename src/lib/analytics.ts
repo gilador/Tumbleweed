@@ -11,6 +11,15 @@ type CoreEventMap = {
   "weekly-view-opened": { mode: "7d" };
   "pdf-downloaded": { type: "roster" | "staff"; rosterCount: number };
   "whatsapp-shared": { type: "roster" | "staff" };
+  /** The live link sent to WhatsApp; `immediate` when it went out in the same click as choosing it. */
+  "whatsapp-link-shared": { immediate: boolean };
+  "live-link-created": { mode: "24h" | "7d" };
+  "live-link-published": { mode: "24h" | "7d"; recreated: boolean };
+  "live-link-stopped": Record<string, never>;
+  "live-link-failed": {
+    action: "create" | "publish" | "stop";
+    code: "DRIVE_TOKEN_EXPIRED" | "SHEETS_API_DISABLED" | "NOT_FOUND" | "FAILED";
+  };
   "schedule-view-mode-changed": { from: "24h" | "7d"; to: "24h" | "7d" };
   "multi-select-start": {
     kind: "staff" | "posts";
@@ -49,7 +58,7 @@ type CoreEventMap = {
   };
   "staff-detail-open": { staffId: string };
   "staff-detail-back": Record<string, never>;
-  "staff-multi-select-entered": { source: "mobile-long-press" };
+  "staff-multi-select-entered": { source: "mobile-edit-delete" };
   "staff-bulk-action": {
     action: "all-available" | "all-unavailable" | "weekdays-only" | "weekends-only";
   };

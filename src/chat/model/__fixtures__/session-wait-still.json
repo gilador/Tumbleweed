@@ -1,0 +1,112 @@
+{
+ "roster": "7d",
+ "waiting": {
+  "forms": [
+   {
+    "form": "assign",
+    "who": [
+     {
+      "said": "noa"
+     }
+    ],
+    "where": [
+     {
+      "said": "gate"
+     }
+    ],
+    "when": [
+     {
+      "days": [
+       {
+        "from": "sunday",
+        "to": "thursday"
+       }
+      ],
+      "shifts": [
+       "morning"
+      ],
+      "from": null,
+      "until": null
+     }
+    ],
+    "except": []
+   }
+  ]
+ },
+ "text": "take zebulun off tower and who is on monday",
+ "forms": {
+  "forms": [
+   {
+    "form": "unassign",
+    "who": [
+     {
+      "said": "zebulun"
+     }
+    ],
+    "where": [
+     {
+      "said": "tower"
+     }
+    ],
+    "when": [],
+    "except": []
+   },
+   {
+    "form": "query",
+    "kind": "who_is_on",
+    "when": [
+     {
+      "days": [
+       "monday"
+      ],
+      "shifts": "all",
+      "from": null,
+      "until": null
+     }
+    ]
+   }
+  ],
+  "about_card": "new"
+ },
+ "answers": [],
+ "response": {
+  "kind": "answer",
+  "answers": [
+   {
+    "query": "who_is_on",
+    "on": "roster",
+    "rows": [
+     {
+      "post": "post_gate",
+      "day": "monday",
+      "shift": "06:00",
+      "person": "u_daniel"
+     },
+     {
+      "post": "post_tower",
+      "day": "monday",
+      "shift": "06:00",
+      "person": "u_noa"
+     }
+    ]
+   }
+  ],
+  "notes": [],
+  "not_done": [
+   {
+    "action": "unassign",
+    "target": {
+     "people": [
+      "zebulun"
+     ],
+     "posts": [
+      "post_tower"
+     ]
+    },
+    "why": "not_on_roster",
+    "said": null
+   }
+  ],
+  "waiting_card": "still_waiting"
+ }
+}

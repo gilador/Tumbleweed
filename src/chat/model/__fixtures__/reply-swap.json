@@ -1,0 +1,54 @@
+{
+ "roster": "7d",
+ "text": "swap noa and daniel monday",
+ "forms": {
+  "forms": [
+   {
+    "form": "swap",
+    "who": [
+     {
+      "said": "noa"
+     },
+     {
+      "said": "daniel"
+     }
+    ],
+    "when": [
+     {
+      "days": [
+       "monday"
+      ],
+      "shifts": "all",
+      "from": null,
+      "until": null
+     }
+    ]
+   }
+  ]
+ },
+ "answers": [],
+ "response": {
+  "kind": "card",
+  "changes": [
+   {
+    "op": "set_cell",
+    "post": "post_gate",
+    "day": "monday",
+    "shift": "06:00",
+    "person": "u_noa"
+   },
+   {
+    "op": "set_cell",
+    "post": "post_tower",
+    "day": "monday",
+    "shift": "06:00",
+    "person": "u_daniel"
+   }
+  ],
+  "notes": [],
+  "not_done": [],
+  "blocked": [],
+  "confirmable": true,
+  "answers": []
+ }
+}

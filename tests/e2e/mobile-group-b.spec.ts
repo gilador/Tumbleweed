@@ -36,7 +36,7 @@ async function ensureMultipleFeasibleLevels(page: Page) {
     .getByRole("button", { name: "Posts" })
     .click();
   await expect(
-    page.getByRole("heading", { name: /^Operation Hours$/ })
+    page.getByRole("heading", { name: /^Operating Range$/ })
   ).toBeVisible();
 }
 
@@ -155,6 +155,10 @@ test.describe("Mobile Group B — Hebrew RTL", () => {
   }) => {
     await page.goto("/");
     await expect(page.getByRole("navigation")).toBeVisible({ timeout: 10000 });
+    await page
+      .getByRole("navigation")
+      .getByRole("button", { name: "עמדות" })
+      .click();
 
     const card = page
       .locator(".rounded-lg.border")

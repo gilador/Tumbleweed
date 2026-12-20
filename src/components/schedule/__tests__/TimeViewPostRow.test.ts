@@ -34,7 +34,7 @@ const WHOCELL_SOURCE = readFileSync(
 describe("TimeViewPostRow centers WhoCell with grid-cols-2", () => {
   it("row container uses `grid grid-cols-2 items-center` (not flex)", () => {
     expect(TIMEVIEW_SOURCE).toMatch(
-      /row grid grid-cols-2 items-center px-3\.5 py-2\.5 border-t border-border first:border-t-0 transition-colors/
+      /row group grid grid-cols-2 items-center px-3\.5 py-2\.5 border-t border-border first:border-t-0 transition-colors/
     );
   });
 
@@ -42,7 +42,7 @@ describe("TimeViewPostRow centers WhoCell with grid-cols-2", () => {
     // Negative assertion per CTO sign-off: re-adding gap-2.5 to the outer
     // row would silently break the ±2px bbox AC.
     const outerRowMatch = TIMEVIEW_SOURCE.match(
-      /row grid grid-cols-2[^"`]*transition-colors/
+      /row group grid grid-cols-2[^"`]*transition-colors/
     );
     expect(outerRowMatch).not.toBeNull();
     expect(outerRowMatch![0]).not.toMatch(/\bgap-/);
@@ -85,6 +85,42 @@ describe("TimeViewPostRow centers WhoCell with grid-cols-2", () => {
 
   it("WhoCell receives `isLocked` prop (AC9 — isLocked override still wired)", () => {
     expect(TIMEVIEW_SOURCE).toMatch(/isLocked=\{isLocked\}/);
+  });
+});
+
+describe("TimeViewPostRow pencil rename (current layouts, renamePencil)", () => {
+  it("declares an optional renamePencil prop defaulting to false", () => {
+    expect(TIMEVIEW_SOURCE).toMatch(/renamePencil\?: boolean;/);
+    expect(TIMEVIEW_SOURCE).toMatch(/renamePencil = false,/);
+  });
+
+  it("legacy single-click name rename is kept, but skipped when the prop is on (multi toggle first)", () => {
+    expect(TIMEVIEW_SOURCE).toMatch(
+      /const handleNameClick = [\s\S]{0,120}if \(inPostsMulti\) \{\s*handlePostRowClick\(postId\);\s*return;\s*\}\s*if \(renamePencil\) return;\s*if \(!isEditingLocal\) setIsEditingLocal\(true\);/
+    );
+  });
+
+  it("a row click enters multi-select only when the prop is off (toggles once multi is active)", () => {
+    expect(TIMEVIEW_SOURCE).toMatch(
+      /const handleRowClick = [\s\S]{0,500}if \(renamePencil && !inPostsMulti\) return;\s*handlePostRowClick\(postId\);/
+    );
+  });
+
+  it("no double-click rename any more", () => {
+    expect(TIMEVIEW_SOURCE).not.toMatch(/onDoubleClick|handleNameDoubleClick|doubleClickToRename/);
+  });
+
+  it("renders a hover pencil right after the name, skipped while renaming or in posts multi-select", () => {
+    expect(TIMEVIEW_SOURCE).toMatch(/\{renamePencil && !inPostsMulti && \(\s*<button/);
+    expect(TIMEVIEW_SOURCE).toMatch(/data-testid=\{`rename-post-\$\{postId\}`\}/);
+    expect(TIMEVIEW_SOURCE).toMatch(/aria-label=\{t\("editPostName"\)\}/);
+    expect(TIMEVIEW_SOURCE).toMatch(/<IconPencil size=\{14\} \/>/);
+    expect(TIMEVIEW_SOURCE).toMatch(/onClick=\{\(e\) => \{\s*e\.stopPropagation\(\);\s*setIsEditingLocal\(true\);/);
+    expect(TIMEVIEW_SOURCE).toMatch(
+      /flex-none[^"]*opacity-0 group-hover:opacity-100 focus-visible:opacity-100 \[@media\(hover:none\)\]:opacity-100/
+    );
+    // the pencil sits in the non-editing branch of `isEditingLocal ? <input/> : <>name + pencil</>`
+    expect(TIMEVIEW_SOURCE.indexOf("rename-post-")).toBeGreaterThan(TIMEVIEW_SOURCE.indexOf(") : ("));
   });
 });
 
@@ -137,7 +173,9 @@ describe("WhoCell no longer caps width with max-w-[30%] (Round 2 regression guar
   });
 
   it("inner displayName span retains `truncate`", () => {
-    expect(WHOCELL_SOURCE).toMatch(/<span className="truncate">\{displayName\}<\/span>/);
+    // dir="auto" + title were added on purpose (a cut Latin name keeps its start in Hebrew rosters,
+    // the full name shows on hover); the span still truncates.
+    expect(WHOCELL_SOURCE).toMatch(/<span className="truncate" dir="auto" title=\{displayName\}>\{displayName\}<\/span>/);
   });
 });
 

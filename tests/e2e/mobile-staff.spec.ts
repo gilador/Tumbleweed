@@ -5,9 +5,9 @@ test.use({ ...devices["Pixel 7"] });
 
 // Group C — Mobile staff list + drill-down. Re-authored after the
 // fix-mobile-staff-item-align-with-desktop-multiselect change: inline
-// pencil/trash buttons are gone, replaced by long-press on the name span
-// (rename, covered in mobile-staff-edit.spec.ts) and long-press elsewhere
-// on the row (multi-select, covered in mobile-staff-multiselect.spec.ts).
+// pencil/trash buttons are gone, replaced by long-press anywhere on the row
+// (rename, covered in mobile-staff-edit.spec.ts) whose edit row has a trash
+// button that enters multi-select (covered in mobile-staff-multiselect.spec.ts).
 // The chevron tap target still navigates to the full-screen drill-down
 // (StaffAvailability.tsx). FAB and tab bar are hidden during drill-down.
 
@@ -62,7 +62,7 @@ test.describe("Mobile Staff Tab", () => {
     const before = await rows.count();
     const firstMember = rows.first();
 
-    // Long-press the row body (right side, past the name span) to enter
+    // Long-press the row to open edit, then tap the trash button to enter
     // multi-select with that row pre-selected.
     const box = await firstMember.boundingBox();
     expect(box).not.toBeNull();
@@ -70,6 +70,7 @@ test.describe("Mobile Staff Tab", () => {
     await page.mouse.down();
     await page.waitForTimeout(700);
     await page.mouse.up();
+    await page.locator('[data-testid="edit-staff-delete"]').click();
 
     await expect(
       page.getByRole("region", { name: /1 selected/i })
@@ -90,6 +91,7 @@ test.describe("Mobile Staff Tab", () => {
     await page.mouse.down();
     await page.waitForTimeout(700);
     await page.mouse.up();
+    await page.locator('[data-testid="edit-staff-delete"]').click();
 
     await expect(
       page.getByRole("region", { name: /1 selected/i })
@@ -127,18 +129,19 @@ test.describe("Mobile Staff Tab", () => {
     await expect(page.getByRole("navigation")).toBeVisible();
   });
 
-  test("long-press on staff row body enters multi-select (desktop parity)", async ({
+  test("long-press on staff row body then trash enters multi-select", async ({
     page,
   }) => {
     const firstMember = page.locator(".rounded-lg.border").first();
     const box = await firstMember.boundingBox();
     expect(box).not.toBeNull();
-    // Press on the right side of the row, past the name span (outside the
-    // long-press name hot-zone) so we resolve to the multi-select branch.
+    // Long-press anywhere on the row opens edit; the trash button enters
+    // multi-select.
     await page.mouse.move(box!.x + box!.width * 0.85, box!.y + box!.height / 2);
     await page.mouse.down();
     await page.waitForTimeout(700);
     await page.mouse.up();
+    await page.locator('[data-testid="edit-staff-delete"]').click();
     // BulkSelectionBar appears with that row pre-selected.
     await expect(
       page.getByRole("region", { name: /1 selected/i })

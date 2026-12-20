@@ -1,19 +1,29 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, Fragment, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useRecoilValue } from "recoil";
 import { UserShiftData } from "../../models";
 import { UniqueString } from "../../models/index";
-import { IconClock, IconMapPin, IconTrash } from "@tabler/icons-react";
+import { IconCheck, IconChevronDown,IconChevronRight, IconChevronsDown, IconChevronsUp, IconClock,IconMapPin, IconPlus, IconSparkles, IconTrash } from "@tabler/icons-react";
+import { anyCardOpen, isCardOpen, setAllCards, toggleCard, type OpenOverrides } from "./openOverrides";
 import { FloatingActionButton } from "./FloatingActionButton";
+import { CALCULATING_OTHER_ROSTER_KEY, findScheduleRunView } from "../findScheduleRunView";
+import { findScheduleButtonState } from "../findScheduleButtonState";
 import { ReassignSheet } from "./ReassignSheet";
+import { ShiftTimesCard } from "./ShiftTimesCard";
+import { useRememberedChoice } from "./useRememberedChoice";
 import { SharePopup } from "../SharePopup";
 import { shiftState, getActiveRosterFromState } from "../../stores/shiftStore";
-import { RosterSwitcher } from "../RosterSwitcher";
 import { DayTabStrip } from "../DayTabStrip";
-import { getDaySlice, getDisplayTime } from "../../service/weeklyScheduleUtils";
+import { rosterDayMarks } from "../../service/dayMarks";
+import { getDaySlice, getDisplayTime, getShiftEndTime } from "../../service/weeklyScheduleUtils";
+import { canCoverRoster, computeOpHours, rosterDays, staffShortfall } from "../../service/shiftLevels";
 import { getTodayISO } from "../../service/dayLabelUtils";
 import { formatTimeRange } from "../../lib/formatTimeRange";
 import { WeeklyRosterGrid } from "../WeeklyRosterGrid";
+import { activeRosterConflictsSelector } from "../../stores/assignmentConflictsStore";
+import type { SlotConflict } from "../../service/assignmentConflicts";
+import { ConflictIcon } from "../schedule/ConflictIcon";
+import { useBackToClose } from "../../hooks/useBackToClose";
 import {
   Dialog,
   DialogContent,
@@ -32,14 +42,42 @@ interface AssignmentsTabProps {
   endTime: string;
   customCellDisplayNames: { [slotKey: string]: string };
   isOptimizeDisabled: boolean;
+  isAlreadyOptimized: boolean;
   optimizeButtonTitle: string;
   onOptimize: () => Promise<void>;
-  onAssignmentChange: (postIndex: number, hourIndex: number, userId: string | null) => void;
+  /** A weekly roster being solved day by day: the day being solved (1-based) of how many. */
+  optimizeProgress?: { day: number; total: number } | null;
+  /** The same progress, but only when THIS roster is the one being solved: what the day strip's marks follow. */
+  dayProgress?: { day: number; total: number } | null;
+  /** Stops the calculation in progress (a tap on the busy pill). */
+  onStopOptimize?: () => void;
+  /** Stop was tapped and the run is ending. */
+  isStoppingOptimize?: boolean;
+  /** The roster a run is solving (null: none): on another roster the pill shows it disabled, not busy. */
+  optimizingRosterId?: string | null;
+  onAssignmentChange:(postIndex: number, hourIndex: number, userId: string | null) => void;
   onClearAll: () => void;
   showInfo: (message: string, duration?: number) => void;
+  /** Undo toast for shift-intensity changes made in the shift-times card. */
+  showToastWithAction: (
+    message: string,
+    actionLabel: string,
+    onAction: () => void,
+    duration?: number,
+    onClose?: () => void
+  ) => string;
+  dismissToast: (id: string) => void;
+  onGoToTab?: (tab: "settings" | "staff") => void;
+  /** True once a first roster was ever set on this device: the setup card never shows again. */
+  setupDone?: boolean;
+  /** Opens the assistant drawer; the hint under the roster shows only when this is passed. */
+  onOpenAssistant?: () => void;
 }
 
 type GroupBy = "time" | "post";
+const GROUP_BY_CHOICES: readonly GroupBy[] = ["time", "post"];
+type PeriodView = "week" | "day";
+const PERIOD_VIEW_CHOICES: readonly PeriodView[] = ["week", "day"];
 
 interface ReassignTarget {
   postIndex: number;
@@ -54,26 +92,47 @@ export function AssignmentsTab({
   endTime,
   customCellDisplayNames,
   isOptimizeDisabled,
+  isAlreadyOptimized,
   optimizeButtonTitle,
   onOptimize,
+  optimizeProgress,
+  dayProgress = null,
+  onStopOptimize,
+  isStoppingOptimize = false,
+  optimizingRosterId = null,
   onAssignmentChange,
   onClearAll,
-  showInfo,
+  showToastWithAction,
+  dismissToast,
+  onGoToTab,
+  setupDone = false,
+  onOpenAssistant,
 }: AssignmentsTabProps) {
   const { t, i18n } = useTranslation();
   const dir: "ltr" | "rtl" = i18n.language === "he" ? "rtl" : "ltr";
   const shiftStateValue = useRecoilValue(shiftState);
   const activeRoster = getActiveRosterFromState(shiftStateValue);
+  // Double bookings / unavailable people: an amber mark on the row (the sheet explains it).
+  const conflicts = useRecoilValue(activeRosterConflictsSelector);
+  const conflictAt = (postIndex: number, hourIndex: number): SlotConflict | null =>
+    conflicts.slots[postIndex]?.[hourIndex] ?? null;
   const scheduleMode = activeRoster.scheduleMode;
   const startDate = activeRoster.startDate;
-  const [groupBy, setGroupBy] = useState<GroupBy>("time");
-  const [weeklyView, setWeeklyView] = useState(false);
+  // Both view switches are remembered on this device.
+  const [groupBy, setGroupBy] = useRememberedChoice<GroupBy>("tw-roster-group-by", GROUP_BY_CHOICES, "time");
+  // A weekly roster opens on the whole-week table; the day list is one tap away. The choice only applies while the roster is weekly.
+  const [periodView, setPeriodView] = useRememberedChoice<PeriodView>("tw-roster-period-view", PERIOD_VIEW_CHOICES, "week");
+  const weeklyViewChosen = periodView === "week";
+  const setWeeklyView = (week: boolean) => setPeriodView(week ? "week" : "day");
   const [isOptimizing, setIsOptimizing] = useState(false);
   const [reassignTarget, setReassignTarget] = useState<ReassignTarget | null>(null);
   const [isClearDialogOpen, setIsClearDialogOpen] = useState(false);
+  // The phone's back button closes the clear-all confirmation instead of leaving the app.
+  useBackToClose(isClearDialogOpen, () => setIsClearDialogOpen(false));
   const [selectedDay, setSelectedDay] = useState(0);
 
   const isWeekly = scheduleMode === "7d";
+  const weeklyView = isWeekly && weeklyViewChosen;
   const daySlice = isWeekly ? getDaySlice(hours.length, selectedDay) : { start: 0, end: hours.length };
   const displayHours = hours.slice(daySlice.start, daySlice.end);
 
@@ -102,19 +161,42 @@ export function AssignmentsTab({
     return -1;
   }, [hours, endTime]);
 
+  // Open/closed cards (per card id; ids differ between the two views, so each keeps its own).
+  const [overrides, setOverrides] = useState<OpenOverrides>({});
+  const cardStates =
+    groupBy === "time"
+      ? displayHours.map((hour, localIndex) => {
+          const hourIndex = daySlice.start + localIndex;
+          return {
+            id: hour.id,
+            defaultOpen: hourIndex === currentHourIndex || hourIndex === currentHourIndex + 1 || currentHourIndex === -1,
+          };
+        })
+      : posts.map((post) => ({ id: post.id, defaultOpen: true }));
+  const anyOpen = anyCardOpen(overrides, cardStates);
+
   const hasAnyAssignments = assignments.some((post) =>
-    post.some((userId) => userId !== null)
+    (post ?? []).some((userId) => userId != null)
   );
+  const postsDone = posts.length > 0;
+  const days = rosterDays(activeRoster.scheduleMode);
+  const canCover = canCoverRoster(
+    computeOpHours(activeRoster.startTime, activeRoster.endTime),
+    posts.length,
+    userShiftData.length,
+    days
+  );
+  const staffDone = userShiftData.length > 0 && (posts.length === 0 || canCover);
+  const needsMoreStaff = postsDone && userShiftData.length > 0 && !canCover;
+  // for the lightest arrangement (a single shift a day; a weekly roster: one a day for 7 days)
+  const missingStaff = staffShortfall(posts.length, userShiftData.length, days);
 
   const buildTimeRangeLabel = (hourIndex: number): string => {
     const rawStart = hours[hourIndex]?.value || "";
     const start = isWeekly ? getDisplayTime(rawStart) : rawStart;
-    if (hourIndex + 1 < hours.length) {
-      const rawEnd = hours[hourIndex + 1].value;
-      const end = isWeekly ? getDisplayTime(rawEnd) : rawEnd;
-      return formatTimeRange(start, end, dir);
-    }
-    return formatTimeRange(start, endTime, dir);
+    // The last shift of a day ends at the roster's end time (see getShiftEndTime).
+    const end = getShiftEndTime(hours, hourIndex, endTime);
+    return formatTimeRange(start, end || undefined, dir);
   };
 
   const getUserName = (userId: string | null, postIndex: number, hourIndex: number): string => {
@@ -125,76 +207,156 @@ export function AssignmentsTab({
     return user?.user.name || "";
   };
 
+  // The pill shows a run only on the roster being solved (findScheduleRunView).
+  const runView = findScheduleRunView(isOptimizing || !!optimizingRosterId, optimizingRosterId, activeRoster.id);
+
   const handleOptimize = async () => {
     setIsOptimizing(true);
     try {
+      // (the run itself lets the spinner reach the screen first, after its stop is in place)
       await onOptimize();
     } finally {
       setIsOptimizing(false);
     }
   };
 
-  // Empty state
-  if (!hasAnyAssignments && posts.length > 0) {
-    return (
-      <div className="px-4 py-4 space-y-4">
-        <div className="flex items-center justify-between">
-          <h1 className="text-lg font-bold">{t("assignments")}</h1>
-        </div>
-        <div className="text-center py-16 text-muted-foreground">
-          <p className="text-sm">{t("noAssignmentsYet")}</p>
-          <p className="text-xs mt-1">{t("tapOptimizeToGenerate")}</p>
-        </div>
-        <FloatingActionButton
-          onClick={handleOptimize}
-          onDisabledClick={() => showInfo(t("alreadyOptimised"))}
-          disabled={isOptimizeDisabled}
-          loading={isOptimizing}
-          title={optimizeButtonTitle}
-        />
-      </div>
-    );
-  }
+  const rawSteps = [
+    { id: "posts", label: t("posts"), done: postsDone },
+    { id: "staff", label: t("staff"), done: staffDone },
+    { id: "assign", label: t("setupAssignShort"), done: false },
+  ] as const;
+  const currentIndex = rawSteps.findIndex((s) => !s.done);
+  const steps = rawSteps.map((s, i) => ({ ...s, current: i === currentIndex }));
+  const doneCount = steps.filter((s) => s.done).length;
+  const currentId = steps[currentIndex].id;
+
+  // The last step has no card button: the floating button already offers "find schedule".
+  const next: {
+    label: string;
+    onClick: () => void;
+    icon: ReactNode;
+  } | null =
+    currentId === "posts"
+      ? { label: t("setupAddPosts"), onClick: () => onGoToTab?.("settings"), icon: <IconPlus size={16} aria-hidden="true" /> }
+      : currentId === "staff"
+        ? { label: t("setupAddStaff"), onClick: () => onGoToTab?.("staff"), icon: <IconPlus size={16} aria-hidden="true" /> }
+        : null;
 
   return (
     <div className="px-4 py-4 space-y-4 pb-24">
       {/* Header with actions and grouping toggle */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <h1 className="text-lg font-bold">{t("assignments")}</h1>
-          <RosterSwitcher />
-          <span className="text-xs bg-gray-100 px-2 py-0.5 rounded font-medium">
-            {scheduleMode === "7d" ? t("weeklyRoster") : t("singleDay")}
-          </span>
+        <div className="space-y-1">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <h1 className="text-lg font-bold">{t("assignments")}</h1>
+            <span className="text-xs bg-muted text-muted-foreground px-2 py-0.5 rounded font-medium">
+              {scheduleMode === "7d" ? t("weeklyRoster") : t("singleDay")}
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <SharePopup />
+            <button
+              onClick={() => setIsClearDialogOpen(true)}
+              className="p-2 rounded-control hover:bg-accent min-h-[44px] min-w-[44px] flex items-center justify-center"
+              title={t("clearAllAssignmentsTitle")}
+            >
+              <IconTrash size={18} className="text-muted-foreground" />
+            </button>
+          </div>
         </div>
-        <div className="flex items-center gap-2">
-          <SharePopup
-            onCopied={() => showInfo(t("exportedToDrive"))}
-          />
-          <button
-            onClick={() => setIsClearDialogOpen(true)}
-            className="p-2 rounded-md hover:bg-accent min-h-[44px] min-w-[44px] flex items-center justify-center"
-            title={t("clearAllAssignmentsTitle")}
-          >
-            <IconTrash size={18} className="text-muted-foreground" />
-          </button>
+          <AssignmentsSummary postCount={posts.length} staffCount={userShiftData.length} />
         </div>
-      </div>
-      <div className="flex justify-between items-center">
+      {!setupDone && !hasAnyAssignments && (
+        <section data-testid="setup-checklist" aria-labelledby="setup-title" className="flex flex-col gap-3 rounded-lg bg-muted p-4">
+          <div className="flex items-baseline justify-between gap-3">
+            <h2 id="setup-title" className="text-sm font-semibold">{t("setupTitle")}</h2>
+            <span data-testid="setup-progress" className="text-xs text-muted-foreground tabular-nums">
+              {t("setupProgress", { done: doneCount, total: 3 })}
+            </span>
+          </div>
+
+          <ol className="flex items-start">
+            {steps.map((step, index) => (
+              <Fragment key={step.id}>
+                {index > 0 && (
+                  <li
+                    aria-hidden="true"
+                    role="presentation"
+                    // foreground/20, not the border colour: in dark mode the border colour equals the panel's tint.
+                    className={`mt-[11px] h-0.5 flex-1 ${steps.slice(0, index).every((s) => s.done) ? "bg-primary" : "bg-foreground/20"}`}
+                  />
+                )}
+                <li
+                  data-testid={`setup-step-${step.id}`}
+                  data-state={step.done ? "done" : step.current ? "current" : "todo"}
+                  aria-current={step.current ? "step" : undefined}
+                  className="flex w-14 flex-none flex-col items-center gap-1"
+                >
+                  <span
+                    aria-hidden="true"
+                    className={`grid h-6 w-6 place-items-center rounded-full text-xs ${
+                      step.done
+                        ? "bg-primary text-primary-foreground"
+                        : step.current
+                          ? "border-2 border-foreground bg-background font-semibold text-foreground"
+                          : "border border-foreground/25 bg-background text-muted-foreground"
+                    }`}
+                  >
+                    {step.done ? <IconCheck size={14} /> : index + 1}
+                  </span>
+                  <span className={`max-w-full truncate text-[11px] ${step.current ? "font-semibold text-foreground" : "text-muted-foreground"}`}>
+                    {step.label}
+                  </span>
+                  {step.done && <span className="sr-only">{t("setupStepDone")}</span>}
+                </li>
+              </Fragment>
+            ))}
+          </ol>
+
+          {next && (
+            <button
+              type="button"
+              data-testid="setup-next"
+              onClick={next.onClick}
+              className="inline-flex items-center gap-2 self-start rounded-control px-4 min-h-[44px] text-sm font-medium bg-primary text-primary-foreground active:scale-[0.98]"
+            >
+              {next.icon}
+              {next.label}
+            </button>
+          )}
+
+          {needsMoreStaff && (
+            <p data-testid="setup-need-staff" className="text-xs font-medium text-red-600 dark:text-red-400">
+              {missingStaff > 0 ? t("needMoreStaff", { count: missingStaff }) : t("noFeasibleSchedule")}
+            </p>
+          )}
+
+          {postsDone && staffDone &&<p className="text-xs text-muted-foreground">{t("emptyAssignmentsHint")}</p>}
+        </section>
+      )}
+      {/* Shift times (activity range + shift intensity): they shape the roster below, so they sit
+          right above it, collapsed to one summary row by default. Scrolls with the content. */}
+      <ShiftTimesCard showToastWithAction={showToastWithAction} dismissToast={dismissToast} />
+      {/* With no posts there is nothing to list yet: only the checklist and the shift times show. */}
+      {postsDone && (
+      <>
+      <div className="flex w-full items-center gap-2">
         {isWeekly && (
-          <div className="flex rounded-md border border-border overflow-hidden">
+          <div data-testid="roster-period-toggle" className="flex h-9 rounded-control border border-border overflow-hidden">
             <button
               onClick={() => setWeeklyView(false)}
-              className={`px-2.5 py-1.5 text-xs min-h-[36px] font-medium ${
-                !weeklyView ? "bg-primary text-primary-foreground" : "hover:bg-accent"
+              aria-pressed={!weeklyView}
+              className={`flex items-center px-2.5 text-sm font-medium ${
+                !weeklyView ? "bg-zinc-700 text-white" : "hover:bg-accent"
               }`}
             >
               {t("dailyView")}
             </button>
             <button
               onClick={() => setWeeklyView(true)}
-              className={`px-2.5 py-1.5 text-xs min-h-[36px] font-medium ${
-                weeklyView ? "bg-primary text-primary-foreground" : "hover:bg-accent"
+              aria-pressed={weeklyView}
+              className={`flex items-center px-2.5 text-sm font-medium ${
+                weeklyView ? "bg-zinc-700 text-white" : "hover:bg-accent"
               }`}
             >
               {t("weeklyView")}
@@ -202,26 +364,46 @@ export function AssignmentsTab({
           </div>
         )}
         {!weeklyView && (
-          <div className="flex rounded-md border border-border overflow-hidden ms-auto">
-            <button
-              onClick={() => setGroupBy("time")}
-              className={`flex items-center gap-1 px-3 py-1.5 text-xs min-h-[36px] ${
-                groupBy === "time" ? "bg-zinc-700 text-white" : "hover:bg-accent"
-              }`}
-            >
-              <IconClock size={14} />
-              {t("time")}
-            </button>
-            <button
-              onClick={() => setGroupBy("post")}
-              className={`flex items-center gap-1 px-3 py-1.5 text-xs min-h-[36px] ${
-                groupBy === "post" ? "bg-zinc-700 text-white" : "hover:bg-accent"
-              }`}
-            >
-              <IconMapPin size={14} />
-              {t("post")}
-            </button>
-          </div>
+          <>
+            <div data-testid="roster-group-toggle" className="flex h-9 rounded-control border border-border overflow-hidden">
+              <button
+                onClick={() => setGroupBy("time")}
+                aria-pressed={groupBy === "time"}
+                className={`flex items-center gap-1 px-2.5 text-sm font-medium ${
+                  groupBy === "time" ? "bg-zinc-700 text-white" : "hover:bg-accent"
+                }`}
+              >
+                <IconClock size={14} />
+                {t("time")}
+              </button>
+              <button
+                onClick={() => setGroupBy("post")}
+                aria-pressed={groupBy === "post"}
+                className={`flex items-center gap-1 px-2.5 text-sm font-medium ${
+                  groupBy === "post" ? "bg-zinc-700 text-white" : "hover:bg-accent"
+                }`}
+              >
+                <IconMapPin size={14} />
+                {t("post")}
+              </button>
+            </div>
+            {cardStates.length >= 2 && (
+              <button
+                type="button"
+                data-testid="roster-toggle-all"
+                aria-label={anyOpen ? t("collapseAll") : t("expandAll")}
+                onClick={() => setOverrides((o) => setAllCards(o, cardStates.map((c) => c.id), !anyOpen))}
+                className="ms-auto inline-flex h-9 items-center gap-1.5 rounded-control px-2.5 text-sm font-medium text-muted-foreground hover:bg-accent"
+              >
+                {anyOpen ? (
+                  <IconChevronsUp size={16} aria-hidden="true" />
+                ) : (
+                  <IconChevronsDown size={16} aria-hidden="true" />
+                )}
+                <span className="hidden min-[400px]:inline">{anyOpen ? t("collapseAll") : t("expandAll")}</span>
+              </button>
+            )}
+          </>
         )}
       </div>
 
@@ -248,6 +430,7 @@ export function AssignmentsTab({
           startDate={startDate || getTodayISO()}
           selectedDay={selectedDay}
           onDayChange={setSelectedDay}
+          {...rosterDayMarks(assignments, posts.length, hours.length, isOptimizing ? dayProgress : null)}
         />
       )}
 
@@ -266,9 +449,11 @@ export function AssignmentsTab({
                 key={hour.id}
                 timeRange={buildTimeRangeLabel(hourIndex)}
                 isCurrent={isCurrent}
-                defaultExpanded={defaultExpanded}
+                expanded={isCardOpen(overrides, hour.id, defaultExpanded)}
+                onToggle={() => setOverrides((o) => toggleCard(o, hour.id, defaultExpanded))}
                 posts={posts}
                 getUserName={(postIndex) => getUserName(assignments[postIndex]?.[hourIndex], postIndex, hourIndex)}
+                getConflict={(postIndex) => conflictAt(postIndex, hourIndex)}
                 onTapAssignment={(postIndex) => setReassignTarget({ postIndex, hourIndex })}
               />
             );
@@ -281,6 +466,8 @@ export function AssignmentsTab({
             <PostCard
               key={post.id}
               postName={post.value}
+              expanded={isCardOpen(overrides, post.id, true)}
+              onToggle={() => setOverrides((o) => toggleCard(o, post.id, true))}
               hours={displayHours}
               endTime={endTime}
               currentHourIndex={isWeekly ? currentHourIndex - daySlice.start : currentHourIndex}
@@ -288,6 +475,7 @@ export function AssignmentsTab({
                 const flatIndex = daySlice.start + localIndex;
                 return getUserName(assignments[postIndex]?.[flatIndex], postIndex, flatIndex);
               }}
+              getConflict={(localIndex) => conflictAt(postIndex, daySlice.start + localIndex)}
               onTapAssignment={(localIndex) => {
                 const flatIndex = daySlice.start + localIndex;
                 setReassignTarget({ postIndex, hourIndex: flatIndex });
@@ -299,14 +487,31 @@ export function AssignmentsTab({
       )}
       </>
       )}
+      </>
+      )}
+
+      {/* Quiet reminder (after the first roster was set) that the assistant takes free text. */}
+      {setupDone && onOpenAssistant && (
+        <button
+          type="button"
+          data-testid="assistant-hint"
+          onClick={onOpenAssistant}
+          className="mx-auto flex min-h-[44px] items-center justify-center gap-1.5 text-center text-xs text-muted-foreground"
+        >
+          <IconSparkles size={14} aria-hidden="true" className="flex-none" />
+          {t("assistantHint")}
+        </button>
+      )}
 
       {/* FAB */}
       <FloatingActionButton
         onClick={handleOptimize}
-        onDisabledClick={() => showInfo(t("alreadyOptimised"))}
-        disabled={isOptimizeDisabled}
-        loading={isOptimizing}
-        title={optimizeButtonTitle}
+        state={findScheduleButtonState(runView, isOptimizeDisabled, isAlreadyOptimized)}
+        title={runView.elsewhere ? t(CALCULATING_OTHER_ROSTER_KEY) : optimizeButtonTitle}
+        progress={runView.here ? optimizeProgress : null}
+        weekly={isWeekly}
+        onStop={onStopOptimize}
+        stopping={isStoppingOptimize}
       />
 
       {/* Reassign Sheet */}
@@ -316,7 +521,7 @@ export function AssignmentsTab({
           hourIndex={reassignTarget.hourIndex}
           postName={posts[reassignTarget.postIndex]?.value || ""}
           timeRange={buildTimeRangeLabel(reassignTarget.hourIndex)}
-          currentUserId={assignments[reassignTarget.postIndex]?.[reassignTarget.hourIndex]}
+          currentUserId={assignments[reassignTarget.postIndex]?.[reassignTarget.hourIndex] ?? null}
           userShiftData={userShiftData}
           onAssign={(userId) => {
             onAssignmentChange(reassignTarget.postIndex, reassignTarget.hourIndex, userId);
@@ -358,28 +563,50 @@ export function AssignmentsTab({
 
 // --- Sub-components ---
 
+function AssignmentsSummary({ postCount, staffCount }: { postCount: number; staffCount: number }) {
+  const { t } = useTranslation();
+  return (
+    <p
+      data-testid="assignments-summary"
+      className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground"
+    >
+      <span>
+        {t("posts")}: <span className="font-semibold text-foreground tabular-nums">{postCount}</span>
+      </span>
+      <span>
+        {t("staff")}: <span className="font-semibold text-foreground tabular-nums">{staffCount}</span>
+      </span>
+    </p>
+  );
+}
+
 function TimeCard({
   timeRange,
   isCurrent,
-  defaultExpanded,
+  expanded,
+  onToggle,
   posts,
   getUserName,
+  getConflict,
   onTapAssignment,
 }: {
   timeRange: string;
   isCurrent: boolean;
-  defaultExpanded: boolean;
+  expanded: boolean;
+  onToggle: () => void;
   posts: UniqueString[];
   getUserName: (postIndex: number) => string;
+  getConflict?: (postIndex: number) => SlotConflict | null;
   onTapAssignment: (postIndex: number) => void;
 }) {
   const { t } = useTranslation();
-  const [expanded, setExpanded] = useState(defaultExpanded);
 
   return (
     <div className={`rounded-lg border overflow-hidden ${isCurrent ? "border-primary border-2" : "border-border"}`}>
       <button
-        onClick={() => setExpanded(!expanded)}
+        type="button"
+        onClick={onToggle}
+        aria-expanded={expanded}
         className="flex items-center justify-between w-full px-4 py-3 min-h-[48px] bg-muted/30"
       >
         <div className="flex items-center gap-2">
@@ -390,12 +617,17 @@ function TimeCard({
             </span>
           )}
         </div>
-        <span className="text-xs text-muted-foreground">{expanded ? "▾" : "▸"}</span>
+        {expanded ? (
+          <IconChevronDown size={22} stroke={2} className="shrink-0 text-muted-foreground" aria-hidden="true" />
+        ) : (
+          <IconChevronRight size={22} stroke={2} className="shrink-0 text-muted-foreground icon-flip" aria-hidden="true" />
+        )}
       </button>
       {expanded && (
         <div className="divide-y divide-border">
           {posts.map((post, postIndex) => {
             const name = getUserName(postIndex);
+            const conflict = name ? getConflict?.(postIndex) ?? null : null;
             return (
               <button
                 key={post.id}
@@ -403,8 +635,11 @@ function TimeCard({
                 className="flex items-center justify-between w-full px-4 min-h-[48px] hover:bg-accent/50"
               >
                 <span className="text-xs text-muted-foreground">{post.value}</span>
-                <span className={`text-sm ${name ? "font-medium" : "text-muted-foreground italic"}`}>
-                  {name || t("unassigned")}
+                <span className="inline-flex items-center gap-1.5 min-w-0">
+                  {conflict && <ConflictIcon conflict={conflict} />}
+                  <span className={`text-sm ${name ? "font-medium" : "text-muted-foreground italic"}`}>
+                    {name || t("unassigned")}
+                  </span>
                 </span>
               </button>
             );
@@ -417,49 +652,58 @@ function TimeCard({
 
 function PostCard({
   postName,
+  expanded,
+  onToggle,
   hours,
   endTime,
   currentHourIndex,
   getUserName,
+  getConflict,
   onTapAssignment,
   isWeekly = false,
 }: {
   postName: string;
+  expanded: boolean;
+  onToggle: () => void;
   hours: UniqueString[];
   endTime: string;
   currentHourIndex: number;
   getUserName: (hourIndex: number) => string;
+  getConflict?: (hourIndex: number) => SlotConflict | null;
   onTapAssignment: (hourIndex: number) => void;
   isWeekly?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const dir: "ltr" | "rtl" = i18n.language === "he" ? "rtl" : "ltr";
-  const [expanded, setExpanded] = useState(true);
 
   const buildTimeRangeLabel = (hourIndex: number): string => {
     const rawStart = hours[hourIndex]?.value || "";
     const start = isWeekly ? getDisplayTime(rawStart) : rawStart;
-    if (hourIndex + 1 < hours.length) {
-      const rawEnd = hours[hourIndex + 1].value;
-      const end = isWeekly ? getDisplayTime(rawEnd) : rawEnd;
-      return formatTimeRange(start, end, dir);
-    }
-    return formatTimeRange(start, endTime, dir);
+    // The last shift of a day ends at the roster's end time (see getShiftEndTime).
+    const end = getShiftEndTime(hours, hourIndex, endTime);
+    return formatTimeRange(start, end || undefined, dir);
   };
 
   return (
     <div className="rounded-lg border border-border overflow-hidden">
       <button
-        onClick={() => setExpanded(!expanded)}
+        type="button"
+        onClick={onToggle}
+        aria-expanded={expanded}
         className="flex items-center justify-between w-full px-4 py-3 min-h-[48px] bg-muted/30"
       >
         <span className="text-sm font-semibold">{postName}</span>
-        <span className="text-xs text-muted-foreground">{expanded ? "▾" : "▸"}</span>
+        {expanded ? (
+          <IconChevronDown size={22} stroke={2} className="shrink-0 text-muted-foreground" aria-hidden="true" />
+        ) : (
+          <IconChevronRight size={22} stroke={2} className="shrink-0 text-muted-foreground icon-flip" aria-hidden="true" />
+        )}
       </button>
       {expanded && (
         <div className="divide-y divide-border">
           {hours.map((_, hourIndex) => {
             const name = getUserName(hourIndex);
+            const conflict = name ? getConflict?.(hourIndex) ?? null : null;
             const isCurrent = hourIndex === currentHourIndex;
             return (
               <button
@@ -477,8 +721,11 @@ function PostCard({
                     </span>
                   )}
                 </div>
-                <span className={`text-sm ${name ? "font-medium" : "text-muted-foreground italic"}`}>
-                  {name || t("unassigned")}
+                <span className="inline-flex items-center gap-1.5 min-w-0">
+                  {conflict && <ConflictIcon conflict={conflict} />}
+                  <span className={`text-sm ${name ? "font-medium" : "text-muted-foreground italic"}`}>
+                    {name || t("unassigned")}
+                  </span>
                 </span>
               </button>
             );

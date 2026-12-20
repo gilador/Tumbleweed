@@ -4,7 +4,7 @@ import { useRecoilState } from "recoil";
 import { shiftState, getActiveRosterFromState, updateActiveRoster } from "../stores/shiftStore";
 import { useMultiSelect } from "../stores/selectionStore";
 import { UniqueString } from "../models/index";
-import { defaultHours } from "../constants/shiftManagerConstants";
+import { insertPost, removePosts } from "../service/postRows";
 import { trackEvent } from "../lib/analytics";
 
 export function usePostHandlers() {
@@ -41,49 +41,8 @@ export function usePostHandlers() {
 
     setNewPostName("");
 
-    // Update assignments and posts in Recoil state
-    setRecoilState((prev) => {
-      const activeRosterId = prev.activeRosterId;
-      const roster = getActiveRosterFromState(prev);
-      const rosterHours = roster.hours || defaultHours;
-
-      const newAssignments = roster.assignments ? [...roster.assignments] : [];
-      newAssignments.push(rosterHours.map(() => null)); // Add a new row for the new post
-
-      const updatedUserShiftData = (prev.userShiftData || []).map(
-        (userData) => {
-          const newConstraints = [...userData.constraints];
-          newConstraints.push(
-            rosterHours.map((hour) => ({
-              postID: newPostData.id,
-              hourID: hour.id,
-              availability: true,
-            }))
-          );
-
-          // Also update constraintsByRoster for the active roster
-          const updatedConstraintsByRoster = {
-            ...userData.constraintsByRoster,
-            [activeRosterId]: newConstraints,
-          };
-
-          return {
-            ...userData,
-            constraints: newConstraints,
-            constraintsByRoster: updatedConstraintsByRoster,
-          };
-        }
-      );
-
-      return {
-        ...updateActiveRoster(prev, (r) => ({
-          ...r,
-          posts: [newPostData, ...(r.posts || [])],
-          assignments: newAssignments,
-        })),
-        userShiftData: updatedUserShiftData,
-      };
-    });
+    // The new post goes first; its assignment and availability rows go at the same index (0).
+    setRecoilState((prev) => insertPost(prev, getActiveRosterFromState(prev).id, newPostData, 0));
 
     setJustAddedPostId(newPostData.id);
     trackEvent("post-add", {
@@ -167,101 +126,11 @@ export function usePostHandlers() {
 
   const removeSinglePost = (postId: string) => {
     trackEvent("post-delete-single", {});
-    setRecoilState((prev) => {
-      const activeRosterId = prev.activeRosterId;
-      const roster = getActiveRosterFromState(prev);
-      const indexToRemove = (roster.posts || []).findIndex((p) => p.id === postId);
-      if (indexToRemove === -1) return prev;
-
-      const updatedAssignments = roster.assignments
-        ? roster.assignments
-            .map((row) => [...row])
-            .filter((_, idx) => idx !== indexToRemove)
-        : [];
-
-      const updatedUserShiftData = (prev.userShiftData || []).map((userData) => {
-        const newConstraints = userData.constraints.filter(
-          (_, idx) => idx !== indexToRemove
-        );
-        const updatedConstraintsByRoster = {
-          ...userData.constraintsByRoster,
-          [activeRosterId]: newConstraints,
-        };
-        return {
-          ...userData,
-          constraints: newConstraints,
-          constraintsByRoster: updatedConstraintsByRoster,
-        };
-      });
-
-      const updatedPosts = (roster.posts || []).filter((p) => p.id !== postId);
-
-      return {
-        ...updateActiveRoster(prev, (r) => ({
-          ...r,
-          posts: updatedPosts,
-          assignments: updatedAssignments,
-        })),
-        userShiftData: updatedUserShiftData,
-      };
-    });
+    setRecoilState((prev) => removePosts(prev, getActiveRosterFromState(prev).id, [postId]));
   };
 
   const handleRemovePosts = (postIdsToRemove: string[]) => {
-    setRecoilState((prev) => {
-      const activeRosterId = prev.activeRosterId;
-      const roster = getActiveRosterFromState(prev);
-
-      const indicesToRemove = (roster.posts || [])
-        .map((p, index) => (postIdsToRemove.includes(p.id) ? index : -1))
-        .filter((index) => index !== -1)
-        .sort((a, b) => b - a); // Sort descending to splice correctly
-
-      if (indicesToRemove.length === 0) {
-        return prev; // No posts found to remove
-      }
-
-      let updatedAssignments = roster.assignments
-        ? roster.assignments.map((row) => [...row])
-        : [];
-      indicesToRemove.forEach((index) => {
-        if (index < updatedAssignments.length) {
-          updatedAssignments.splice(index, 1);
-        }
-      });
-
-      const updatedUserShiftData = (prev.userShiftData || []).map(
-        (userData) => {
-          const newConstraints = userData.constraints.filter(
-            (_, index) => !indicesToRemove.includes(index)
-          );
-
-          const updatedConstraintsByRoster = {
-            ...userData.constraintsByRoster,
-            [activeRosterId]: newConstraints,
-          };
-
-          return {
-            ...userData,
-            constraints: newConstraints,
-            constraintsByRoster: updatedConstraintsByRoster,
-          };
-        }
-      );
-
-      const updatedPosts = (roster.posts || []).filter(
-        (post) => !postIdsToRemove.includes(post.id)
-      );
-
-      return {
-        ...updateActiveRoster(prev, (r) => ({
-          ...r,
-          posts: updatedPosts,
-          assignments: updatedAssignments,
-        })),
-        userShiftData: updatedUserShiftData,
-      };
-    });
+    setRecoilState((prev) => removePosts(prev, getActiveRosterFromState(prev).id, postIdsToRemove));
     exitMulti();
   };
 

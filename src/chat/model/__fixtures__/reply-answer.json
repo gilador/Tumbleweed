@@ -1,0 +1,48 @@
+{
+ "roster": "7d",
+ "text": "who is on monday",
+ "forms": {
+  "forms": [
+   {
+    "form": "query",
+    "kind": "who_is_on",
+    "when": [
+     {
+      "days": [
+       "monday"
+      ],
+      "shifts": "all",
+      "from": null,
+      "until": null
+     }
+    ]
+   }
+  ]
+ },
+ "answers": [],
+ "response": {
+  "kind": "answer",
+  "answers": [
+   {
+    "query": "who_is_on",
+    "on": "roster",
+    "rows": [
+     {
+      "post": "post_gate",
+      "day": "monday",
+      "shift": "06:00",
+      "person": "u_daniel"
+     },
+     {
+      "post": "post_tower",
+      "day": "monday",
+      "shift": "06:00",
+      "person": "u_noa"
+     }
+    ]
+   }
+  ],
+  "notes": [],
+  "not_done": []
+ }
+}

@@ -10,14 +10,28 @@ import { useAssignmentHandlers } from "../../hooks/useAssignmentHandlers";
 import { useToast } from "../../hooks/useToast";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ToastManager } from "../Toast";
+import { useAppUpdateNotice } from "../AppUpdateNotice";
 import { MobileTabBar, TabId } from "./MobileTabBar";
+import { MobileTopBar } from "./MobileTopBar";
+import { AssistantDrawer } from "./AssistantDrawer";
 import { SettingsTab } from "./SettingsTab";
 import { StaffTab } from "./StaffTab";
 import { StaffAvailability } from "./StaffAvailability";
 import { AssignmentsTab } from "./AssignmentsTab";
 import { BulkSelectionBar } from "../BulkSelectionBar";
+import { useLevels } from "../../hooks/useLevels";
+import { progressForRoster } from "../../service/dayMarks";
+import { needsMoreStaffToCover, canCoverRoster, computeOpHours, rosterDays } from "../../service/shiftLevels";
+import { useSetupDone } from "./useSetupDone";
 import { useMultiSelect } from "../../stores/selectionStore";
 import { trackEvent } from "../../lib/analytics";
+import { useBackToClose } from "../../hooks/useBackToClose";
+
+/**
+ * Tablets held upright also get the phone shell: the tab content is capped to a comfortable reading
+ * width and centred (rows do not stretch edge to edge); the top and bottom bars stay full width.
+ */
+export const MOBILE_COLUMN = "mx-auto w-full max-w-2xl";
 
 export type MobileRoute =
   | { screen: "settings" }
@@ -27,17 +41,54 @@ export type MobileRoute =
 
 export function MobileShell() {
   const { t } = useTranslation();
-  const [route, setRoute] = useState<MobileRoute>({ screen: "settings" });
+  const [route, setRoute] = useState<MobileRoute>({ screen: "assignments" });
   const [recoilState] = useRecoilState(shiftState);
   const activeRoster = getActiveRosterFromState(recoilState);
+  // Keep shifts in step with posts/staff on every tab (its auto-apply effect regenerates hours).
+  useLevels();
+  // Amber dot = still needs setup: no posts -> Posts tab ("settings"), no staff -> Staff tab.
+  // Red dot = needs attention: Staff tab when the roster cannot be covered or the last optimisation failed.
+  const highlightTabs: TabId[] = [];
+  const warningTabs: TabId[] = [];
+  const postCount = (activeRoster.posts || []).length;
+  const staffCount = (recoilState.userShiftData || []).length;
+  // Once a first roster was ever set (remembered on this device) the setup flow is over for good.
+  const [setupDone, markSetupDone] = useSetupDone();
+  const hasAnyAssignments = (activeRoster.assignments || []).some((post) =>
+    (post ?? []).some((userId) => userId != null)
+  );
+  const days = rosterDays(activeRoster.scheduleMode);
+  const setupComplete =
+    postCount > 0 &&
+    staffCount > 0 &&
+    canCoverRoster(computeOpHours(activeRoster.startTime, activeRoster.endTime), postCount, staffCount, days) &&
+    hasAnyAssignments;
+  useEffect(() => {
+    if (!setupDone && setupComplete) markSetupDone();
+  }, [setupDone, setupComplete, markSetupDone]);
+  if (!setupDone && postCount === 0) highlightTabs.push("settings");
+  if (!setupDone && staffCount === 0) highlightTabs.push("staff");
+  // The red "needs more staff" dot is not part of the setup flow: it stays after setup.
+  if (
+    staffCount > 0 &&
+    postCount > 0 &&
+    (needsMoreStaffToCover(activeRoster.startTime, activeRoster.endTime, postCount, staffCount, days) ||
+      recoilState.optimizationFailed === true)
+  ) warningTabs.push("staff");
 
   useShiftManagerInitialization();
   const { toasts, removeToast, showSuccess, showError, showInfo, showActionable } = useToast();
+  const updateNotice = useAppUpdateNotice();
 
   const {
+    optimizeProgress,
+    optimizingRosterId,
     isOptimizeDisabled,
+    isAlreadyOptimized,
     optimizeButtonTitle,
     handleOptimize,
+    stopOptimize,
+    isStopping,
   } = useShiftOptimization(
     false, // never in global edit mode on mobile
     showSuccess,
@@ -113,6 +164,37 @@ export function MobileShell() {
     }
   }, [route.screen]);
 
+  // Assignment assistant drawer: mounted closed (hidden) shortly after the app starts, so the model is
+  // already loading, or ready, before the user opens the assistant; the first open also mounts it.
+  // It stays mounted while closed so the conversation and loaded model survive.
+  // Opening it does not change the route.
+  const [assistantOpen, setAssistantOpen] = useState(false);
+  const [assistantMounted, setAssistantMounted] = useState(false);
+  const assistantTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const handleOpenAssistant = useCallback(() => {
+    setAssistantMounted(true);
+    setAssistantOpen(true);
+  }, []);
+  const handleCloseAssistant = useCallback(() => {
+    setAssistantOpen(false);
+    // Focus returns to the bar item that opened the drawer.
+    assistantTriggerRef.current?.focus();
+  }, []);
+  // Warm-up: once the browser is idle after start-up, mount the closed drawer so the chat and its
+  // model load in the background. Skipped when the browser asks to save data (the model then loads
+  // on the first open, as before).
+  useEffect(() => {
+    const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
+    if (saveData) return;
+    const warm = () => setAssistantMounted(true);
+    if (typeof window.requestIdleCallback === "function") {
+      const id = window.requestIdleCallback(warm, { timeout: 3000 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const id = window.setTimeout(warm, 1500);
+    return () => window.clearTimeout(id);
+  }, []);
+
   const handleTabChange = (tab: TabId) => {
     if (tab === "settings") setRoute({ screen: "settings" });
     else if (tab === "staff") setRoute({ screen: "staff" });
@@ -144,20 +226,24 @@ export function MobileShell() {
     }
   };
 
+  // The phone's back button closes the staff member's availability screen and leaves staff multi-select
+  // instead of leaving the app. Switching tabs adds no history entries.
+  useBackToClose(route.screen === "staff-availability", handleBack);
+  useBackToClose(inStaffMulti, exitMulti);
+
   return (
     <TooltipProvider delayDuration={0}>
     <div className="flex flex-col bg-background" style={{ height: "100dvh" }}>
+      {/* Persistent top bar -- on the three tabs, not on the staff drill-down (it has its own header) */}
+      {route.screen !== "staff-availability" && <MobileTopBar />}
+
       {/* Main content */}
       <div className="flex-1 min-h-0 relative">
         {route.screen === "settings" && (
           <div className="absolute inset-0 overflow-y-auto">
+            <div className={MOBILE_COLUMN}>
             <SettingsTab
               posts={activeRoster.posts || []}
-              hours={activeRoster.hours || []}
-              startTime={activeRoster.startTime || "08:00"}
-              endTime={activeRoster.endTime || "18:00"}
-              restTime={recoilState.restTime ?? 2}
-              userShiftData={recoilState.userShiftData || []}
               onAddPost={handleAddPost}
               onRemovePost={(postId) => handleRemovePosts([postId])}
               onEditPost={handlePostEdit}
@@ -166,9 +252,8 @@ export function MobileShell() {
               editingPostName={editingPostName}
               setEditingPostName={setEditingPostName}
               savePostEdit={savePostEdit}
-              showToastWithAction={showActionable}
-              dismissToast={removeToast}
             />
+            </div>
           </div>
         )}
         {/* Staff list — kept mounted while drill-down is open to preserve scroll position. */}
@@ -183,17 +268,25 @@ export function MobileShell() {
               }
             }}
           >
+            <div className={MOBILE_COLUMN}>
             <StaffTab
               userShiftData={recoilState.userShiftData || []}
               assignments={activeRoster.assignments || []}
               onSelectUser={handleNavigateToAvailability}
               onAddUser={handleAddUser}
               onUpdateUserName={updateUserName}
+              onClearAll={() => {
+                // Same as desktop's clear-all: the bulk delete with every staff id, then no selection is left.
+                removeUsers((recoilState.userShiftData || []).map((u) => u.user.id));
+                exitMulti();
+              }}
             />
+            </div>
           </div>
         )}
         {route.screen === "staff-availability" && (
           <div className="absolute inset-0">
+            <div className={`${MOBILE_COLUMN} h-full`}>
             <StaffAvailability
               userId={route.userId}
               userShiftData={recoilState.userShiftData || []}
@@ -202,11 +295,16 @@ export function MobileShell() {
               onBack={handleBack}
               onUpdateConstraints={updateUserConstraints}
             />
+            </div>
           </div>
         )}
         {route.screen === "assignments" && (
           <div className="absolute inset-0 overflow-y-auto">
+            <div className={MOBILE_COLUMN}>
             <AssignmentsTab
+              onGoToTab={handleTabChange}
+              setupDone={setupDone}
+              onOpenAssistant={handleOpenAssistant}
               posts={activeRoster.posts || []}
               hours={activeRoster.hours || []}
               assignments={activeRoster.assignments || []}
@@ -214,14 +312,26 @@ export function MobileShell() {
               endTime={activeRoster.endTime || "18:00"}
               customCellDisplayNames={activeRoster.customCellDisplayNames || {}}
               isOptimizeDisabled={isOptimizeDisabled}
+              isAlreadyOptimized={isAlreadyOptimized}
               optimizeButtonTitle={optimizeButtonTitle}
               onOptimize={handleOptimize}
+              optimizeProgress={optimizeProgress}
+              dayProgress={progressForRoster(optimizeProgress, optimizingRosterId, activeRoster.id)}
+              onStopOptimize={stopOptimize}
+              isStoppingOptimize={isStopping}
+              optimizingRosterId={optimizingRosterId}
               onAssignmentChange={handleAssignmentChange}
               onClearAll={handleClearAllAssignments}
               showInfo={showInfo}
+              showToastWithAction={showActionable}
+              dismissToast={removeToast}
             />
+            </div>
           </div>
         )}
+
+        {/* Toasts -- anchored to the bottom of the content area, so they sit above the tab/bulk bars */}
+        <ToastManager toasts={toasts} onRemoveToast={removeToast} anchor="container" aboveFab={route.screen === "assignments"} pinned={updateNotice} />
       </div>
 
       {/* Bulk selection bar -- replaces tab bar while staff multi-select is active */}
@@ -243,11 +353,19 @@ export function MobileShell() {
 
       {/* Tab bar -- hidden during drill-down and during staff multi-select */}
       {!isDrillDown && !showMultiSlot && (
-        <MobileTabBar activeTab={activeTab} onTabChange={handleTabChange} />
+        <MobileTabBar
+          ref={assistantTriggerRef}
+          activeTab={activeTab}
+          onTabChange={handleTabChange}
+          highlightTabs={highlightTabs}
+          warningTabs={warningTabs}
+          onOpenAssistant={handleOpenAssistant}
+          assistantOpen={assistantOpen}
+        />
       )}
 
-      {/* Toasts -- positioned above tab bar */}
-      <ToastManager toasts={toasts} onRemoveToast={removeToast} />
+      {/* Assignment assistant drawer -- covers the tab bar; mounted closed soon after start-up (or on the first open), then kept */}
+      {assistantMounted && <AssistantDrawer open={assistantOpen} onClose={handleCloseAssistant} />}
     </div>
     </TooltipProvider>
   );

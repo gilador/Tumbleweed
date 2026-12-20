@@ -1,30 +1,60 @@
-import { useEffect, useRef, useCallback, useState } from "react";
+import { useEffect, useRef, useCallback, useState, useMemo, useSyncExternalStore } from "react";
 import { useRecoilState } from "recoil";
-import { shiftState, type PersistedShiftData, isLegacyFormat, migrateLegacyState } from "../stores/shiftStore";
+import { shiftState, isPersistenceHeld, type PersistedShiftData, type ShiftState } from "../stores/shiftStore";
+import { persistedPart } from "../stores/persistenceHold";
 import {
   hasGoogleDriveAccess,
   saveToDrive,
   loadFromDrive,
-  DRIVE_FILE_ROSTER,
   DRIVE_FILE_PREFERENCES,
 } from "../lib/googleDrive";
 import {
-  LOCAL_STORAGE_KEY,
   DRIVE_ROSTER_CHECKSUM_KEY,
   DRIVE_PREFS_CHECKSUM_KEY,
   LAST_CLOUD_SAVE_KEY,
-  loadStateFromLocalStorage,
   computeChecksum,
+  checksumOfJson,
   type DrivePreferences,
 } from "../lib/localStorageUtils";
+import { listSyncFolder, downloadSyncFile, uploadSyncFile, trashSyncFile, getSyncFile } from "../lib/driveSyncFiles";
+import { openSyncRecords, readLastSyncRecords } from "../lib/driveSyncRecords";
+import type { DriveFileSync } from "../lib/driveSyncContext";
+import { getLocalLoadState, localDataSyncable, setLocalLoadState, subscribeLocalLoadState } from "../lib/localLoadState";
+import { markNonUserWrite } from "../lib/persistentStorage";
+import {
+  runSyncRounds,
+  type ConflictChoice,
+  type DriveConflict,
+  type DriveSyncIO,
+  type SyncProblem,
+  type SyncRecords,
+} from "../service/driveSync/engine";
+import { TEAM_KEY, rosterKey } from "../service/driveSync/files";
+import { fileSyncState } from "../service/driveSync/fileState";
+import { hydrateSavedShiftState } from "../service/hydrateShiftState";
+import { migrateSavedState, NewerSavedDataError } from "../service/stateMigrations";
 import { useAuth } from "../lib/auth";
+import { useSyncChecksums } from "./useSyncChecksums";
 import i18n from "../lib/i18n";
 
-const SHIFT_DEBOUNCE_MS = 2000;
+export type { DriveConflict } from "../service/driveSync/engine";
 
-export interface DriveConflict {
-  type: "roster";
-}
+/** Quiet time after a change (once its checksums are known) before it is uploaded. */
+const SHIFT_DEBOUNCE_MS = 2000;
+/** While a find-schedule run holds saving, try again this often. */
+const HOLD_RETRY_MS = 1000;
+
+const LOCAL_CHECKSUM_KEY = "tumbleweed-local-checksum";
+
+const driveIO: DriveSyncIO = {
+  list: listSyncFolder,
+  download: downloadSyncFile,
+  upload: uploadSyncFile,
+  trash: trashSyncFile,
+  getFile: getSyncFile,
+};
+
+type CloudStatus = "idle" | "syncing" | "synced" | "error" | "permission-error" | "token-expired";
 
 function getLocalPreferences(): DrivePreferences {
   return {
@@ -64,215 +94,258 @@ function classifyDriveError(err: unknown): "permission-error" | "token-expired" 
   return "error";
 }
 
+/** The records this local store has for the folder (the last one synced while the folder is not known yet). */
+function recordsNow(folderId: string | null, localDataId: string | undefined): SyncRecords {
+  if (!localDataId) return {};
+  return folderId ? openSyncRecords(folderId, localDataId).get() : readLastSyncRecords(localDataId);
+}
+
+/** Whether anything synced differs between two states (the open roster and transient fields do not count). */
+function syncedPartChanged(a: ShiftState, b: ShiftState): boolean {
+  if (a === b) return false;
+  const pa = persistedPart(a) as unknown as Record<string, unknown>;
+  const pb = persistedPart(b) as unknown as Record<string, unknown>;
+  const keys = new Set([...Object.keys(pa), ...Object.keys(pb)]);
+  keys.delete("activeRosterId");
+  for (const k of keys) if (pa[k] !== pb[k]) return true;
+  return a.activeRosterId !== b.activeRosterId;
+}
+
+/**
+ * Drive sync, one file per roster plus the shared team file (service/driveSync). A pass (list the
+ * folder, plan, upload / download / ask per file) runs on first connection, on focus or visibility,
+ * on the manual trigger and 2s after a change that altered some file's checksum (a tab switch alters
+ * none). Downloads go through the same hydration as a local load and are never put over local edits
+ * of the same file: that is a conflict, asked once per file.
+ */
 export function useDrivePersistence() {
   const [state, setState] = useRecoilState(shiftState);
+  const stateRef = useRef(state);
+  stateRef.current = state;
   const { isAuthenticated } = useAuth();
-  const shiftSaveTimeoutRef = useRef<ReturnType<typeof setTimeout>>();
-  const lastSavedShiftRef = useRef<string>("");
   const lastSavedPrefsRef = useRef<string>("");
+  const loadState = useSyncExternalStore(subscribeLocalLoadState, getLocalLoadState);
   const [conflicts, setConflicts] = useState<DriveConflict[]>([]);
+  const [problems, setProblems] = useState<SyncProblem[]>([]);
+  const conflictsRef = useRef<DriveConflict[]>([]);
+  conflictsRef.current = conflicts;
+  const resolutionsRef = useRef<Record<string, ConflictChoice>>({});
   const [syncReady, setSyncReady] = useState(false);
-  const [cloudSyncStatus, setCloudSyncStatus] = useState<"idle" | "syncing" | "synced" | "error" | "permission-error" | "token-expired">("idle");
-  const syncInProgressRef = useRef(false);
+  const [cloudSyncStatus, setCloudSyncStatus] = useState<CloudStatus>("idle");
+  const [recordsTick, setRecordsTick] = useState(0);
+  const folderIdRef = useRef<string | null>(null);
+  const passRunningRef = useRef(false);
+  const passQueuedRef = useRef(false);
+  const retryTimerRef = useRef<ReturnType<typeof setTimeout>>();
+  const declinedUploadRef = useRef(false);
 
-  // --- Core sync check: fetch Drive content, compare checksums ---
-  const checkDrive = useCallback(async () => {
-    if (!isAuthenticated || !hasGoogleDriveAccess() || syncInProgressRef.current) return;
-    syncInProgressRef.current = true;
+  const connected = isAuthenticated && hasGoogleDriveAccess();
+
+  // --- Preferences (always auto-sync, no prompt; unchanged from the single-file sync) ---
+  const syncPreferences = useCallback(async () => {
+    const catchNonFatal = (err: unknown) => {
+      if (err instanceof Error && (err.message === "DRIVE_TOKEN_EXPIRED" || err.message === "DRIVE_PERMISSION_ERROR")) {
+        throw err;
+      }
+      return null;
+    };
+    const prefsResult = await loadFromDrive(DRIVE_FILE_PREFERENCES).catch(catchNonFatal);
+    const storedPrefsChecksum = localStorage.getItem(DRIVE_PREFS_CHECKSUM_KEY);
+    if (prefsResult?.data) {
+      const driveChecksum = await computeChecksum(prefsResult.data);
+      if (!storedPrefsChecksum || driveChecksum !== storedPrefsChecksum) {
+        localStorage.setItem(DRIVE_PREFS_CHECKSUM_KEY, driveChecksum);
+        applyPreferences(prefsResult.data as DrivePreferences);
+      }
+    } else {
+      const prefs = getLocalPreferences();
+      await saveToDrive(DRIVE_FILE_PREFERENCES, prefs);
+      localStorage.setItem(DRIVE_PREFS_CHECKSUM_KEY, await computeChecksum(prefs));
+      localStorage.setItem(LAST_CLOUD_SAVE_KEY, new Date().toISOString());
+    }
+  }, []);
+
+  /**
+   * Puts a pass's result in place over `base`, unless something synced changed since or a
+   * find-schedule run holds writing (then nothing is applied: the next pass plans again). Returns the
+   * state put in place and its saved part.
+   */
+  const applyNext = useCallback(
+    (base: ShiftState, incoming: PersistedShiftData): { state: ShiftState; saved: PersistedShiftData } | null => {
+      let next = incoming;
+      try {
+        // No schema backup here: backups are the untouched local record only (localStorageUtils).
+        const migrated = migrateSavedState(incoming);
+        if (!migrated) return null;
+        next = migrated;
+      } catch (error) {
+        if (error instanceof NewerSavedDataError) {
+          if (error.reason === "malformed") setLocalLoadState("malformed");
+          else setLocalLoadState("newer");
+          throw error;
+        }
+        throw error;
+      }
+      let applied: { state: ShiftState; saved: PersistedShiftData } | null = null;
+      setState((prev) => {
+        if (syncedPartChanged(prev, base) || isPersistenceHeld()) return prev;
+        // The same path as a local load (hooks/useShiftManagerInitialization).
+        const hydrated = hydrateSavedShiftState(next, []);
+        const nextState: ShiftState = { ...prev, ...next, ...hydrated, hasInitialized: true };
+        // A pull is not the user's edit (lib/persistentStorage).
+        markNonUserWrite(nextState);
+        applied = { state: nextState, saved: persistedPart(nextState) };
+        return nextState;
+      });
+      return applied;
+    },
+    [setState]
+  );
+
+  // --- One sync (single flight: a request while one runs queues one more) ---
+  // `withPreferences`: also check preferences.json (not on the debounced upload of a change, as before).
+  const runPass = useCallback(async (withPreferences = true, manual = false): Promise<void> => {
+    if (!isAuthenticated || !hasGoogleDriveAccess()) return;
+    // The user said "not now" to uploading into another account: only the sync button asks again.
+    if (declinedUploadRef.current && !manual) return;
+    declinedUploadRef.current = false;
+    if (passRunningRef.current) {
+      passQueuedRef.current = true;
+      return;
+    }
+    const start = stateRef.current;
+    // Only real local data is synced: never the placeholder before the load, nor a fallback shown
+    // after a failed load (lib/localLoadState), nor a state without its local store id.
+    if (!start.hasInitialized || !localDataSyncable(getLocalLoadState()) || !start.localDataId) return;
+    if (isPersistenceHeld()) {
+      // A find-schedule run is writing: nothing half-done is uploaded or overwritten.
+      clearTimeout(retryTimerRef.current);
+      retryTimerRef.current = setTimeout(() => void runPass(), HOLD_RETRY_MS);
+      return;
+    }
+    passRunningRef.current = true;
     setCloudSyncStatus("syncing");
-
     try {
-      const catchNonFatal = (err: unknown) => {
-        if (err instanceof Error && (err.message === "DRIVE_TOKEN_EXPIRED" || err.message === "DRIVE_PERMISSION_ERROR")) {
-          throw err; // Re-throw critical errors
-        }
-        return null;
-      };
-      const [rosterResult, prefsResult] = await Promise.all([
-        loadFromDrive(DRIVE_FILE_ROSTER).catch(catchNonFatal),
-        loadFromDrive(DRIVE_FILE_PREFERENCES).catch(catchNonFatal),
-      ]);
-
-      const pendingConflicts: DriveConflict[] = [];
-
-      // --- Roster ---
-      const storedRosterChecksum = localStorage.getItem(DRIVE_ROSTER_CHECKSUM_KEY);
-      if (rosterResult?.data) {
-        const driveChecksum = await computeChecksum(rosterResult.data);
-
-        if (!storedRosterChecksum) {
-          // First time syncing — auto-load from Drive
-          let driveData = rosterResult.data as any;
-          if (isLegacyFormat(driveData)) {
-            driveData = migrateLegacyState(driveData);
-          }
-          const typedData = driveData as PersistedShiftData;
-          localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(typedData));
-          localStorage.setItem(DRIVE_ROSTER_CHECKSUM_KEY, driveChecksum);
-          setState((prev) => ({ ...prev, ...typedData, syncStatus: "synced" }));
-        } else if (driveChecksum !== storedRosterChecksum) {
-          // Content differs — another device changed it
-          pendingConflicts.push({ type: "roster" });
-        }
+      const resolutions = resolutionsRef.current;
+      resolutionsRef.current = {};
+      const localDataId = start.localDataId;
+      // Each round plans from the state the previous round put in place (service/driveSync/engine).
+      let base = start;
+      const rounds = await runSyncRounds({
+        io: driveIO,
+        sha256: checksumOfJson,
+        openRecords: (folderId) => openSyncRecords(folderId, localDataId),
+        local: persistedPart(base),
+        resolutions,
+        legacy: {
+          driveChecksum: localStorage.getItem(DRIVE_ROSTER_CHECKSUM_KEY),
+          localChecksum: localStorage.getItem(LOCAL_CHECKSUM_KEY),
+        },
+        shouldPause: isPersistenceHeld,
+        apply: (next) => {
+          const applied = applyNext(base, next);
+          if (!applied) return null;
+          base = applied.state;
+          return applied.saved;
+        },
+      });
+      folderIdRef.current = rounds.folderId;
+      if (rounds.pushed.length > 0 || rounds.pulled) localStorage.setItem(LAST_CLOUD_SAVE_KEY, new Date().toISOString());
+      setConflicts(rounds.conflicts);
+      setProblems(rounds.problems);
+      setRecordsTick((n) => n + 1);
+      if (rounds.stale) passQueuedRef.current = true; // changed meanwhile: plan again from the new state
+      if (rounds.paused) {
+        clearTimeout(retryTimerRef.current);
+        retryTimerRef.current = setTimeout(() => void runPass(), HOLD_RETRY_MS);
       }
 
-      // --- Preferences (always auto-sync, no prompt) ---
-      const storedPrefsChecksum = localStorage.getItem(DRIVE_PREFS_CHECKSUM_KEY);
-      if (prefsResult?.data) {
-        const driveChecksum = await computeChecksum(prefsResult.data);
-        if (!storedPrefsChecksum || driveChecksum !== storedPrefsChecksum) {
-          localStorage.setItem(DRIVE_PREFS_CHECKSUM_KEY, driveChecksum);
-          applyPreferences(prefsResult.data as DrivePreferences);
-        }
-      }
-
-      if (pendingConflicts.length > 0) {
-        setConflicts(pendingConflicts);
-      }
-
-      // If no roster on Drive yet, push local data
-      if (!rosterResult?.data) {
-        const localData = await loadStateFromLocalStorage<PersistedShiftData>(LOCAL_STORAGE_KEY);
-        if (localData) {
-          await saveToDrive(DRIVE_FILE_ROSTER, localData);
-          const checksum = await computeChecksum(localData);
-          localStorage.setItem(DRIVE_ROSTER_CHECKSUM_KEY, checksum);
-          localStorage.setItem(LAST_CLOUD_SAVE_KEY, new Date().toISOString());
-        }
-      }
-      if (!prefsResult?.data) {
-        const prefs = getLocalPreferences();
-        await saveToDrive(DRIVE_FILE_PREFERENCES, prefs);
-        const checksum = await computeChecksum(prefs);
-        localStorage.setItem(DRIVE_PREFS_CHECKSUM_KEY, checksum);
-        localStorage.setItem(LAST_CLOUD_SAVE_KEY, new Date().toISOString());
-      }
-
+      if (withPreferences) await syncPreferences();
       setCloudSyncStatus("synced");
     } catch (err) {
       setCloudSyncStatus(classifyDriveError(err));
     } finally {
-      syncInProgressRef.current = false;
+      passRunningRef.current = false;
+      if (passQueuedRef.current) {
+        passQueuedRef.current = false;
+        // (not at once: a user editing right now would otherwise make passes back to back)
+        setTimeout(() => void runPass(), HOLD_RETRY_MS);
+      }
     }
-  }, [isAuthenticated, setState]);
+  }, [isAuthenticated, applyNext, syncPreferences]);
 
-  // --- Initial load check ---
+  // --- Initial sync ---
   useEffect(() => {
     if (!isAuthenticated || !hasGoogleDriveAccess() || syncReady) return;
-
+    if (!state.hasInitialized) return; // wait for the saved roster to load
+    if (!localDataSyncable(loadState)) return; // never on a fallback shown after a failed load
+    let cancelled = false;
     (async () => {
-      await checkDrive();
-
-      // Seed push refs — only if cloud is in sync
-      const localCk = localStorage.getItem("tumbleweed-local-checksum");
-      const cloudCk = localStorage.getItem(DRIVE_ROSTER_CHECKSUM_KEY);
-      const rosterInSync = localCk && cloudCk && localCk === cloudCk;
-
-      if (rosterInSync) {
-        const currentLocal = localStorage.getItem(LOCAL_STORAGE_KEY);
-        if (currentLocal) {
-          try {
-            const parsed = JSON.parse(currentLocal);
-            const { syncStatus, ...persistable } = parsed;
-            lastSavedShiftRef.current = JSON.stringify(persistable ?? parsed);
-          } catch {
-            lastSavedShiftRef.current = currentLocal;
-          }
-        }
-      }
-
+      await runPass();
+      if (cancelled) return;
       lastSavedPrefsRef.current = JSON.stringify(getLocalPreferences());
       setSyncReady(true);
     })();
-  }, [isAuthenticated, syncReady, checkDrive]);
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthenticated, syncReady, state.hasInitialized, loadState, runPass]);
 
-  // --- Poll on tab focus ---
+  // --- Check on tab focus / visibility (one handler, removed exactly as added) ---
   useEffect(() => {
     if (!syncReady || !isAuthenticated || !hasGoogleDriveAccess()) return;
-
     const handleFocus = () => {
-      checkDrive();
+      if (conflictsRef.current.length > 0) return;
+      void runPass();
     };
-
-    document.addEventListener("visibilitychange", () => {
+    const handleVisibility = () => {
       if (document.visibilityState === "visible") handleFocus();
-    });
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
     window.addEventListener("focus", handleFocus);
-
     return () => {
-      document.removeEventListener("visibilitychange", handleFocus);
+      document.removeEventListener("visibilitychange", handleVisibility);
       window.removeEventListener("focus", handleFocus);
     };
-  }, [syncReady, isAuthenticated, checkDrive]);
+  }, [syncReady, isAuthenticated, runPass]);
 
   // --- Manual sync trigger ---
   const triggerSync = useCallback(async () => {
     if (!isAuthenticated || !hasGoogleDriveAccess()) return;
-
-    // First push any pending local changes
-    const { syncStatus, ...persistable } = state;
-    const localData = await loadStateFromLocalStorage<PersistedShiftData>(LOCAL_STORAGE_KEY);
-    if (localData) {
-      setCloudSyncStatus("syncing");
-      try {
-        await saveToDrive(DRIVE_FILE_ROSTER, localData);
-        const checksum = await computeChecksum(localData);
-        localStorage.setItem(DRIVE_ROSTER_CHECKSUM_KEY, checksum);
-        localStorage.setItem(LAST_CLOUD_SAVE_KEY, new Date().toISOString());
-        lastSavedShiftRef.current = JSON.stringify(persistable);
-
-        const prefs = getLocalPreferences();
+    await runPass(true, true);
+    // Push preferences too (as before).
+    try {
+      const prefs = getLocalPreferences();
+      const serialized = JSON.stringify(prefs);
+      if (serialized !== lastSavedPrefsRef.current) {
         await saveToDrive(DRIVE_FILE_PREFERENCES, prefs);
-        const prefsChecksum = await computeChecksum(prefs);
-        localStorage.setItem(DRIVE_PREFS_CHECKSUM_KEY, prefsChecksum);
-        lastSavedPrefsRef.current = JSON.stringify(prefs);
-
-        setCloudSyncStatus("synced");
-      } catch (err) {
-        setCloudSyncStatus(
-          err instanceof Error && err.message === "DRIVE_PERMISSION_ERROR"
-            ? "permission-error"
-            : "error"
-        );
+        localStorage.setItem(DRIVE_PREFS_CHECKSUM_KEY, await computeChecksum(prefs));
+        lastSavedPrefsRef.current = serialized;
       }
+    } catch (err) {
+      setCloudSyncStatus(classifyDriveError(err));
     }
+  }, [isAuthenticated, runPass]);
 
-    // Then check for remote changes
-    await checkDrive();
-  }, [isAuthenticated, state, checkDrive]);
-
-  // --- One-way push: shift data (debounced 2s) ---
+  // --- After a change: a pass 2s later if some file's checksum differs from its last sync ---
+  // (checksums: useSyncChecksums, worked out off the commit path and only for changed files; the pass
+  // reuses the same cached texts and hashes.)
+  const localChecksums = useSyncChecksums().files;
   useEffect(() => {
-    if (!syncReady || !isAuthenticated || !hasGoogleDriveAccess() || conflicts.length > 0) return;
-
-    const { syncStatus, ...persistable } = state;
-    const serialized = JSON.stringify(persistable);
-    if (serialized === lastSavedShiftRef.current) return;
-
-    if (shiftSaveTimeoutRef.current) clearTimeout(shiftSaveTimeoutRef.current);
-
-    shiftSaveTimeoutRef.current = setTimeout(async () => {
-      setCloudSyncStatus("syncing");
-      try {
-        await saveToDrive(DRIVE_FILE_ROSTER, persistable);
-        lastSavedShiftRef.current = serialized;
-        const checksum = await computeChecksum(persistable);
-        localStorage.setItem(DRIVE_ROSTER_CHECKSUM_KEY, checksum);
-        localStorage.setItem(LAST_CLOUD_SAVE_KEY, new Date().toISOString());
-        setCloudSyncStatus("synced");
-      } catch (err) {
-        setCloudSyncStatus(
-          err instanceof Error && err.message === "DRIVE_PERMISSION_ERROR"
-            ? "permission-error"
-            : "error"
-        );
-      }
-    }, SHIFT_DEBOUNCE_MS);
-
-    return () => {
-      if (shiftSaveTimeoutRef.current) clearTimeout(shiftSaveTimeoutRef.current);
-    };
-  }, [state, syncReady, isAuthenticated, conflicts.length]);
+    if (!localChecksums || !syncReady || !connected || conflicts.length > 0) return;
+    // A newer team schema skips roster sync; do not schedule another pass for those roster edits.
+    if (problems.some((p) => p.key === TEAM_KEY && (p.kind === "newer-version" || p.kind === "malformed"))) return;
+    const records = recordsNow(folderIdRef.current, state.localDataId);
+    // A file the last pass could not use (reported) does not start passes by itself (no retry loop).
+    const skipped = new Set(problems.map((p) => p.key));
+    const changed =
+      Object.keys(localChecksums).some((k) => !skipped.has(k) && records[k]?.local !== localChecksums[k]) ||
+      Object.keys(records).some((k) => !skipped.has(k) && !(k in localChecksums));
+    if (!changed) return;
+    // A find-schedule run holding saving is waited for by the pass itself (it retries).
+    const pushTimer = setTimeout(() => void runPass(false), SHIFT_DEBOUNCE_MS);
+    return () => clearTimeout(pushTimer);
+  }, [localChecksums, syncReady, connected, conflicts.length, runPass, recordsTick, state.localDataId, problems]);
 
   // --- One-way push: preferences (immediate) ---
   const pushPreferences = useCallback(() => {
@@ -304,45 +377,48 @@ export function useDrivePersistence() {
     return () => window.removeEventListener("preferences-changed", handler);
   }, [pushPreferences, syncReady, isAuthenticated]);
 
-  // --- Conflict resolution (roster only) ---
-  const resolveConflict = useCallback(async (conflict: DriveConflict, choice: "drive" | "local") => {
-    if (choice === "drive") {
-      const driveResult = await loadFromDrive(DRIVE_FILE_ROSTER);
-      if (driveResult?.data) {
-        let driveData = driveResult.data as any;
-        if (isLegacyFormat(driveData)) {
-          driveData = migrateLegacyState(driveData);
-        }
-        const typedData = driveData as PersistedShiftData;
-        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(typedData));
-        const checksum = await computeChecksum(driveResult.data);
-        localStorage.setItem(DRIVE_ROSTER_CHECKSUM_KEY, checksum);
-        setState((prev) => ({ ...prev, ...typedData, syncStatus: "synced" }));
+  // --- Conflict resolution: one answer per file; the pass runs once every open question is answered ---
+  const resolveConflict = useCallback(
+    (conflict: DriveConflict, choice: "drive" | "local") => {
+      const remaining = conflictsRef.current.filter((c) => c.key !== conflict.key);
+      conflictsRef.current = remaining;
+      setConflicts(remaining);
+      if (conflict.reason === "other-account" && choice === "drive") {
+        // "Not now": nothing goes to this account; no automatic pass asks again (the sync button does).
+        declinedUploadRef.current = true;
+        return;
       }
-    } else {
-      const localData = await loadStateFromLocalStorage<PersistedShiftData>(LOCAL_STORAGE_KEY);
-      if (localData) {
-        await saveToDrive(DRIVE_FILE_ROSTER, localData);
-        const checksum = await computeChecksum(localData);
-        localStorage.setItem(DRIVE_ROSTER_CHECKSUM_KEY, checksum);
-        localStorage.setItem(LAST_CLOUD_SAVE_KEY, new Date().toISOString());
-      }
-    }
+      resolutionsRef.current = { ...resolutionsRef.current, [conflict.key]: choice };
+      if (remaining.length === 0) void runPass();
+    },
+    [runPass]
+  );
 
-    setConflicts((prev) => prev.filter((c) => c.type !== conflict.type));
-  }, [state, setState]);
+  const isSyncing = connected && !syncReady;
 
-  const isSyncing = isAuthenticated && hasGoogleDriveAccess() && !syncReady;
+  // --- Per-file state for the UI: the open roster's file and the team file ---
+  const fileSync: DriveFileSync = useMemo(() => {
+    const records = recordsNow(folderIdRef.current, state.localDataId);
+    const common = {
+      connected,
+      conflictKeys: conflicts.map((c) => c.key),
+      cloudStatus: cloudSyncStatus,
+      records,
+      localChecksums,
+    };
+    return {
+      activeRoster: fileSyncState({ ...common, key: rosterKey(state.activeRosterId) }),
+      team: fileSyncState({ ...common, key: TEAM_KEY }),
+      problems,
+    };
+    // recordsTick: records live in localStorage; re-read after each pass.
+  }, [connected, conflicts, cloudSyncStatus, localChecksums, state.activeRosterId, state.localDataId, recordsTick, problems]);
 
-  // Derive effective cloud status
-  let effectiveCloudStatus = cloudSyncStatus;
-  if (cloudSyncStatus === "idle") {
-    const localCk = localStorage.getItem("tumbleweed-local-checksum");
-    const cloudCk = localStorage.getItem(DRIVE_ROSTER_CHECKSUM_KEY);
-    if (localCk && cloudCk && localCk === cloudCk) {
-      effectiveCloudStatus = "synced";
-    }
-  }
+  // The overall status (existing consumers): idle reads as synced when both shown files are.
+  const effectiveCloudStatus: CloudStatus =
+    cloudSyncStatus === "idle" && fileSync.activeRoster === "synced" && fileSync.team === "synced"
+      ? "synced"
+      : cloudSyncStatus;
 
   return {
     conflicts,
@@ -350,6 +426,7 @@ export function useDrivePersistence() {
     hasDriveAccess: hasGoogleDriveAccess(),
     isSyncing,
     cloudSyncStatus: effectiveCloudStatus,
+    fileSync,
     triggerSync,
   };
 }

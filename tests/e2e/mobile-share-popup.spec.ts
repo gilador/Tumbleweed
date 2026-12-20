@@ -31,7 +31,7 @@ async function setupMobileWithAssignments(page: Page) {
   // Run optimization.
   const fab = page.locator("button.fixed.rounded-full");
   await fab.click();
-  await expect(page.getByText("No assignments yet")).not.toBeVisible({
+  await expect(page.getByRole("heading", { name: "Get started" })).not.toBeVisible({
     timeout: 30000,
   });
 }

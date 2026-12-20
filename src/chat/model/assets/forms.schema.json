@@ -1,0 +1,1314 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Forms (contract version 1.5: label guide plus contract-v1.md, contract-v1.1.md, contract-v1.2.md (the version 1.2 settings) and contract-v1.5.md)",
+  "type": "object",
+  "required": [
+    "forms"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "forms": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "form",
+              "who",
+              "where"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "form": {
+                "const": "assign"
+              },
+              "who": {
+                "type": "array",
+                "items": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/$defs/ref"
+                    },
+                    {
+                      "$ref": "#/$defs/group"
+                    }
+                  ]
+                }
+              },
+              "where": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/ref"
+                },
+                "minItems": 1
+              },
+              "when": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/any_window"
+                }
+              },
+              "except": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/any_window"
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "form",
+              "who"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "form": {
+                "const": "unassign"
+              },
+              "who": {
+                "type": "array",
+                "items": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/$defs/ref"
+                    },
+                    {
+                      "$ref": "#/$defs/group"
+                    }
+                  ]
+                }
+              },
+              "where": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/ref"
+                }
+              },
+              "when": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/any_window"
+                }
+              },
+              "except": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/any_window"
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "form",
+              "who"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "form": {
+                "const": "swap"
+              },
+              "who": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/ref"
+                },
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "where": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/ref"
+                }
+              },
+              "when": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/any_window"
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "form",
+              "who",
+              "with"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "form": {
+                "const": "replace"
+              },
+              "who": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/ref"
+                },
+                "minItems": 1,
+                "maxItems": 1
+              },
+              "with": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/ref"
+                },
+                "minItems": 1,
+                "maxItems": 1
+              },
+              "where": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/ref"
+                }
+              },
+              "when": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/any_window"
+                }
+              },
+              "except": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/any_window"
+                }
+              }
+            },
+            "description": "`with` takes over the shifts `who` holds (contract-v1.md section 4)"
+          },
+          {
+            "type": "object",
+            "required": [
+              "form",
+              "name",
+              "store_as"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "form": {
+                "const": "add_person"
+              },
+              "name": {
+                "$ref": "#/$defs/ref"
+              },
+              "store_as": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "form",
+              "name",
+              "store_as"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "form": {
+                "const": "ensure_person"
+              },
+              "name": {
+                "$ref": "#/$defs/ref"
+              },
+              "store_as": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "form",
+              "name"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "form": {
+                "const": "remove_person"
+              },
+              "name": {
+                "$ref": "#/$defs/ref"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "form",
+              "name",
+              "store_as"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "form": {
+                "const": "add_post"
+              },
+              "name": {
+                "$ref": "#/$defs/ref"
+              },
+              "store_as": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "form",
+              "name"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "form": {
+                "const": "remove_post"
+              },
+              "name": {
+                "$ref": "#/$defs/ref"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "form",
+              "name",
+              "store_as"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "form": {
+                "const": "rename"
+              },
+              "name": {
+                "$ref": "#/$defs/ref"
+              },
+              "store_as": {
+                "type": "string"
+              }
+            },
+            "description": "a new name for a person or post already on the roster (contract-v1.5.md section 1); the planner looks the name up"
+          },
+          {
+            "type": "object",
+            "required": [
+              "form",
+              "who"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "form": {
+                "const": "cant_work"
+              },
+              "who": {
+                "type": "array",
+                "items": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/$defs/ref"
+                    },
+                    {
+                      "$ref": "#/$defs/group"
+                    }
+                  ]
+                }
+              },
+              "when": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/any_window"
+                }
+              },
+              "except": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/any_window"
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "form",
+              "who"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "form": {
+                "const": "only_work"
+              },
+              "who": {
+                "type": "array",
+                "items": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/$defs/ref"
+                    },
+                    {
+                      "$ref": "#/$defs/group"
+                    }
+                  ]
+                }
+              },
+              "when": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/any_window"
+                }
+              },
+              "except": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/any_window"
+                }
+              }
+            },
+            "description": "the times the person can work (contract-v1.md section 3)"
+          },
+          {
+            "type": "object",
+            "required": [
+              "form",
+              "who",
+              "where"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "form": {
+                "const": "cant_do"
+              },
+              "who": {
+                "type": "array",
+                "items": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/$defs/ref"
+                    },
+                    {
+                      "$ref": "#/$defs/group"
+                    }
+                  ]
+                }
+              },
+              "where": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/ref"
+                },
+                "minItems": 1
+              },
+              "when": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/any_window"
+                }
+              },
+              "except": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/any_window"
+                }
+              }
+            },
+            "description": "a `when` / `except` limiting the rule to part of the period is refused by the planner (scoped_post_rule, contract-v1.1.md section 1)"
+          },
+          {
+            "type": "object",
+            "required": [
+              "form",
+              "who",
+              "where"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "form": {
+                "const": "only_do"
+              },
+              "who": {
+                "type": "array",
+                "items": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/$defs/ref"
+                    },
+                    {
+                      "$ref": "#/$defs/group"
+                    }
+                  ]
+                }
+              },
+              "where": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/ref"
+                },
+                "minItems": 1
+              },
+              "when": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/any_window"
+                }
+              },
+              "except": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/any_window"
+                }
+              }
+            },
+            "description": "a `when` / `except` limiting the rule to part of the period is refused by the planner (scoped_post_rule, contract-v1.1.md section 1)"
+          },
+          {
+            "type": "object",
+            "required": [
+              "form",
+              "who"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "form": {
+                "const": "lift_rule"
+              },
+              "who": {
+                "type": "array",
+                "items": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/$defs/ref"
+                    },
+                    {
+                      "$ref": "#/$defs/group"
+                    }
+                  ]
+                }
+              },
+              "where": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/ref"
+                }
+              },
+              "when": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/any_window"
+                }
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "form",
+              "kind"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "form": {
+                "const": "query"
+              },
+              "kind": {
+                "enum": [
+                  "who_is_on",
+                  "shifts_of",
+                  "who_is_free",
+                  "workload"
+                ]
+              },
+              "rank": {
+                "enum": [
+                  "most",
+                  "fewest",
+                  "both",
+                  "all"
+                ]
+              },
+              "who": {
+                "type": "array",
+                "items": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/$defs/ref"
+                    },
+                    {
+                      "$ref": "#/$defs/group"
+                    }
+                  ]
+                }
+              },
+              "where": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/ref"
+                }
+              },
+              "when": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/any_window"
+                }
+              }
+            },
+            "description": "`rank` only with kind `workload`, and required there; `who` never with `workload` (contract-v1.5.md section 2; checked by validate.py)"
+          },
+          {
+            "type": "object",
+            "required": [
+              "form",
+              "said",
+              "why"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "form": {
+                "const": "clarify"
+              },
+              "said": {
+                "type": "string"
+              },
+              "why": {
+                "enum": [
+                  "person_or_post",
+                  "remove_scope",
+                  "pairing",
+                  "no_referent",
+                  "contradiction",
+                  "time_unplaceable",
+                  "which_action"
+                ]
+              },
+              "choices": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "who": {
+                "type": "array",
+                "items": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/$defs/ref"
+                    },
+                    {
+                      "$ref": "#/$defs/group"
+                    }
+                  ]
+                }
+              },
+              "where": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/ref"
+                }
+              },
+              "when": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/any_window"
+                }
+              },
+              "except": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/any_window"
+                }
+              }
+            },
+            "description": "who / where (required) / when / except only for why = pairing"
+          },
+          {
+            "type": "object",
+            "required": [
+              "form",
+              "said",
+              "why"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "form": {
+                "const": "not_supported"
+              },
+              "said": {
+                "type": "string"
+              },
+              "why": {
+                "enum": [
+                  "custom_shift",
+                  "scoped_post_rule",
+                  "outside_period",
+                  "move",
+                  "condition",
+                  "other",
+                  "scoped_setting"
+                ],
+                "description": "`scoped_setting`: a setting or whole-roster action for one person, post, day or part of the day (contract-v1.2.md)"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "form",
+              "start"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "form": {
+                "const": "set_hours"
+              },
+              "start": {
+                "$ref": "#/$defs/hours_end"
+              },
+              "end": {
+                "$ref": "#/$defs/hours_end"
+              }
+            },
+            "description": "contract-v1.2.md section 1: the roster's hours. Four shapes: start (and end), end only, longer, shorter; longer / shorter never with start / end"
+          },
+          {
+            "type": "object",
+            "required": [
+              "form",
+              "end"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "form": {
+                "const": "set_hours"
+              },
+              "end": {
+                "$ref": "#/$defs/hours_end"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "form",
+              "longer"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "form": {
+                "const": "set_hours"
+              },
+              "longer": {
+                "$ref": "#/$defs/amount"
+              }
+            },
+            "description": "which end moves was not said: the planner asks which_end"
+          },
+          {
+            "type": "object",
+            "required": [
+              "form",
+              "shorter"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "form": {
+                "const": "set_hours"
+              },
+              "shorter": {
+                "$ref": "#/$defs/amount"
+              }
+            },
+            "description": "which end moves was not said: the planner asks which_end"
+          },
+          {
+            "type": "object",
+            "required": [
+              "form",
+              "count"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "form": {
+                "const": "set_shifts"
+              },
+              "count": {
+                "type": "integer"
+              },
+              "length": {
+                "$ref": "#/$defs/amount"
+              },
+              "max_length": {
+                "$ref": "#/$defs/amount"
+              },
+              "min_length": {
+                "$ref": "#/$defs/amount"
+              },
+              "min_break": {
+                "$ref": "#/$defs/amount"
+              },
+              "max_shifts_each": {
+                "type": "integer"
+              },
+              "max_hours_each": {
+                "$ref": "#/$defs/amount"
+              }
+            },
+            "description": "contract-v1.2.md section 2: one goal for how the day is cut. A number (one or more of count .. max_hours_each; one shape per first key present), a direction (goal, by, max) or a feeling (feel, max); never two kinds in one form"
+          },
+          {
+            "type": "object",
+            "required": [
+              "form",
+              "length"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "form": {
+                "const": "set_shifts"
+              },
+              "length": {
+                "$ref": "#/$defs/amount"
+              },
+              "max_length": {
+                "$ref": "#/$defs/amount"
+              },
+              "min_length": {
+                "$ref": "#/$defs/amount"
+              },
+              "min_break": {
+                "$ref": "#/$defs/amount"
+              },
+              "max_shifts_each": {
+                "type": "integer"
+              },
+              "max_hours_each": {
+                "$ref": "#/$defs/amount"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "form",
+              "max_length"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "form": {
+                "const": "set_shifts"
+              },
+              "max_length": {
+                "$ref": "#/$defs/amount"
+              },
+              "min_length": {
+                "$ref": "#/$defs/amount"
+              },
+              "min_break": {
+                "$ref": "#/$defs/amount"
+              },
+              "max_shifts_each": {
+                "type": "integer"
+              },
+              "max_hours_each": {
+                "$ref": "#/$defs/amount"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "form",
+              "min_length"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "form": {
+                "const": "set_shifts"
+              },
+              "min_length": {
+                "$ref": "#/$defs/amount"
+              },
+              "min_break": {
+                "$ref": "#/$defs/amount"
+              },
+              "max_shifts_each": {
+                "type": "integer"
+              },
+              "max_hours_each": {
+                "$ref": "#/$defs/amount"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "form",
+              "min_break"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "form": {
+                "const": "set_shifts"
+              },
+              "min_break": {
+                "$ref": "#/$defs/amount"
+              },
+              "max_shifts_each": {
+                "type": "integer"
+              },
+              "max_hours_each": {
+                "$ref": "#/$defs/amount"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "form",
+              "max_shifts_each"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "form": {
+                "const": "set_shifts"
+              },
+              "max_shifts_each": {
+                "type": "integer"
+              },
+              "max_hours_each": {
+                "$ref": "#/$defs/amount"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "form",
+              "max_hours_each"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "form": {
+                "const": "set_shifts"
+              },
+              "max_hours_each": {
+                "$ref": "#/$defs/amount"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "form",
+              "goal"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "form": {
+                "const": "set_shifts"
+              },
+              "goal": {
+                "enum": [
+                  "more",
+                  "fewer"
+                ]
+              },
+              "by": {
+                "type": "integer"
+              },
+              "max": {
+                "const": true
+              }
+            },
+            "description": "a direction: `by` only when a number of shifts was said, `max` only true"
+          },
+          {
+            "type": "object",
+            "required": [
+              "form",
+              "feel"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "form": {
+                "const": "set_shifts"
+              },
+              "feel": {
+                "enum": [
+                  "easier",
+                  "harder",
+                  "looser",
+                  "tighter"
+                ]
+              },
+              "max": {
+                "const": true
+              }
+            },
+            "description": "a feeling: `max` only true"
+          },
+          {
+            "type": "object",
+            "required": [
+              "form"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "form": {
+                "const": "fill_roster"
+              }
+            },
+            "description": "contract-v1.2.md section 3: the whole roster, no fields"
+          },
+          {
+            "type": "object",
+            "required": [
+              "form"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "form": {
+                "const": "clear_roster"
+              }
+            },
+            "description": "contract-v1.2.md section 3: the whole roster, no fields"
+          }
+        ]
+      }
+    },
+    "about_card": {
+      "enum": [
+        "edit",
+        "new"
+      ],
+      "description": "only while a card waits; required then unless every form is a query"
+    }
+  },
+  "$defs": {
+    "ref": {
+      "type": "object",
+      "required": [
+        "said"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "said": {
+          "type": "string",
+          "minLength": 1
+        },
+        "id": {
+          "type": "string"
+        },
+        "same_as": {
+          "type": "string"
+        }
+      },
+      "not": {
+        "required": [
+          "id",
+          "same_as"
+        ]
+      }
+    },
+    "group": {
+      "type": "object",
+      "required": [
+        "group"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "group": {
+          "const": "all"
+        },
+        "except": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ref"
+          }
+        }
+      }
+    },
+    "any_window": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/window"
+        },
+        {
+          "$ref": "#/$defs/stretch"
+        }
+      ],
+      "description": "a window is the version 0 shape or one stretch across days, never both sets of keys"
+    },
+    "window": {
+      "type": "object",
+      "required": [
+        "days",
+        "shifts"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "days": {
+          "oneOf": [
+            {
+              "const": "all"
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "oneOf": [
+                  {
+                    "enum": [
+                      "sunday",
+                      "monday",
+                      "tuesday",
+                      "wednesday",
+                      "thursday",
+                      "friday",
+                      "saturday"
+                    ]
+                  },
+                  {
+                    "enum": [
+                      "all",
+                      "today",
+                      "tomorrow",
+                      "tonight",
+                      "weekdays",
+                      "weekend",
+                      "day_after_tomorrow",
+                      "outside"
+                    ],
+                    "description": "`outside`: a time the period does not contain; `day_after_tomorrow` (contract-v1.1.md sections 2 and 4)"
+                  },
+                  {
+                    "$ref": "#/$defs/day_range"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "shifts": {
+          "oneOf": [
+            {
+              "const": "all"
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string",
+                "description": "a shift label of the roster, a start HH:MM, or all"
+              }
+            }
+          ]
+        },
+        "from": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "until": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^(([01][0-9]|2[0-3]):[0-5][0-9]|24:00)$"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "00:00 or 24:00 is the end of the day (contract-v1.md section 6)"
+        }
+      },
+      "description": "a version 0 window: days (single days and ranges), shifts, from, until"
+    },
+    "day_range": {
+      "type": "object",
+      "required": [
+        "from",
+        "to"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "from": {
+          "enum": [
+            "sunday",
+            "monday",
+            "tuesday",
+            "wednesday",
+            "thursday",
+            "friday",
+            "saturday",
+            "today",
+            "tomorrow"
+          ]
+        },
+        "to": {
+          "enum": [
+            "sunday",
+            "monday",
+            "tuesday",
+            "wednesday",
+            "thursday",
+            "friday",
+            "saturday",
+            "today",
+            "tomorrow",
+            "end"
+          ]
+        }
+      },
+      "description": "a range of days, both ends included; `end` is the last day of the period (contract-v1.md section 1)"
+    },
+    "stretch": {
+      "type": "object",
+      "required": [
+        "start",
+        "end"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "start": {
+          "type": "object",
+          "required": [
+            "day"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "day": {
+              "enum": [
+                "sunday",
+                "monday",
+                "tuesday",
+                "wednesday",
+                "thursday",
+                "friday",
+                "saturday",
+                "today",
+                "tomorrow"
+              ]
+            },
+            "at": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "pattern": "^(([01][0-9]|2[0-3]):[0-5][0-9]|[^:]+)$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "a clock time HH:MM, a shift word of the roster, or null"
+            }
+          }
+        },
+        "end": {
+          "type": "object",
+          "required": [
+            "day"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "day": {
+              "enum": [
+                "sunday",
+                "monday",
+                "tuesday",
+                "wednesday",
+                "thursday",
+                "friday",
+                "saturday",
+                "today",
+                "tomorrow",
+                "end"
+              ]
+            },
+            "at": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "pattern": "^(([01][0-9]|2[0-3]):[0-5][0-9]|[^:]+)$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "a clock time HH:MM, a shift word of the roster, or null"
+            }
+          }
+        }
+      },
+      "description": "one continuous stretch across days (contract-v1.md section 2)"
+    },
+    "clock": {
+      "type": "string",
+      "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$",
+      "description": "a clock time HH:MM (24-hour)"
+    },
+    "amount": {
+      "type": "string",
+      "pattern": "^(00:(0[1-9]|[1-5][0-9])|(0[1-9]|1[0-9]|2[0-3]):[0-5][0-9])$",
+      "description": "an amount of time HH:MM, more than zero (two hours 02:00, half an hour 00:30)"
+    },
+    "hours_end": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/clock"
+        },
+        {
+          "type": "object",
+          "required": [
+            "bare"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "bare": {
+              "type": "string",
+              "pattern": "^(0[1-9]|1[0-2]):[0-5][0-9]$",
+              "description": "a 12-hour time whose half of the day was not said (hour 01 to 12); code downstream resolves it"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "earlier"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "earlier": {
+              "$ref": "#/$defs/amount"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "later"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "later": {
+              "$ref": "#/$defs/amount"
+            }
+          }
+        }
+      ],
+      "description": "start / end of set_hours: a clock time HH:MM, {\"bare\": HH:MM} (a 12-hour time, half of the day not said), or one move {earlier | later: amount} (contract-v1.2.md section 1)"
+    }
+  },
+  "description": "Not expressible here and checked by validate.py: an id is unique; same_as points to an earlier id (in the order name, who, with, where). Also checked there: count, max_shifts_each and by are 1 or more."
+}

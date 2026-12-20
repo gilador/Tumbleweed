@@ -50,6 +50,27 @@ export function getDisplayTime(hourValue: string): string {
   return parseFlatHour(hourValue).time;
 }
 
+/**
+ * The display end time ("HH:MM") of the shift at `hourIndex`: the next shift's start when the next
+ * shift is on the same day, otherwise the roster's end time. In a weekly roster each day runs from
+ * the roster's start to its end time, so the last shift of a day ends at `endTime`, never at the
+ * next day's first start (that made a one-shift 08:00–18:00 day read "08:00 → 08:00").
+ */
+export function getShiftEndTime(
+  hours: UniqueString[],
+  hourIndex: number,
+  endTime: string | undefined
+): string {
+  const current = hours[hourIndex]?.value;
+  const next = hours[hourIndex + 1]?.value;
+  if (current !== undefined && next !== undefined) {
+    const sameDay =
+      !isWeeklyHour(current) || parseFlatHour(current).dayIndex === parseFlatHour(next).dayIndex;
+    if (sameDay) return getDisplayTime(next);
+  }
+  return endTime ? getDisplayTime(endTime) : "";
+}
+
 export function isWeeklyHour(hourValue: string): boolean {
   return hourValue.includes(DAY_SEPARATOR);
 }

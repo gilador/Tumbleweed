@@ -5,6 +5,7 @@ import {
   enterMultiPure,
   staffRowToggleAction,
   cancelMultiSelectAction,
+  staffViewClickPure,
   type MultiSelectState,
 } from "./selectionStore";
 
@@ -154,6 +155,95 @@ describe("selectionStore pure helpers", () => {
         exit: true,
         clearStaffSelection: false,
       });
+    });
+  });
+
+  // Current layouts: the staff view selection (no checkboxes). Hebrew + Latin ids.
+  describe("staffViewClickPure", () => {
+    const ORDER = ["dana", "יוסי", "avi", "רותם", "eli"];
+    const PLAIN = { toggle: false, range: false };
+    const CTRL = { toggle: true, range: false };
+    const SHIFT = { toggle: false, range: true };
+    const CTRL_SHIFT = { toggle: true, range: true };
+
+    describe("plain click", () => {
+      it("none → that one", () => {
+        expect(staffViewClickPure([], "avi", ORDER, null, PLAIN)).toEqual({ ids: ["avi"], anchor: "avi" });
+      });
+
+      it("another person → replaces the selection", () => {
+        expect(staffViewClickPure(["dana"], "יוסי", ORDER, "dana", PLAIN)).toEqual({ ids: ["יוסי"], anchor: "יוסי" });
+      });
+
+      it("the only selected person → deselects", () => {
+        expect(staffViewClickPure(["יוסי"], "יוסי", ORDER, "יוסי", PLAIN).ids).toEqual([]);
+      });
+
+      it("one of several selected → only that one", () => {
+        expect(staffViewClickPure(["dana", "avi", "eli"], "avi", ORDER, "dana", PLAIN)).toEqual({ ids: ["avi"], anchor: "avi" });
+      });
+
+      it("someone outside a multi-selection → only that one", () => {
+        expect(staffViewClickPure(["dana", "avi"], "רותם", ORDER, "avi", PLAIN).ids).toEqual(["רותם"]);
+      });
+    });
+
+    describe("Ctrl/Cmd click", () => {
+      it("adds an unselected person and moves the anchor", () => {
+        expect(staffViewClickPure(["dana"], "רותם", ORDER, "dana", CTRL)).toEqual({ ids: ["dana", "רותם"], anchor: "רותם" });
+      });
+
+      it("removes a selected person (also the last one)", () => {
+        expect(staffViewClickPure(["dana", "avi"], "dana", ORDER, "avi", CTRL)).toEqual({ ids: ["avi"], anchor: "dana" });
+        expect(staffViewClickPure(["avi"], "avi", ORDER, "avi", CTRL).ids).toEqual([]);
+      });
+
+      it("adds to an empty selection", () => {
+        expect(staffViewClickPure([], "eli", ORDER, null, CTRL).ids).toEqual(["eli"]);
+      });
+    });
+
+    describe("Shift click", () => {
+      it("selects the range from the anchor down, replacing the selection, and keeps the anchor", () => {
+        expect(staffViewClickPure(["יוסי", "eli"], "רותם", ORDER, "יוסי", SHIFT)).toEqual({
+          ids: ["יוסי", "avi", "רותם"],
+          anchor: "יוסי",
+        });
+      });
+
+      it("works upwards (clicked above the anchor)", () => {
+        expect(staffViewClickPure(["רותם"], "dana", ORDER, "רותם", SHIFT).ids).toEqual(["dana", "יוסי", "avi", "רותם"]);
+      });
+
+      it("with Ctrl/Cmd adds the range to the selection (no duplicates)", () => {
+        expect(staffViewClickPure(["eli", "avi"], "רותם", ORDER, "יוסי", CTRL_SHIFT)).toEqual({
+          ids: ["eli", "avi", "יוסי", "רותם"],
+          anchor: "יוסי",
+        });
+      });
+
+      it("a second Shift-click re-ranges from the same anchor", () => {
+        const first = staffViewClickPure(["avi"], "eli", ORDER, "avi", SHIFT);
+        const second = staffViewClickPure(first.ids, "יוסי", ORDER, first.anchor, SHIFT);
+        expect(second).toEqual({ ids: ["יוסי", "avi"], anchor: "avi" });
+      });
+
+      it("without an anchor (or a removed one) ranges from the clicked person itself", () => {
+        expect(staffViewClickPure(["dana"], "avi", ORDER, null, SHIFT)).toEqual({ ids: ["avi"], anchor: "avi" });
+        expect(staffViewClickPure(["dana"], "avi", ORDER, "gone", SHIFT)).toEqual({ ids: ["avi"], anchor: "avi" });
+        expect(staffViewClickPure(["dana"], "avi", ORDER, null, CTRL_SHIFT).ids).toEqual(["dana", "avi"]);
+      });
+
+      it("on the anchor itself selects just that person", () => {
+        expect(staffViewClickPure(["dana", "eli"], "avi", ORDER, "avi", SHIFT).ids).toEqual(["avi"]);
+      });
+    });
+
+    it("does not mutate the input selection", () => {
+      const selected = ["dana", "avi"];
+      staffViewClickPure(selected, "eli", ORDER, "dana", CTRL);
+      staffViewClickPure(selected, "eli", ORDER, "dana", CTRL_SHIFT);
+      expect(selected).toEqual(["dana", "avi"]);
     });
   });
 });

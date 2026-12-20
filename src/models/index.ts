@@ -46,6 +46,19 @@ export interface RosterState {
     userShiftData: UserShiftData[];
     startDate: string;
   } | null;
+  /**
+   * The roster's own "solved" signature while it is NOT the active roster (parked by
+   * service/rosterTransitions when the user leaves it, loaded back when they open it). The active
+   * roster's signature lives in the state's `optimizationSignature`, and the active roster carries no
+   * parked one. Absent: never solved, or solved before signatures were kept per roster.
+   */
+  optimizationSignature?: string | null;
+  /**
+   * The roster's own shift count (level) while it is NOT the active roster, parked and loaded back
+   * like `optimizationSignature`; the active roster's is the state's `selectedShiftCount`. Absent:
+   * taken from the roster's hours when it is opened.
+   */
+  selectedShiftCount?: number | null;
 }
 
 export const MAX_ROSTERS = 5;

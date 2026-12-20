@@ -30,14 +30,14 @@ export function AvailabilityCopyBar({
     <div className={`flex flex-wrap gap-2 ${className}`}>
       <button
         onClick={() => onCopy(allOtherDays)}
-        className="px-3 py-1 text-xs rounded-md border border-gray-300 hover:bg-gray-100 transition-colors"
+        className="px-3 py-1 text-xs rounded-control border border-gray-300 hover:bg-gray-100 transition-colors"
       >
         {t("copyToAllDays")}
       </button>
       {weekdays.length > 0 && (
         <button
           onClick={() => onCopy(weekdays)}
-          className="px-3 py-1 text-xs rounded-md border border-gray-300 hover:bg-gray-100 transition-colors"
+          className="px-3 py-1 text-xs rounded-control border border-gray-300 hover:bg-gray-100 transition-colors"
         >
           {t("copyToWeekdays")}
         </button>
@@ -45,7 +45,7 @@ export function AvailabilityCopyBar({
       {weekend.length > 0 && (
         <button
           onClick={() => onCopy(weekend)}
-          className="px-3 py-1 text-xs rounded-md border border-gray-300 hover:bg-gray-100 transition-colors"
+          className="px-3 py-1 text-xs rounded-control border border-gray-300 hover:bg-gray-100 transition-colors"
         >
           {t("copyToWeekend")}
         </button>

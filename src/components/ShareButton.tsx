@@ -143,7 +143,7 @@ export function ShareButton({
       <button
         onClick={handleNativeShare}
         disabled={disabled}
-        className="h-8 w-8 rounded-md hover:bg-accent flex items-center justify-center disabled:opacity-30 disabled:pointer-events-none"
+        className="h-8 w-8 rounded-control hover:bg-accent flex items-center justify-center disabled:opacity-30 disabled:pointer-events-none"
         title={t("shareSchedule")}
       >
         <IconShare size={16} className="text-muted-foreground" />
@@ -156,7 +156,7 @@ export function ShareButton({
       <button
         onClick={() => setDropdownOpen(!dropdownOpen)}
         disabled={disabled}
-        className="h-8 w-8 rounded-md hover:bg-accent flex items-center justify-center disabled:opacity-30 disabled:pointer-events-none"
+        className="h-8 w-8 rounded-control hover:bg-accent flex items-center justify-center disabled:opacity-30 disabled:pointer-events-none"
         title={t("shareSchedule")}
       >
         <IconShare size={16} className="text-muted-foreground" />

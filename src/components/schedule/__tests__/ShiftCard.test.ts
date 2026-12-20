@@ -47,7 +47,7 @@ describe("ShiftCard — fixed height with internal body scroll", () => {
 
   it("body wrapper owns rounded-b-lg so the inner scroll content matches the card's bottom-rounded corner without an empty footer strip", () => {
     expect(SHIFT_CARD).toMatch(
-      /<div className="flex-1 min-h-0 overflow-y-auto rounded-b-lg">/
+      /<div className={`flex-1 min-h-0 overflow-y-auto rounded-b-lg\$\{floatingClearance[^`]*`\}>/
     );
   });
 
@@ -65,13 +65,13 @@ describe("ShiftCard — fixed height with internal body scroll", () => {
 
   it("post rows are wrapped in a body region that fills remaining space and scrolls vertically", () => {
     expect(SHIFT_CARD).toMatch(
-      /<div className="flex-1 min-h-0 overflow-y-auto[^"]*">/
+      /<div className=\{?[`"]flex-1 min-h-0 overflow-y-auto[^`"]*[`"]/
     );
   });
 
   it("posts.map renders inside the scrolling body wrapper, not as a direct child of the card root", () => {
     const bodyOpen = SHIFT_CARD.search(
-      /<div className="flex-1 min-h-0 overflow-y-auto[^"]*">/
+      /<div className=\{?[`"]flex-1 min-h-0 overflow-y-auto[^`"]*[`"]/
     );
     expect(bodyOpen).toBeGreaterThan(-1);
     const postsMapIdx = SHIFT_CARD.indexOf("posts.map", bodyOpen);
@@ -116,7 +116,7 @@ describe("ShiftCard — fixed height with internal body scroll", () => {
 
   it("PostCard body wrapper owns rounded-b-lg so its bottom corners match the card outline (parity with ShiftCard)", () => {
     expect(POST_CARD).toMatch(
-      /<div className="flex-1 min-h-0 overflow-y-auto rounded-b-lg">/
+      /<div className={`flex-1 min-h-0 overflow-y-auto rounded-b-lg\$\{floatingClearance[^`]*`\}>/
     );
   });
 

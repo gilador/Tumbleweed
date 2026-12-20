@@ -19,6 +19,8 @@ export interface ContextMenuActionHandlers {
   onCopyName: (kind: ContextMenuKind, targetId: string) => void;
   onDelete: (kind: ContextMenuKind, targetId: string) => void;
   onAssignWorker?: () => void;
+  /** Staff "Select". Current layouts: enters check mode. Unset (legacy): the row-click rule. */
+  onSelectStaff?: (targetId: string) => void;
 }
 
 interface ContextMenuRootProps {
@@ -102,6 +104,8 @@ export function ContextMenuRoot({ handlers }: ContextMenuRootProps) {
   useEffect(() => {
     if (!state) return;
     const onKey = (e: KeyboardEvent) => {
+      // The assign popover owns the keyboard while it is open.
+      if (state.assignPopoverOpen) return;
       if (e.key === "Escape") {
         e.preventDefault();
         close();
@@ -168,6 +172,7 @@ export function ContextMenuRoot({ handlers }: ContextMenuRootProps) {
     close();
     if (item.action === "select") {
       if (kind === "posts") handlePostRowClick(targetId);
+      else if (handlers.onSelectStaff) handlers.onSelectStaff(targetId);
       else handleStaffRowClick(targetId);
       return;
     }
@@ -215,7 +220,7 @@ export function ContextMenuRoot({ handlers }: ContextMenuRootProps) {
             runAction(item);
           }}
           onMouseEnter={() => setFocusedIdx(idx)}
-          className={`w-full flex items-center gap-2 px-3 py-1.5 text-sm text-start outline-none ${
+          className={`w-full flex items-center gap-2 px-3 py-1.5 [@media(hover:none)]:py-3 text-sm text-start outline-none ${
             item.destructive
               ? "text-destructive hover:bg-destructive/10 focus:bg-destructive/10"
               : "hover:bg-muted focus:bg-muted"

@@ -12,14 +12,19 @@ export function useAssignmentHandlers() {
     setRecoilState((prevState) => {
       return updateActiveRoster(prevState, (roster) => {
         const newAssignments = roster.assignments.map((row) => [...row]);
-        const originalUserIdInSlot = newAssignments[postIndex][hourIndex];
-        newAssignments[postIndex][hourIndex] = userId;
+        // The matrix may be empty or ragged (e.g. manual assign before auto-assign): pad rows/cells.
+        while (newAssignments.length <= postIndex) newAssignments.push([]);
+        const row = newAssignments[postIndex];
+        while (row.length <= hourIndex) row.push(null);
+        const originalUserIdInSlot = row[hourIndex];
+        row[hourIndex] = userId;
 
         const newManuallyEditedSlots = { ...roster.manuallyEditedSlots };
         const slotKey = `${postIndex}-${hourIndex}`;
 
         const newCustomCellDisplayNames = { ...roster.customCellDisplayNames };
-        if (newCustomCellDisplayNames[slotKey]) {
+        // `in`, not truthiness: clearing a cell stores an empty-string name, which must not outlive a new assignment.
+        if (slotKey in newCustomCellDisplayNames) {
           delete newCustomCellDisplayNames[slotKey];
         }
 

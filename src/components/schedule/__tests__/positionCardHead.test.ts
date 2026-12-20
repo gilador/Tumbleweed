@@ -50,6 +50,40 @@ describe("PositionCardHead checked/edit background uses bg-muted", () => {
     expect(cls).not.toMatch(/border-primary/);
   });
 
+  it("declares an optional renamePencil prop defaulting to false", () => {
+    expect(SOURCE).toMatch(/renamePencil\?: boolean;/);
+    expect(SOURCE).toMatch(/renamePencil = false,/);
+  });
+
+  it("legacy single-click name rename is kept, but skipped when renamePencil is on", () => {
+    expect(SOURCE).toMatch(
+      /const handleNameClick = [\s\S]{0,120}if \(inPostsMulti\) \{\s*handlePostRowClick\(postId\);\s*return;\s*\}\s*if \(renamePencil\) return;\s*if \(!isEditingLocal\) setIsEditingLocal\(true\);/
+    );
+  });
+
+  it("a head click enters multi-select only when renamePencil is off (toggles once multi is active)", () => {
+    expect(SOURCE).toMatch(
+      /const handleHeadClick = [\s\S]{0,600}if \(renamePencil && !inPostsMulti\) return;\s*handlePostRowClick\(postId\);/
+    );
+  });
+
+  it("no double-click rename any more", () => {
+    expect(SOURCE).not.toMatch(/onDoubleClick|handleNameDoubleClick|doubleClickToRename/);
+  });
+
+  it("renders a hover pencil right after the name, skipped while renaming or in posts multi-select", () => {
+    expect(SOURCE).toMatch(/\{renamePencil && !inPostsMulti && \(\s*<button/);
+    expect(SOURCE).toMatch(/data-testid=\{`rename-post-\$\{postId\}`\}/);
+    expect(SOURCE).toMatch(/aria-label=\{t\("editPostName"\)\}/);
+    expect(SOURCE).toMatch(/<IconPencil size=\{14\} \/>/);
+    expect(SOURCE).toMatch(/onClick=\{\(e\) => \{\s*e\.stopPropagation\(\);\s*setIsEditingLocal\(true\);/);
+    expect(SOURCE).toMatch(
+      /flex-none[^"]*opacity-0 group-hover:opacity-100 focus-visible:opacity-100 \[@media\(hover:none\)\]:opacity-100/
+    );
+    expect(SOURCE).toMatch(/head post-head group flex/);
+    expect(SOURCE.indexOf("rename-post-")).toBeGreaterThan(SOURCE.indexOf(") : ("));
+  });
+
   it("inline-edit input preserves base utilities verbatim", () => {
     expect(SOURCE).toMatch(
       /pos-name editing flex-1 min-w-0 px-2 py-0\.5 text-sm font-semibold[^"]*outline-none/

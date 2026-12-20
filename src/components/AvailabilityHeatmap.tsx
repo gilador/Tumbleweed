@@ -8,20 +8,19 @@ import {
 import { colors } from "@/constants/colors";
 import { trackEvent } from "@/lib/analytics";
 import tumbleweedIcon from "../../assets/tumbleweed.svg";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useRecoilValue } from "recoil";
 import { IconCheck, IconX } from "@tabler/icons-react";
 import { Constraint, UserShiftData } from "../models";
 import { UniqueString } from "../models/index";
-import { shiftState, getActiveRosterFromState } from "../stores/shiftStore";
-import { useMultiSelectValue, selectedStaffIdState } from "../stores/selectionStore";
-import { getActiveStaffIds } from "./availabilityHeatmapHelpers";
-import { DayTabStrip, DayIndicator } from "./DayTabStrip";
+import { DayTabStrip } from "./DayTabStrip";
 import { getRosterColor } from "./RosterSwitcher";
 import { AvailabilityCopyBar } from "./AvailabilityCopyBar";
-import { getDisplayTime, getDaySlice } from "../service/weeklyScheduleUtils";
+import { getDisplayTime } from "../service/weeklyScheduleUtils";
 import { getTodayISO } from "../service/dayLabelUtils";
+import { useAvailabilityEditing } from "./useAvailabilityEditing";
+import { AvailabilityHeatmapCompact } from "./AvailabilityHeatmapCompact";
+import { BulkAvailabilityConfirmDialog } from "./BulkAvailabilityConfirmDialog";
 
 interface AvailabilityHeatmapProps {
   posts: UniqueString[];
@@ -32,9 +31,36 @@ interface AvailabilityHeatmapProps {
   onShowToast?: (message: string, type?: "success" | "error" | "info") => void;
   onResetAvailability?: (userIds: string[]) => void;
   className?: string;
+  /**
+   * PROTOTYPE (layout variants A/B/C): render the compact map (fixed-size cells, quick actions
+   * in the title row, content-height). Off (the default) renders the classic map unchanged.
+   */
+  compact?: boolean;
+  /** Compact map only (short viewport): close button in the title row. */
+  onClose?: () => void;
+  /** Compact map only (short viewport): 72px bottom padding so the floating solve button never covers the last row. */
+  floatingClearance?: boolean;
 }
 
-export function AvailabilityHeatmap({
+export function AvailabilityHeatmap({ compact = false, onClose, floatingClearance = false, ...props }: AvailabilityHeatmapProps) {
+  if (compact) {
+    return (
+      <AvailabilityHeatmapCompact
+        posts={props.posts}
+        hours={props.hours}
+        userShiftData={props.userShiftData}
+        onConstraintsChange={props.onConstraintsChange}
+        onShowToast={props.onShowToast}
+        className={props.className}
+        onClose={onClose}
+        floatingClearance={floatingClearance}
+      />
+    );
+  }
+  return <ClassicAvailabilityHeatmap {...props} />;
+}
+
+function ClassicAvailabilityHeatmap({
   posts,
   hours,
   userShiftData,
@@ -42,268 +68,39 @@ export function AvailabilityHeatmap({
   onShowToast,
   onResetAvailability,
   className = "",
-}: AvailabilityHeatmapProps) {
+}: Omit<AvailabilityHeatmapProps, "compact">) {
   const { t } = useTranslation();
-  const state = useRecoilValue(shiftState);
-  const activeRoster = getActiveRosterFromState(state);
-  const scheduleMode = activeRoster.scheduleMode;
-  const startDate = activeRoster.startDate;
-  const isWeekly = scheduleMode === "7d";
-  const { multiSelected, multiSelectKind } = useMultiSelectValue();
-  const selectedStaffId = useRecoilValue(selectedStaffIdState);
-  const [selectedDay, setSelectedDay] = useState(0);
+  const {
+    state,
+    activeRoster,
+    startDate,
+    isWeekly,
+    activeStaffIds,
+    totalStaff,
+    activeCount,
+    perUserConstraints,
+    selectedDay,
+    setSelectedDay,
+    daySlice,
+    displayHours,
+    dayIndicators,
+    toggleAvailabilityCell,
+    togglePostRowAvailability,
+    toggleHourColumnAvailability,
+    pendingBulk,
+    requestBulk,
+    confirmBulk,
+    cancelBulk,
+    toggleDayAvailability,
+    handleCopyAvailability,
+  } = useAvailabilityEditing({ posts, hours, userShiftData, onConstraintsChange, onShowToast });
   const [view, setView] = useState<"heatmap" | "actions">("heatmap");
   const [isResetDialogOpen, setIsResetDialogOpen] = useState(false);
-
-  const activeStaffIds = getActiveStaffIds(
-    multiSelected,
-    multiSelectKind,
-    selectedStaffId
-  );
-
-  const totalStaff = userShiftData.length;
-  const activeCount = activeStaffIds.length;
 
   const activeStaffKey = activeStaffIds.join(",");
   useEffect(() => {
     setView("heatmap");
   }, [activeStaffKey]);
-
-  // Build per-active-user constraint arrays (effective view)
-  const perUserConstraints = useMemo(() => {
-    const map: Record<string, Constraint[][]> = {};
-    for (const id of activeStaffIds) {
-      const data = userShiftData.find((u) => u.user.id === id);
-      const cons =
-        data?.constraintsByRoster?.[activeRoster.id] ||
-        data?.constraints ||
-        [];
-      map[id] = cons;
-    }
-    return map;
-  }, [activeStaffIds, userShiftData, activeRoster.id]);
-
-  const daySlice = isWeekly
-    ? getDaySlice(hours.length, selectedDay)
-    : { start: 0, end: hours.length };
-  const displayHours = hours.slice(daySlice.start, daySlice.end);
-
-  const dayIndicators: DayIndicator[] | undefined = isWeekly && activeCount > 0
-    ? Array.from({ length: 7 }, (_, dayIdx) => {
-        const slice = getDaySlice(hours.length, dayIdx);
-        let allFull = true;
-        let allEmpty = true;
-        for (let p = 0; p < posts.length; p++) {
-          for (let h = slice.start; h < slice.end; h++) {
-            // count availables across active staff
-            let avail = 0;
-            for (const id of activeStaffIds) {
-              const c = perUserConstraints[id]?.[p]?.[h];
-              if (c?.availability !== false) avail++;
-            }
-            if (avail < activeCount) allFull = false;
-            if (avail > 0) allEmpty = false;
-          }
-        }
-        return allFull ? ("full" as const) : allEmpty ? ("empty" as const) : ("partial" as const);
-      })
-    : undefined;
-
-  // helper: ensure a constraint exists for [postIndex][hourIndex] in a constraints array
-  const ensureCellConstraint = (
-    cons: Constraint[][],
-    postIndex: number,
-    hourIndex: number
-  ): Constraint => {
-    const row = cons[postIndex] || [];
-    const cell = row[hourIndex];
-    if (cell) return cell;
-    return {
-      availability: true,
-      postID: posts[postIndex]?.id || "",
-      hourID: hours[hourIndex]?.id || "",
-    };
-  };
-
-  const writeForEachActive = (
-    transform: (cons: Constraint[][]) => Constraint[][]
-  ) => {
-    for (const id of activeStaffIds) {
-      const cons = perUserConstraints[id] || [];
-      onConstraintsChange(id, transform(cons));
-    }
-  };
-
-  const padToHours = (cons: Constraint[][]): Constraint[][] => {
-    return cons.map((postCons, pIdx) => {
-      const updated = [...postCons];
-      while (updated.length < hours.length) {
-        updated.push({
-          availability: true,
-          postID: posts[pIdx]?.id || "",
-          hourID: hours[updated.length]?.id || "",
-        });
-      }
-      return updated;
-    });
-  };
-
-  const toggleAvailabilityCell = (postIndex: number, hourIndex: number) => {
-    if (activeCount === 0) return;
-    if (postIndex < 0 || postIndex >= posts.length) return;
-    if (hourIndex < 0 || hourIndex >= hours.length) return;
-
-    // Count current availables to compute target state
-    let currentAvail = 0;
-    for (const id of activeStaffIds) {
-      const c = perUserConstraints[id]?.[postIndex]?.[hourIndex];
-      if (c?.availability !== false) currentAvail++;
-    }
-    // If all available, set all unavailable; otherwise, set all available
-    const targetAvailability = currentAvail < activeCount;
-
-    writeForEachActive((cons) => {
-      const padded = padToHours(cons);
-      return padded.map((postCons, pIdx) => {
-        if (pIdx !== postIndex) return postCons;
-        return postCons.map((c, hIdx) => {
-          if (hIdx !== hourIndex) return c;
-          return { ...ensureCellConstraint(cons, pIdx, hIdx), availability: targetAvailability };
-        });
-      });
-    });
-  };
-
-  const togglePostRowAvailability = (postIndex: number) => {
-    if (activeCount === 0) return;
-    let allFull = true;
-    for (let h = daySlice.start; h < daySlice.end; h++) {
-      for (const id of activeStaffIds) {
-        const c = perUserConstraints[id]?.[postIndex]?.[h];
-        if (c?.availability === false) {
-          allFull = false;
-          break;
-        }
-      }
-      if (!allFull) break;
-    }
-    const target = !allFull;
-    writeForEachActive((cons) => {
-      const padded = padToHours(cons);
-      return padded.map((postCons, pIdx) => {
-        if (pIdx !== postIndex) return postCons;
-        return postCons.map((c, hIdx) => {
-          if (hIdx < daySlice.start || hIdx >= daySlice.end) return c;
-          return { ...c, availability: target };
-        });
-      });
-    });
-  };
-
-  const toggleHourColumnAvailability = (hourIndex: number) => {
-    if (activeCount === 0) return;
-    let allFull = true;
-    for (let p = 0; p < posts.length; p++) {
-      for (const id of activeStaffIds) {
-        const c = perUserConstraints[id]?.[p]?.[hourIndex];
-        if (c?.availability === false) {
-          allFull = false;
-          break;
-        }
-      }
-      if (!allFull) break;
-    }
-    const target = !allFull;
-    writeForEachActive((cons) => {
-      const padded = padToHours(cons);
-      return padded.map((postCons) =>
-        postCons.map((c, hIdx) => {
-          if (hIdx !== hourIndex) return c;
-          return { ...c, availability: target };
-        })
-      );
-    });
-  };
-
-  const handleSetAllAvailable = (available: boolean) => {
-    if (activeCount === 0) return;
-    writeForEachActive((cons) => {
-      const padded = padToHours(cons);
-      return padded.map((postCons) =>
-        postCons.map((c) => ({ ...c, availability: available }))
-      );
-    });
-    onShowToast?.(
-      available
-        ? t("availabilityResetToAllAvailable")
-        : t("availabilitySetToAllUnavailable"),
-      "success"
-    );
-  };
-
-  const handleSetDaysOnly = (availableDays: number[]) => {
-    if (!isWeekly || activeCount === 0) return;
-    const daySlices = Array.from({ length: 7 }, (_, dayIdx) =>
-      getDaySlice(hours.length, dayIdx)
-    );
-    const dayForHour = (hIdx: number): number => {
-      for (let d = 0; d < daySlices.length; d++) {
-        if (hIdx >= daySlices[d].start && hIdx < daySlices[d].end) return d;
-      }
-      return -1;
-    };
-    writeForEachActive((cons) => {
-      const padded = padToHours(cons);
-      return padded.map((postCons) =>
-        postCons.map((c, hIdx) => {
-          const dayIdx = dayForHour(hIdx);
-          return { ...c, availability: availableDays.includes(dayIdx) };
-        })
-      );
-    });
-    onShowToast?.(t("availabilityUpdated"), "success");
-  };
-
-  const handleSetWeekdaysOnly = () => handleSetDaysOnly([0, 1, 2, 3, 4]);
-  const handleSetWeekendsOnly = () => handleSetDaysOnly([5, 6]);
-
-  const toggleDayAvailability = (dayIndex: number, setAvailable: boolean) => {
-    if (activeCount === 0) return;
-    const slice = getDaySlice(hours.length, dayIndex);
-    writeForEachActive((cons) => {
-      const padded = padToHours(cons);
-      return padded.map((postCons) =>
-        postCons.map((c, hIdx) => {
-          if (hIdx < slice.start || hIdx >= slice.end) return c;
-          return { ...c, availability: setAvailable };
-        })
-      );
-    });
-  };
-
-  const handleCopyAvailability = (targetDayIndices: number[]) => {
-    if (activeCount === 0) return;
-    const sourceSlice = getDaySlice(hours.length, selectedDay);
-    writeForEachActive((cons) => {
-      const padded = padToHours(cons);
-      return padded.map((postCons) => {
-        const newPostCons = [...postCons];
-        const sourcePattern = newPostCons.slice(sourceSlice.start, sourceSlice.end);
-        for (const targetDay of targetDayIndices) {
-          const targetSlice = getDaySlice(hours.length, targetDay);
-          for (let i = 0; i < sourcePattern.length; i++) {
-            if (newPostCons[targetSlice.start + i]) {
-              newPostCons[targetSlice.start + i] = {
-                ...newPostCons[targetSlice.start + i],
-                availability: sourcePattern[i].availability,
-              };
-            }
-          }
-        }
-        return newPostCons;
-      });
-    });
-  };
 
   // Empty state
   if (activeCount === 0) {
@@ -384,11 +181,11 @@ export function AvailabilityHeatmap({
           )}
         </h3>
         <div className="flex items-center gap-2">
-          <div className="flex items-center gap-1 rounded-lg border border-border bg-background p-0.5">
+          <div className="flex items-center gap-1 rounded-control border border-border bg-background p-0.5">
             <button
               type="button"
               onClick={() => setView("heatmap")}
-              className={`h-7 text-xs px-3 rounded-md transition-colors ${
+              className={`h-7 text-xs px-3 rounded-control transition-colors ${
                 view === "heatmap"
                   ? "bg-foreground text-background font-semibold"
                   : "text-muted-foreground hover:bg-accent"
@@ -399,7 +196,7 @@ export function AvailabilityHeatmap({
             <button
               type="button"
               onClick={() => setView("actions")}
-              className={`h-7 text-xs px-3 rounded-md transition-colors ${
+              className={`h-7 text-xs px-3 rounded-control transition-colors ${
                 view === "actions"
                   ? "bg-foreground text-background font-semibold"
                   : "text-muted-foreground hover:bg-accent"
@@ -416,21 +213,21 @@ export function AvailabilityHeatmap({
           <div className="grid grid-cols-2 gap-2">
             <Button
               onClick={() => {
-                handleSetAllAvailable(true);
+                requestBulk("available");
                 setView("heatmap");
               }}
               variant="outline"
-              className="bg-background border-border text-foreground hover:bg-accent rounded-lg h-12 text-sm"
+              className="bg-background border-border text-foreground hover:bg-accent rounded-control h-12 text-sm"
             >
               {t("allAvailable")}
             </Button>
             <Button
               onClick={() => {
-                handleSetAllAvailable(false);
+                requestBulk("unavailable");
                 setView("heatmap");
               }}
               variant="outline"
-              className="bg-background border-border text-foreground hover:bg-accent rounded-lg h-12 text-sm"
+              className="bg-background border-border text-foreground hover:bg-accent rounded-control h-12 text-sm"
             >
               {t("allUnavailable")}
             </Button>
@@ -438,21 +235,21 @@ export function AvailabilityHeatmap({
               <>
                 <Button
                   onClick={() => {
-                    handleSetWeekdaysOnly();
+                    requestBulk("weekdays");
                     setView("heatmap");
                   }}
                   variant="outline"
-                  className="bg-background border-border text-foreground hover:bg-accent rounded-lg h-12 text-sm"
+                  className="bg-background border-border text-foreground hover:bg-accent rounded-control h-12 text-sm"
                 >
                   {t("weekdaysOnly")}
                 </Button>
                 <Button
                   onClick={() => {
-                    handleSetWeekendsOnly();
+                    requestBulk("weekends");
                     setView("heatmap");
                   }}
                   variant="outline"
-                  className="bg-background border-border text-foreground hover:bg-accent rounded-lg h-12 text-sm"
+                  className="bg-background border-border text-foreground hover:bg-accent rounded-control h-12 text-sm"
                 >
                   {t("weekendsOnly")}
                 </Button>
@@ -490,14 +287,14 @@ export function AvailabilityHeatmap({
                       <Button
                         onClick={() => toggleDayAvailability(selectedDay, true)}
                         variant="outline"
-                        className="h-7 text-[11px] px-2 rounded-md bg-background border-border hover:bg-accent"
+                        className="h-7 text-[11px] px-3 rounded-control bg-background border-border hover:bg-accent"
                       >
                         {t("allDayAvailable")}
                       </Button>
                       <Button
                         onClick={() => toggleDayAvailability(selectedDay, false)}
                         variant="outline"
-                        className="h-7 text-[11px] px-2 rounded-md bg-background border-border hover:bg-accent"
+                        className="h-7 text-[11px] px-3 rounded-control bg-background border-border hover:bg-accent"
                       >
                         {t("allDayUnavailable")}
                       </Button>
@@ -646,6 +443,12 @@ export function AvailabilityHeatmap({
         </div>
       </div>
       )}
+      <BulkAvailabilityConfirmDialog
+        action={pendingBulk}
+        count={activeCount}
+        onCancel={cancelBulk}
+        onConfirm={confirmBulk}
+      />
       {onResetAvailability && (
         <Dialog open={isResetDialogOpen} onOpenChange={setIsResetDialogOpen}>
           <DialogContent>
@@ -654,7 +457,7 @@ export function AvailabilityHeatmap({
             </DialogHeader>
             <div className="flex flex-col gap-4">
               <p>{t("resetAllAvailabilityDescription")}</p>
-              <div className="flex justify-end gap-2">
+              <div className="flex justify-start gap-2">
                 <Button
                   variant="outline"
                   size="sm"

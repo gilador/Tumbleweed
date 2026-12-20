@@ -1,0 +1,87 @@
+{
+ "roster": "7d",
+ "waiting": {
+  "forms": [
+   {
+    "form": "assign",
+    "who": [
+     {
+      "said": "noa"
+     }
+    ],
+    "where": [
+     {
+      "said": "gate"
+     }
+    ],
+    "when": [
+     {
+      "days": [
+       {
+        "from": "sunday",
+        "to": "thursday"
+       }
+      ],
+      "shifts": [
+       "morning"
+      ],
+      "from": null,
+      "until": null
+     }
+    ],
+    "except": []
+   }
+  ]
+ },
+ "text": "put dawn on tower wednesday night",
+ "forms": {
+  "forms": [
+   {
+    "form": "assign",
+    "who": [
+     {
+      "said": "dawn"
+     }
+    ],
+    "where": [
+     {
+      "said": "tower"
+     }
+    ],
+    "when": [
+     {
+      "days": [
+       "wednesday"
+      ],
+      "shifts": [
+       "night"
+      ],
+      "from": null,
+      "until": null
+     }
+    ],
+    "except": []
+   }
+  ],
+  "about_card": "new"
+ },
+ "answers": [],
+ "response": {
+  "kind": "card",
+  "changes": [
+   {
+    "op": "set_cell",
+    "post": "post_tower",
+    "day": "wednesday",
+    "shift": "22:00",
+    "person": "u_dawn"
+   }
+  ],
+  "notes": [],
+  "not_done": [],
+  "blocked": [],
+  "confirmable": true,
+  "answers": [],
+  "waiting_card": "dropped"
+ }
+}

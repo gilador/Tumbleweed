@@ -72,6 +72,11 @@ describe("trackEvent", () => {
     expect(posthog.capture).toHaveBeenCalledWith("whatsapp-shared", { type: "roster" });
   });
 
+  it("fires whatsapp-link-shared", () => {
+    trackEvent("whatsapp-link-shared", { immediate: true });
+    expect(posthog.capture).toHaveBeenCalledWith("whatsapp-link-shared", { immediate: true });
+  });
+
   it("fires whatsapp-shared with staff type", () => {
     trackEvent("whatsapp-shared", { type: "staff" });
     expect(posthog.capture).toHaveBeenCalledWith("whatsapp-shared", { type: "staff" });

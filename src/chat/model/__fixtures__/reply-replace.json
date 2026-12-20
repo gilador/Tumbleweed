@@ -1,0 +1,61 @@
+{
+ "roster": "7d",
+ "text": "put eve on gate monday morning",
+ "forms": {
+  "forms": [
+   {
+    "form": "assign",
+    "who": [
+     {
+      "said": "eve"
+     }
+    ],
+    "where": [
+     {
+      "said": "gate"
+     }
+    ],
+    "when": [
+     {
+      "days": [
+       "monday"
+      ],
+      "shifts": [
+       "morning"
+      ],
+      "from": null,
+      "until": null
+     }
+    ],
+    "except": []
+   }
+  ]
+ },
+ "answers": [],
+ "response": {
+  "kind": "card",
+  "changes": [
+   {
+    "op": "set_cell",
+    "post": "post_gate",
+    "day": "monday",
+    "shift": "06:00",
+    "person": "u_eve"
+   }
+  ],
+  "notes": [
+   {
+    "key": "replaces",
+    "post": "post_gate",
+    "day": "monday",
+    "shift": "06:00",
+    "person": "u_daniel",
+    "by": "u_eve"
+   }
+  ],
+  "not_done": [],
+  "blocked": [],
+  "confirmable": true,
+  "answers": []
+ }
+}

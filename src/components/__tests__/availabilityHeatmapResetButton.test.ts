@@ -34,7 +34,7 @@ describe("AvailabilityHeatmap actions — duplicate removal + rename", () => {
   });
 
   it("Actions tab uses t(\"allUnavailable\") for the set-all-unavailable button", () => {
-    const startIdx = HEATMAP_SRC.indexOf("handleSetAllAvailable(false)");
+    const startIdx = HEATMAP_SRC.indexOf('requestBulk("unavailable")');
     expect(startIdx).toBeGreaterThan(-1);
     const endIdx = HEATMAP_SRC.indexOf("</Button>", startIdx);
     expect(endIdx).toBeGreaterThan(startIdx);
@@ -44,7 +44,7 @@ describe("AvailabilityHeatmap actions — duplicate removal + rename", () => {
   });
 
   it("Actions tab still uses t(\"allAvailable\") for the available twin (unchanged)", () => {
-    const startIdx = HEATMAP_SRC.indexOf("handleSetAllAvailable(true)");
+    const startIdx = HEATMAP_SRC.indexOf('requestBulk("available")');
     expect(startIdx).toBeGreaterThan(-1);
     const endIdx = HEATMAP_SRC.indexOf("</Button>", startIdx);
     expect(endIdx).toBeGreaterThan(startIdx);
@@ -52,8 +52,12 @@ describe("AvailabilityHeatmap actions — duplicate removal + rename", () => {
     expect(slice).toMatch(/t\("allAvailable"\)/);
   });
 
-  it("ReassignSheet retains t(\"unavailable\") — unrelated usage was not over-renamed", () => {
-    expect(REASSIGN_SHEET_SRC).toMatch(/t\("unavailable"\)/);
+  it("ReassignSheet notes unavailable people through the shared picker note (not a renamed key)", () => {
+    // The sheet's "unavailable" tag became the shared picker note (candidateUnavailable), and those
+    // people stay selectable; the "unavailable" key itself still exists for other screens.
+    expect(REASSIGN_SHEET_SRC).toContain("candidateNoteText(t, noteOf(userData.user.id))");
+    expect(EN_LOCALE).toMatch(/"unavailable":/);
+    expect(HE_LOCALE).toMatch(/"unavailable":/);
   });
 
   it("makeAllAvailable key is removed from both locales", () => {

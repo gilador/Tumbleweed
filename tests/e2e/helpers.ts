@@ -43,6 +43,9 @@ export async function installInitScript(page: Page) {
       localStorage.clear();
       localStorage.setItem("tumbleweed-lang", "en");
       localStorage.setItem("tumbleweed-drive-connect-dismissed", "true");
+      // the specs were written for today's desktop layout (rail + command drawer), not the
+      // layout prototype's variants A / B / C
+      localStorage.setItem("ui.layoutVariant", "legacy-e2e");
     } catch {
       /* ignore */
     }
@@ -75,8 +78,10 @@ export async function waitForApp(page: Page) {
 
 /**
  * Mobile-aware variant of waitForApp: waits for the bottom tab navigation
- * and the SettingsTab heading "Operation Hours" instead of the desktop
- * Schedule heading (the mobile shell does not render that heading).
+ * and the Assignments heading (the phone app's default tab), then taps the
+ * "Posts" tab and waits for the SettingsTab heading "Operating Range", so
+ * callers land on the Posts tab (the mobile shell does not render the desktop
+ * Schedule heading).
  *
  * Mirrors waitForApp's locale-init recovery logic.
  */
@@ -94,8 +99,17 @@ export async function waitForMobileApp(page: Page) {
     await page.reload();
   }
   await expect(page.getByRole("navigation")).toBeVisible({ timeout: 10000 });
+  // The phone app opens on the Assignments tab; go to Posts so specs keep
+  // starting on the screen that holds "Operating Range".
   await expect(
-    page.getByRole("heading", { name: /^Operation Hours$/ })
+    page.getByRole("heading", { name: /^Assignments$/ })
+  ).toBeVisible({ timeout: 5000 });
+  await page
+    .getByRole("navigation")
+    .getByRole("button", { name: "Posts" })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: /^Operating Range$/ })
   ).toBeVisible({ timeout: 5000 });
 }
 

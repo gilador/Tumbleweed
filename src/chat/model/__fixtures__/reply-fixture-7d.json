@@ -1,0 +1,142 @@
+{
+ "mode": "7d",
+ "start_date": "2026-12-06",
+ "today": "2026-12-06",
+ "weekend": [
+  "friday",
+  "saturday"
+ ],
+ "weekdays": [
+  "sunday",
+  "monday",
+  "tuesday",
+  "wednesday",
+  "thursday"
+ ],
+ "close": "06:00",
+ "open": "06:00",
+ "shifts": [
+  {
+   "label": "morning",
+   "start": "06:00"
+  },
+  {
+   "label": "afternoon",
+   "start": "14:00"
+  },
+  {
+   "label": "night",
+   "start": "22:00"
+  }
+ ],
+ "people": [
+  {
+   "id": "u_noa",
+   "name": "Noa"
+  },
+  {
+   "id": "u_daniel",
+   "name": "Daniel"
+  },
+  {
+   "id": "u_jonathan",
+   "name": "Jonathan"
+  },
+  {
+   "id": "u_emmanuel",
+   "name": "Emmanuel"
+  },
+  {
+   "id": "u_eve",
+   "name": "Eve"
+  },
+  {
+   "id": "u_dawn",
+   "name": "Dawn"
+  }
+ ],
+ "posts": [
+  {
+   "id": "post_gate",
+   "name": "gate"
+  },
+  {
+   "id": "post_tower",
+   "name": "tower"
+  },
+  {
+   "id": "post_kitchen",
+   "name": "kitchen"
+  }
+ ],
+ "assignments": [
+  {
+   "post": "post_gate",
+   "day": "monday",
+   "shift": "06:00",
+   "person": "u_daniel"
+  },
+  {
+   "post": "post_tower",
+   "day": "monday",
+   "shift": "06:00",
+   "person": "u_noa"
+  }
+ ],
+ "unavailable": [
+  {
+   "person": "u_eve",
+   "post": "post_gate",
+   "day": "friday",
+   "shift": "06:00"
+  },
+  {
+   "person": "u_eve",
+   "post": "post_tower",
+   "day": "friday",
+   "shift": "06:00"
+  },
+  {
+   "person": "u_eve",
+   "post": "post_kitchen",
+   "day": "friday",
+   "shift": "06:00"
+  },
+  {
+   "person": "u_eve",
+   "post": "post_gate",
+   "day": "friday",
+   "shift": "14:00"
+  },
+  {
+   "person": "u_eve",
+   "post": "post_tower",
+   "day": "friday",
+   "shift": "14:00"
+  },
+  {
+   "person": "u_eve",
+   "post": "post_kitchen",
+   "day": "friday",
+   "shift": "14:00"
+  },
+  {
+   "person": "u_eve",
+   "post": "post_gate",
+   "day": "friday",
+   "shift": "22:00"
+  },
+  {
+   "person": "u_eve",
+   "post": "post_tower",
+   "day": "friday",
+   "shift": "22:00"
+  },
+  {
+   "person": "u_eve",
+   "post": "post_kitchen",
+   "day": "friday",
+   "shift": "22:00"
+  }
+ ]
+}

@@ -17,6 +17,7 @@ test.beforeEach(async ({ page }) => {
     try {
       localStorage.clear();
       localStorage.setItem("tumbleweed-lang", "en");
+      localStorage.setItem("ui.layoutVariant", "legacy-e2e"); // desktop layout of today, not the layout prototype
       localStorage.setItem("tumbleweed-drive-connect-dismissed", "true");
     } catch {
       /* ignore */
@@ -33,6 +34,7 @@ async function waitForApp(page: Page) {
     // Force-set and reload so i18n picks up English on next mount.
     await page.evaluate(() => {
       localStorage.setItem("tumbleweed-lang", "en");
+      localStorage.setItem("ui.layoutVariant", "legacy-e2e"); // desktop layout of today, not the layout prototype
       localStorage.setItem("tumbleweed-drive-connect-dismissed", "true");
     });
     await page.reload();

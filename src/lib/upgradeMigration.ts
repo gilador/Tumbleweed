@@ -1,5 +1,5 @@
 import { api } from "./apiClient";
-import { LOCAL_STORAGE_KEY } from "./localStorageUtils";
+import { readStoredShiftState } from "./localStorageUtils";
 
 interface LocalState {
   userShiftData?: { user: { name: string } }[];
@@ -11,15 +11,13 @@ interface LocalState {
  * Returns the number of users migrated, or null if nothing to migrate.
  */
 export async function migrateLocalDataToServer(): Promise<number | null> {
-  const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
-  if (!raw) return null;
-
-  let state: LocalState;
+  let state: LocalState | null;
   try {
-    state = JSON.parse(raw);
+    state = await readStoredShiftState<LocalState>();
   } catch {
     return null;
   }
+  if (!state) return null;
 
   const staffMembers = state.userShiftData?.map((u) => ({ name: u.user.name })) ?? [];
   if (staffMembers.length === 0) return null;

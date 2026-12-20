@@ -1,9 +1,10 @@
-import { IconCheck, IconTrash } from "@tabler/icons-react";
+import { IconCheck, IconPencil, IconTrash } from "@tabler/icons-react";
 import { useEffect, useRef, useState } from "react";
 import { useRecoilValue } from "recoil";
 import { useTranslation } from "react-i18next";
 import { useMultiSelect } from "../../stores/selectionStore";
 import { useContextMenu, renameTargetState } from "../../stores/contextMenuStore";
+import { useTouchLongPress } from "../../hooks/useTouchLongPress";
 
 interface PositionCardHeadProps {
   postId: string;
@@ -12,6 +13,8 @@ interface PositionCardHeadProps {
   onDeleteSingle: (postId: string) => void;
   autoFocusEdit?: boolean;
   isLocked: boolean;
+  /** Current layouts: a hover pencil next to the name renames; a plain click no longer renames or enters multi-select. */
+  renamePencil?: boolean;
 }
 
 export function PositionCardHead({
@@ -21,6 +24,7 @@ export function PositionCardHead({
   onDeleteSingle,
   autoFocusEdit = false,
   isLocked: _isLocked,
+  renamePencil = false,
 }: PositionCardHeadProps) {
   const { t } = useTranslation();
   const { inMulti, isMultiChecked, handlePostRowClick } = useMultiSelect();
@@ -41,8 +45,16 @@ export function PositionCardHead({
     }
   }, [renameTarget, postId]);
 
+  // Touch screens: a long press opens the same menu as the right click, at the finger.
+  const touchMenu = useTouchLongPress((point) => {
+    if (isEditingLocal) return;
+    openContextMenu({ kind: "posts", targetId: postId, anchorEl: null, x: point.x, y: point.y });
+  });
+
   const handleContextMenu = (e: React.MouseEvent) => {
     e.preventDefault();
+    // touch: the long press opens the menu; skip the browser's own long-press event
+    if (touchMenu.isTouchContextMenu()) return;
     if (isEditingLocal) return;
     openContextMenu({
       kind: "posts",
@@ -102,6 +114,8 @@ export function PositionCardHead({
     // Skip clicks on the name span / trash button (they have their own handlers).
     const target = e.target as HTMLElement;
     if (target.closest(".pos-name") || target.closest(".post-trash")) return;
+    // Current layouts: multi-select starts from the menu's "Select"; a click only toggles once in it.
+    if (renamePencil && !inPostsMulti) return;
     handlePostRowClick(postId);
   };
 
@@ -111,6 +125,7 @@ export function PositionCardHead({
       handlePostRowClick(postId);
       return;
     }
+    if (renamePencil) return;
     if (!isEditingLocal) setIsEditingLocal(true);
   };
 
@@ -118,8 +133,9 @@ export function PositionCardHead({
     <div
       className={`head post-head group flex items-center gap-2.5 px-3.5 py-3 select-none border-b border-border transition-colors ${
         checked ? "bg-muted" : "bg-background hover:bg-border-strong"
-      }`}
+      }${isEditingLocal ? "" : " no-touch-callout"}`}
       data-post-id={postId}
+      {...touchMenu.handlers}
       onClick={handleHeadClick}
       onContextMenu={handleContextMenu}
       onKeyDown={handleKeyDownTrigger}
@@ -141,6 +157,7 @@ export function PositionCardHead({
       {isEditingLocal ? (
         <input
           ref={inputRef}
+          data-inline-rename={renamePencil ? "" : undefined}
           className="pos-name editing flex-1 min-w-0 px-2 py-0.5 text-sm font-semibold bg-transparent outline-none"
           data-pos-id={postId}
           value={tempValue}
@@ -158,20 +175,39 @@ export function PositionCardHead({
           onClick={(e) => e.stopPropagation()}
         />
       ) : (
-        <span
-          className="pos-name text-sm font-semibold px-2 py-0.5 rounded-md cursor-pointer transition-colors truncate max-w-[45%]"
-          data-pos-id={postId}
-          style={{ direction: "ltr", unicodeBidi: "plaintext" }}
-          onClick={handleNameClick}
-        >
-          {name}
-        </span>
+        <>
+          <span
+            className="pos-name text-sm font-semibold px-2 py-0.5 rounded-md cursor-pointer transition-colors truncate max-w-[45%]"
+            data-pos-id={postId}
+            style={{ direction: "ltr", unicodeBidi: "plaintext" }}
+            onClick={handleNameClick}
+          >
+            {name}
+          </span>
+          {renamePencil && !inPostsMulti && (
+            <button
+              type="button"
+              data-testid={`rename-post-${postId}`}
+              data-rename-post
+              aria-label={t("editPostName")}
+              title={t("editPostName")}
+              className="flex-none -ms-1 h-6 w-6 inline-flex items-center justify-center rounded-control text-muted-foreground hover:text-foreground hover:bg-accent transition-opacity opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 [@media(hover:none)]:h-10 [@media(hover:none)]:w-10 [@media(hover:none)]:-my-2"
+              onClick={(e) => {
+                e.stopPropagation();
+                setIsEditingLocal(true);
+              }}
+            >
+              <IconPencil size={14} />
+            </button>
+          )}
+        </>
       )}
       <span className="pos-name-spacer flex-1 min-w-[24px]" />
       {!inPostsMulti && (
         <button
           type="button"
-          className="post-trash opacity-0 group-hover:opacity-100 grid place-items-center w-7 h-7 rounded-md text-muted-foreground transition-all hover:bg-destructive hover:text-white flex-shrink-0"
+          // mouse: shown on hover; touch screens (no hover): always shown, 40px tap area, same row height
+          className="post-trash opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 [@media(hover:none)]:w-10 [@media(hover:none)]:h-10 [@media(hover:none)]:-my-1.5 grid place-items-center w-7 h-7 rounded-control text-muted-foreground transition-all hover:bg-destructive hover:text-white flex-shrink-0"
           data-pos-trash={postId}
           aria-label={t("deletePostConfirmSingle")}
           title={t("deletePostConfirmSingle")}

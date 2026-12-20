@@ -20,6 +20,7 @@ async function installLocaleInitScript(page: Page, lang: "en" | "he") {
     try {
       localStorage.clear();
       localStorage.setItem("tumbleweed-lang", l);
+      localStorage.setItem("ui.layoutVariant", "legacy-e2e"); // desktop layout of today, not the layout prototype
       localStorage.setItem("tumbleweed-drive-connect-dismissed", "true");
     } catch {
       /* ignore */
@@ -35,6 +36,7 @@ async function waitForAppLang(page: Page, lang: "en" | "he") {
   if (current !== lang) {
     await page.evaluate((l) => {
       localStorage.setItem("tumbleweed-lang", l);
+      localStorage.setItem("ui.layoutVariant", "legacy-e2e"); // desktop layout of today, not the layout prototype
       localStorage.setItem("tumbleweed-drive-connect-dismissed", "true");
     }, lang);
     await page.reload();
