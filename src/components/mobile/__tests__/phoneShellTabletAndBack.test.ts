@@ -48,6 +48,7 @@ describe("MobileShell at tablet widths", () => {
   it("caps the bottom sheets the same way", () => {
     expect(read("../ReassignSheet.tsx")).toContain("relative mx-auto w-full max-w-2xl");
     expect(read("../AssistantDrawer.tsx")).toContain("relative mx-auto flex w-full max-w-2xl");
+    expect(read("../BottomSheet.tsx")).toMatch(/relative mx-auto flex max-h-\[85%\] w-full max-w-2xl/);
   });
 });
 
@@ -57,6 +58,7 @@ describe("back button closes overlays in the phone shell", () => {
     ["../MobileShell.tsx", "useBackToClose(inStaffMulti, exitMulti)"],
     ["../AssistantDrawer.tsx", "useBackToClose(open, onClose)"],
     ["../ReassignSheet.tsx", "useBackToClose(true, onClose)"],
+    ["../BottomSheet.tsx", "useBackToClose(true, onClose)"],
     ["../AssignmentsTab.tsx", "useBackToClose(isClearDialogOpen, () => setIsClearDialogOpen(false))"],
     ["../MobileTopBar.tsx", "useBackToClose(showUserMenu, () => setShowUserMenu(false))"],
     ["../MobileTopBar.tsx", "useBackToClose(isSettingsOpen, () => setIsSettingsOpen(false))"],

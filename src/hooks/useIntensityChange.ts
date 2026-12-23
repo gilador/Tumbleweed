@@ -86,12 +86,16 @@ export function captureSnapshot(state: ShiftState): IntensitySnapshot {
 }
 
 /**
- * Pure: restore a previously captured snapshot.
+ * Pure: restore a previously captured snapshot. A person who still exists keeps
+ * their current `user` (name, qualifications): undo is about the shift layout.
  */
 export function restoreSnapshot(
   prev: ShiftState,
   snapshot: IntensitySnapshot
 ): ShiftState {
+  const currentUsers = new Map(
+    (prev.userShiftData || []).map((u) => [u.user.id, u.user])
+  );
   return {
     ...updateActiveRoster(prev, (r) => ({
       ...r,
@@ -99,7 +103,10 @@ export function restoreSnapshot(
       assignments: snapshot.assignments,
     })),
     selectedShiftCount: snapshot.selectedShiftCount,
-    userShiftData: snapshot.userShiftData,
+    userShiftData: snapshot.userShiftData.map((u) => ({
+      ...u,
+      user: currentUsers.get(u.user.id) ?? u.user,
+    })),
   };
 }
 

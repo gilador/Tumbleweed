@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { useTranslation } from "react-i18next";
 import { useRecoilValue } from "recoil";
 import { IconAdjustments, IconAdjustmentsFilled, IconChevronLeft, IconChevronRight, IconPlus } from "@tabler/icons-react";
-import { User, UserShiftData } from "../models";
+import { Post, User, UserShiftData } from "../models";
 import { UniqueString } from "../models/index";
 import {
   shiftState,
@@ -17,8 +17,10 @@ import { useMultiSelectValue } from "../stores/selectionStore";
 import { GroupToggle, GroupBy } from "./schedule/GroupToggle";
 import { ShiftCard } from "./schedule/ShiftCard";
 import { PostCard } from "./schedule/PostCard";
+import { AddPositionButton } from "./schedule/AddPositionButton";
 import { ScheduleNav } from "./schedule/ScheduleNav";
 import { AssignWorkerPopover } from "./schedule/AssignWorkerPopover";
+import { RequirementsPopoverHost } from "./qualifications/RequirementsPopover";
 import { useContextMenu } from "../stores/contextMenuStore";
 import { getDisplayTime, getDaySlice, getShiftEndTime } from "../service/weeklyScheduleUtils";
 import { chevronPointing, horizontalFadeMask, horizontalStep } from "../service/scrollMore";
@@ -29,7 +31,7 @@ import { useFittedRowHeight } from "../hooks/useFittedRowHeight";
 
 export interface AvailabilityTableViewProps {
   assignments?: (string | null)[][];
-  posts: UniqueString[];
+  posts: Post[];
   hours: UniqueString[];
   endTime?: string;
   isEditing?: boolean;
@@ -44,7 +46,8 @@ export interface AvailabilityTableViewProps {
   onAssignmentEdit?: (
     postIndex: number,
     hourIndex: number,
-    newUserName: string
+    newUserName: string,
+    userId?: string
   ) => void;
   customCellDisplayNames?: { [slotKey: string]: string };
   justAddedPostId?: string | null;
@@ -76,7 +79,7 @@ export interface AvailabilityTableViewProps {
   fitRows?: boolean;
   /** Current layouts: the selected person's name chip is tinted instead of ringing the whole cell (see WhoCell). */
   tintHighlight?: boolean;
-  /** Current layouts: shows the shift-settings toggle in the toolbar, before "Add position". */
+  /** Current layouts: shows the shift-settings toggle in the toolbar. */
   onToggleShiftSettings?: () => void;
   shiftSettingsOpen?: boolean;
   /** Whether the row of shift jump-chips (ScheduleNav) is shown above the cards. Default `true`. */
@@ -91,7 +94,7 @@ export interface AvailabilityTableViewProps {
   cornerOverlay?: ReactNode;
   /**
    * Desktop, weekly roster: the toolbar shared with the week view (ShiftManager's `weekToolbar`).
-   * `start` (the day/week toggle) comes first, then Shift times and Add position, then the group
+   * `start` (the day/week toggle) comes first, then Shift times, then the group
    * toggle (instead of the group toggle first). The controls cluster is 32px tall, as in the week view.
    */
   rosterToolbar?: { start?: ReactNode };
@@ -179,7 +182,7 @@ export function AvailabilityTableView({
       setPostsBarMounted(true);
     }
   }, [onBulkDelete, multiSelectKind]);
-  const [ownGroupBy, setOwnGroupBy] = useState<GroupBy>("time");
+  const [ownGroupBy, setOwnGroupBy] = useState<GroupBy>("position");
   const groupBy = groupByProp ?? ownGroupBy;
   const setGroupBy = onGroupByChange ?? setOwnGroupBy;
 
@@ -216,9 +219,10 @@ export function AvailabilityTableView({
   const handleAssignmentNameChange = (
     postIndex: number,
     hourIndex: number,
-    newUserName: string
+    newUserName: string,
+    userId?: string
   ) => {
-    onAssignmentEdit?.(postIndex, hourIndex, newUserName);
+    onAssignmentEdit?.(postIndex, hourIndex, newUserName, userId);
   };
 
   const handleCellClick = (
@@ -243,7 +247,7 @@ export function AvailabilityTableView({
     if (nextIdx >= users.length) {
       handleAssignmentNameChange(pi, si, "");
     } else {
-      handleAssignmentNameChange(pi, si, users[nextIdx].name);
+      handleAssignmentNameChange(pi, si, users[nextIdx].name, users[nextIdx].id);
     }
   };
 
@@ -438,14 +442,14 @@ export function AvailabilityTableView({
   const handleAssignSelect = (userId: string | null) => {
     if (assignPostIndex !== null && assignShiftIndex !== null) {
       const name = userId === null ? "" : users.find((u) => u.id === userId)?.name ?? "";
-      handleAssignmentNameChange(assignPostIndex, assignShiftIndex, name);
+      handleAssignmentNameChange(assignPostIndex, assignShiftIndex, name, userId ?? undefined);
     } else if (ctxState?.kind === "posts" && resolvedAssignAnchor) {
       // Fallback: derive pi/si from the resolved cell's data attributes.
       const pi = Number(resolvedAssignAnchor.getAttribute("data-pi"));
       const si = Number(resolvedAssignAnchor.getAttribute("data-si"));
       if (!Number.isNaN(pi) && !Number.isNaN(si)) {
         const name = userId === null ? "" : users.find((u) => u.id === userId)?.name ?? "";
-        handleAssignmentNameChange(pi, si, name);
+        handleAssignmentNameChange(pi, si, name, userId ?? undefined);
       }
     }
     closeAndRestoreFocus();
@@ -486,7 +490,18 @@ export function AvailabilityTableView({
           />
           )}
 
-          <div className="flex flex-col flex-1 min-h-0 relative">
+          <div className="flex flex-row flex-1 min-h-0">
+          {onAddPost && (
+            // beside the scroller, not in it: it stays put when the cards scroll and is never faded.
+            // The box is the cards' header line (see .schedule-add), so the circle is centred on it.
+            <div
+              data-testid="schedule-add"
+              className={`schedule-add flex flex-none items-center me-4 ${groupBy === "time" ? "h-4" : "h-7"}`}
+            >
+              <AddPositionButton onClick={onAddPost} />
+            </div>
+          )}
+          <div className="flex flex-col flex-1 min-w-0 min-h-0 relative">
           <div
             ref={scrollContainerRef}
             className="schedule-scroll flex flex-row gap-3 pb-1 overflow-x-auto overflow-y-hidden flex-1 min-h-0 snap-x snap-proximity [&::-webkit-scrollbar]:hidden"
@@ -581,6 +596,7 @@ export function AvailabilityTableView({
               </button>
             )}
           </div>
+          </div>
           </>
           );
 
@@ -618,17 +634,6 @@ export function AvailabilityTableView({
                 >
                   {shiftSettingsOpen ? <IconAdjustmentsFilled size={13} /> : <IconAdjustments size={13} />}
                   {!compactToolbar && t("shiftTimes")}
-                </button>
-              )}
-              {onAddPost && (
-                <button
-                  type="button"
-                  data-testid="add-position-button"
-                  onClick={onAddPost}
-                  className="inline-flex items-center gap-1 h-[26px] px-3 rounded-control border border-border bg-background text-foreground text-xs font-medium hover:bg-muted"
-                >
-                  <IconPlus size={13} />
-                  {t("addPosition")}
                 </button>
               )}
               {rosterToolbar && <GroupToggle value={groupBy} onChange={handleGroupChange} />}
@@ -719,6 +724,7 @@ export function AvailabilityTableView({
             : null
         }
       />
+      <RequirementsPopoverHost />
     </div>
   );
 }

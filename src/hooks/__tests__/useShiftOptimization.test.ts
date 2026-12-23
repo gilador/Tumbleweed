@@ -33,8 +33,24 @@ describe("handleOptimize infeasibility guard (source)", () => {
     expect(guard).toMatch(/\} else \{\s+showError\(t\("optimizationInfeasible"\)\);\s+\}\s+return;/);
   });
 
+  it("too few qualified people for the same shifts: named in the toast, the red dot, no solve", () => {
+    // one value for the guard and for the disabled button
+    expect(src).toContain("const shiftCount = activeRoster.hours?.length || 0;");
+    expect(src).toMatch(
+      /const missingQualified = useMemo\(\s+\(\) => requirementShortfall\(activeRoster\.posts \?\? \[\], recoilState\.userShiftData \?\? \[\], shiftCount\),/
+    );
+    expect(src).toContain("shortfall: missingQualified,");
+    expect(body.slice(0, guardAt)).toContain("const guardHours = shiftCount;");
+    expect(body.slice(0, guardAt)).toContain("const guardMissing = missingQualified;");
+    const guard = body.slice(guardAt, solverAt);
+    expect(guard).toMatch(
+      /guardShortfall > 0 \|\| guardMissing\) \{\s+if \(guardMissing\) \{\s+setRecoilState\(\(prev\) => \(\{ \.\.\.prev, optimizationFailed: true \}\)\);\s+showError\(missingText\(guardMissing\)\);\s+\} else if \(guardShortfall > 0\)/
+    );
+  });
+
   it("post-run failures say how many people are missing, else that availability is the problem", () => {
-    expect(body).toContain("const problem = explainStaffingProblem(guardPosts, guardStaff, guardHours);");
+    expect(body).toContain("const problem = explainStaffingProblem(guardPosts, guardStaff, guardHours, guardMissing);");
+    expect(body).toContain('if (problem.kind === "needs_qualified") return missingText(problem.shortfall);');
     expect(body).toMatch(
       /problem\.kind === "needs_staff"\s+\? t\("optimizationNeedsStaff", \{ count: problem\.count \}\)\s+: t\("optimizationAvailabilityInfeasible"\)/
     );
@@ -59,7 +75,9 @@ describe("handleOptimize infeasibility guard (source)", () => {
   });
 
   it("runs after the isOptimizeDisabled early return", () => {
-    expect(body.indexOf("if (isOptimizeDisabled)")).toBeLessThan(guardAt);
+    const early = body.indexOf("if (isOptimizeDisabled && !optimizeStatus.shortfall)");
+    expect(early).toBeGreaterThan(-1);
+    expect(early).toBeLessThan(guardAt);
   });
 
   it("shows the staffing error instead of success when nothing got assigned", () => {

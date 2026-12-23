@@ -1,7 +1,7 @@
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useRecoilValue } from "recoil";
-import { User, UniqueString } from "../../models";
+import { Post, User } from "../../models";
 import { formatTimeRange } from "../../lib/formatTimeRange";
 import { useMultiSelect } from "../../stores/selectionStore";
 import { useOpenContextMenu } from "../../stores/contextMenuStore";
@@ -20,7 +20,7 @@ interface PostCardShift {
 
 interface PostCardProps {
   postIndex: number;
-  post: UniqueString;
+  post: Post;
   shifts: PostCardShift[];
   assignments: (string | null)[][];
   users: User[];
@@ -137,6 +137,7 @@ export function PostCard({
         <PositionCardHead
           postId={post.id}
           name={post.value}
+          requirements={post.requirements}
           onRename={onPostEdit}
           onDeleteSingle={onPostDeleteSingle}
           autoFocusEdit={autoFocusEdit}

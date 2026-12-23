@@ -26,8 +26,10 @@ export function useScheduleMode() {
           (currentUser) => {
             const cachedUser = cachedUserMap.get(currentUser.user.id);
             if (cachedUser) {
+              // Only availability comes from the cache; the person (name, qualifications) stays current
               return {
-                ...cachedUser,
+                ...currentUser,
+                constraints: cachedUser.constraints,
                 constraintsByRoster: {
                   ...currentUser.constraintsByRoster,
                   [activeRosterId]: cachedUser.constraints,

@@ -28,8 +28,13 @@ describe("useDrivePersistence", () => {
   });
 
   it("an applied result is a functional update over the state then (never a captured snapshot)", () => {
-    expect(hook).toContain("const nextState: ShiftState = { ...prev, ...next, ...hydrated, hasInitialized: true };");
+    expect(hook).toContain("const nextState: ShiftState = { ...kept, ...next, ...hydrated, hasInitialized: true };");
     expect(hook.indexOf("migrateSavedState(")).toBeLessThan(hook.indexOf("hydrateSavedShiftState("));
+  });
+
+  it("an applied result replaces the team's lists (qualifications, saved ranges), also with none (absent)", () => {
+    // behaviour: service/driveSync/__tests__/{qualificationSync,savedRangesSync}.test.ts (their fake device applies the same way)
+    expect(hook).toMatch(/const kept: ShiftState = \{ \.\.\.prev \};\s*delete kept\.qualifications;\s*delete kept\.savedRanges;\s*const nextState: ShiftState = \{ \.\.\.kept,/);
   });
 
   it("does not back up a Drive pull over the local pre-migration copy", () => {

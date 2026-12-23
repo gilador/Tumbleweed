@@ -1,4 +1,5 @@
 import type { UniqueString, UserShiftData } from "../models";
+import type { RequirementShortfall } from "./qualifications";
 import { buildOptimizationSignature, normalizeSavedSignature, signatureInputsPart } from "./optimizationSignature";
 
 /** What decides whether "find a schedule" can run on the open roster (useShiftOptimization). */
@@ -11,6 +12,8 @@ export interface OptimizeStatusInput {
   activeRosterId: string | null | undefined;
   userShiftData: UserShiftData[];
   selectedShiftCount: number | null;
+  /** The required qualifications the roster's own shifts are missing (the solver guard's value), or null. */
+  shortfall: RequirementShortfall | null;
   roster: {
     posts: UniqueString[];
     hours: UniqueString[];
@@ -32,6 +35,8 @@ export interface OptimizeStatus {
   /** The locale key of the button's title. */
   titleKey: string;
   effect: "mark-not-optimised" | "clear-signature" | null;
+  /** Set only when missing qualifications are what disables the button: the title names them instead of `titleKey`. */
+  shortfall?: RequirementShortfall;
 }
 
 /**
@@ -39,6 +44,13 @@ export interface OptimizeStatus {
  * status in the same frame as everything else (no effect-set state).
  */
 export function deriveOptimizeStatus(input: OptimizeStatusInput): OptimizeStatus {
+  const status = solveStatus(input);
+  // Only a roster that could otherwise be solved is held back; its state change stays the same.
+  return input.shortfall && !status.disabled ? { ...status, disabled: true, shortfall: input.shortfall } : status;
+}
+
+/** The status before missing qualifications are considered. */
+function solveStatus(input: OptimizeStatusInput): OptimizeStatus {
   const { roster } = input;
   // Edit mode is active.
   if (input.isEditing) {

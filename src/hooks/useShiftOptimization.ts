@@ -4,6 +4,7 @@ import { useRecoilState } from "recoil";
 import { shiftState, getActiveRosterFromState, holdPersistence } from "../stores/shiftStore";
 import { optimizeAllRosters } from "../service/shiftOptimizedService";
 import { explainStaffingProblem, staffShortfall } from "../service/shiftLevels";
+import { requirementShortfall, shortfallText, type RequirementShortfall } from "../service/qualifications";
 import { deriveOptimizeStatus } from "../service/optimizeStatus";
 import { runFindSchedule } from "../service/findScheduleRun";
 import { waitForPaint } from "../lib/waitForPaint";
@@ -52,6 +53,16 @@ export function useShiftOptimization(
 
   const activeRoster = getActiveRosterFromState(recoilState);
 
+  // The required qualifications the roster's own shifts are missing: the one value that both
+  // disables the button and stops handleOptimize (guardMissing), so the two cannot disagree.
+  const shiftCount = activeRoster.hours?.length || 0;
+  const missingQualified = useMemo(
+    () => requirementShortfall(activeRoster.posts ?? [], recoilState.userShiftData ?? [], shiftCount),
+    [activeRoster.posts, recoilState.userShiftData, shiftCount]
+  );
+  const missingText = (shortfall: RequirementShortfall, where: "line" | "toast" = "toast") =>
+    shortfallText((key, options) => t(key, options), shortfall, { qualifications: recoilState.qualifications, posts: activeRoster.posts ?? [] }, where);
+
   // The button's status, derived during the render from the current state (service/optimizeStatus):
   // a roster switch shows the new roster's status in the same frame, never a frame later.
   const optimizeStatus = useMemo(
@@ -64,6 +75,7 @@ export function useShiftOptimization(
         activeRosterId: recoilState.activeRosterId,
         userShiftData: recoilState.userShiftData,
         selectedShiftCount: recoilState.selectedShiftCount,
+        shortfall: missingQualified,
         roster: {
           posts: activeRoster.posts,
           hours: activeRoster.hours,
@@ -87,11 +99,12 @@ export function useShiftOptimization(
       activeRoster.startTime,
       activeRoster.endTime,
       recoilState.selectedShiftCount,
+      missingQualified,
     ]
   );
   const isOptimizeDisabled = optimizeStatus.disabled;
   const isAlreadyOptimized = optimizeStatus.alreadyOptimized;
-  const optimizeButtonTitle = t(optimizeStatus.titleKey);
+  const optimizeButtonTitle = optimizeStatus.shortfall ? missingText(optimizeStatus.shortfall, "line") : t(optimizeStatus.titleKey);
 
   // The status's state change, after the render (it never changes what the button shows).
   useEffect(() => {
@@ -113,21 +126,26 @@ export function useShiftOptimization(
 
   const handleOptimize = async () => {
     console.log("Optimization process started.");
-    if (isOptimizeDisabled) {
+    // (disabled by missing qualifications: the guard below names them)
+    if (isOptimizeDisabled && !optimizeStatus.shortfall) {
       console.log("Optimization skipped: button is disabled.");
       showInfo(t("optimizationSkippedAlreadyOptimized"));
       return;
     }
 
-    // Nothing can be assigned: no posts, no staff, no shifts, or too few staff for the roster's
-    // own shifts (all of them in a row: a weekly roster's hours span the week). Report it, with
-    // how many people are missing, instead of running the solver.
+    // Nothing can be assigned: no posts, no staff, no shifts, or too few (qualified) staff for the
+    // roster's own shifts (all of them in a row: a weekly roster's hours span the week). Report it,
+    // with how many people are missing and which qualification, instead of running the solver.
     const guardPosts = activeRoster.posts?.length || 0;
     const guardStaff = recoilState.userShiftData?.length || 0;
-    const guardHours = activeRoster.hours?.length || 0;
+    const guardHours = shiftCount;
     const guardShortfall = staffShortfall(guardPosts, guardStaff, guardHours);
-    if (guardPosts === 0 || guardStaff === 0 || guardHours === 0 || guardShortfall > 0) {
-      if (guardShortfall > 0) {
+    const guardMissing = missingQualified;
+    if (guardPosts === 0 || guardStaff === 0 || guardHours === 0 || guardShortfall > 0 || guardMissing) {
+      if (guardMissing) {
+        setRecoilState((prev) => ({ ...prev, optimizationFailed: true }));
+        showError(missingText(guardMissing));
+      } else if (guardShortfall > 0) {
         // the Staff tab's red dot
         setRecoilState((prev) => ({ ...prev, optimizationFailed: true }));
         showError(t("optimizationNeedsStaff", { count: guardShortfall }));
@@ -137,10 +155,11 @@ export function useShiftOptimization(
       return;
     }
 
-    // The solver could not fill the roster: how many people are missing for its shifts, or, when
-    // the headcount is enough, the staff's availability (never a misleading "add staff").
+    // The solver could not fill the roster: which qualified people or how many people are missing for
+    // its shifts, or, when there are enough, the staff's availability (never a misleading "add staff").
     const staffingProblemMessage = () => {
-      const problem = explainStaffingProblem(guardPosts, guardStaff, guardHours);
+      const problem = explainStaffingProblem(guardPosts, guardStaff, guardHours, guardMissing);
+      if (problem.kind === "needs_qualified") return missingText(problem.shortfall);
       return problem.kind === "needs_staff"
         ? t("optimizationNeedsStaff", { count: problem.count })
         : t("optimizationAvailabilityInfeasible");

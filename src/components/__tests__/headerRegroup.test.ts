@@ -86,19 +86,20 @@ describe("shift settings button (roster toolbar)", () => {
   const TABLE_SRC = read("../AvailabilityTableView.tsx");
   const btn = between(TABLE_SRC, '<button\n                  type="button"\n                  data-testid="shift-settings-button"', "</button>");
 
-  it("sits after the group toggle and before Add position", () => {
+  it("sits after the group toggle; Add position is out of the toolbar, at the start of the cards", () => {
     const toggle = TABLE_SRC.indexOf("<GroupToggle");
     const settings = TABLE_SRC.indexOf('data-testid="shift-settings-button"');
-    const add = TABLE_SRC.indexOf('data-testid="add-position-button"');
+    const cluster = between(TABLE_SRC, 'data-testid="schedule-controls-cluster"', 'data-testid="day-strip-slot"');
     expect(toggle).toBeGreaterThan(-1);
     expect(settings).toBeGreaterThan(toggle);
-    expect(add).toBeGreaterThan(settings);
+    expect(cluster).not.toMatch(/add-position-button|AddPositionButton|onAddPost/);
+    expect(TABLE_SRC).toMatch(/data-testid="schedule-add"[\s\S]*?<AddPositionButton onClick=\{onAddPost\} \/>[\s\S]*?ref=\{scrollContainerRef\}/);
     expect(TABLE_SRC).toMatch(/\{onToggleShiftSettings && \(/);
   });
 
-  it("is an expanded-state pill with the add-position classes, icon 13 and a label", () => {
-    const addClass = 'className="inline-flex items-center gap-1 h-[26px] px-3 rounded-control border border-border bg-background text-foreground text-xs font-medium hover:bg-muted"';
-    expect(btn).toContain(addClass);
+  it("is an expanded-state pill with the toolbar pill classes, icon 13 and a label", () => {
+    const pillClass = 'className="inline-flex items-center gap-1 h-[26px] px-3 rounded-control border border-border bg-background text-foreground text-xs font-medium hover:bg-muted"';
+    expect(btn).toContain(pillClass);
     expect(btn).toMatch(/aria-expanded=\{shiftSettingsOpen\}/);
     expect(btn).toMatch(/onClick=\{onToggleShiftSettings\}/);
     expect(btn).toMatch(/title=\{shiftSettingsOpen \? t\("hideShiftAdjustment"\) : t\("showShiftAdjustment"\)\}/);

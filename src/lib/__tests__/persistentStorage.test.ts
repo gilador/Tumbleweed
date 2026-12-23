@@ -148,6 +148,6 @@ describe("navigator.storage.persist", () => {
     const drive = readFileSync(resolve(__dirname, "../../hooks/useDrivePersistence.ts"), "utf-8");
     expect(init.match(/markNonUserWrite\(/g)).toHaveLength(2);
     expect(drive).toContain("markNonUserWrite(nextState)");
-    expect(drive).toContain("const nextState: ShiftState = { ...prev, ...next, ...hydrated, hasInitialized: true };");
+    expect(drive).toContain("const nextState: ShiftState = { ...kept, ...next, ...hydrated, hasInitialized: true };");
   });
 });

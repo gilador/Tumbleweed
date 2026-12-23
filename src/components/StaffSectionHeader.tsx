@@ -1,10 +1,11 @@
-import { IconSortDescending, IconCheck, IconPlus, IconSearch, IconTrash, IconX } from "@tabler/icons-react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { IconCertificate, IconSortDescending, IconCheck, IconDots, IconPlus, IconSearch, IconTrash, IconX } from "@tabler/icons-react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useRecoilState } from "recoil";
 import { useTranslation } from "react-i18next";
 import { BulkSelectionBar } from "./BulkSelectionBar";
 import { STAFF_SORT_MODES, type StaffSortMode } from "../service/staffSort";
 import { staffSearchState } from "../stores/selectionStore";
+import { useManageQualificationsDialog } from "../hooks/useManageQualificationsDialog";
 
 const SORT_LABEL_KEYS: Record<StaffSortMode, string> = {
   "name-asc": "staffSort.nameAsc",
@@ -14,31 +15,11 @@ const SORT_LABEL_KEYS: Record<StaffSortMode, string> = {
 };
 
 /**
- * Current layouts: the staff list's display order. A 26px icon button opening a small radio menu.
- * The menu closes itself on Escape (ShiftManager's page Esc handler treats an open menu as an
- * overlay and leaves it alone), on an outside click and on a choice (focus back to the button).
- * The phone's Staff tab reuses it with a 44px trigger, menu opening from the button's end edge and 44px items;
- * without those props the desktop rendering is unchanged.
+ * A small menu under its button. It closes itself on Escape (ShiftManager's page Esc handler treats an
+ * open menu as an overlay and leaves it alone) and on an outside click; a choice calls `close(true)`,
+ * which puts the focus back on the button. Up / Down move between the items.
  */
-export function StaffSortMenu({
-  value,
-  onChange,
-  triggerClassName,
-  iconSize = 14,
-  menuAlign = "start",
-  itemClassName,
-}: {
-  value: StaffSortMode;
-  onChange: (mode: StaffSortMode) => void;
-  /** Replaces the trigger's classes (the phone's 44px icon button). */
-  triggerClassName?: string;
-  iconSize?: number;
-  /** "end": the menu is anchored at the button's end edge (a button at a row's end, so it opens inward). */
-  menuAlign?: "start" | "end";
-  /** Extra classes for each menu item (the phone: 44px tall). */
-  itemClassName?: string;
-}) {
-  const { t } = useTranslation();
+function useButtonMenu() {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -86,11 +67,73 @@ export function StaffSortMenu({
   const onMenuKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
     e.preventDefault();
-    const items = Array.from(menuRef.current?.querySelectorAll<HTMLElement>("[role=menuitemradio]") ?? []);
+    const items = Array.from(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitemradio"], [role="menuitem"]') ?? []);
     const at = items.indexOf(document.activeElement as HTMLElement);
     const next = (at + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length;
     items[next]?.focus();
   };
+
+  return { open, setOpen, close, wrapRef, buttonRef, menuRef, onMenuKeyDown };
+}
+
+/** The sort choices, a check mark on the active one: the phone's sort menu and the desktop "more" menu. */
+function SortChoices({
+  value,
+  onChoose,
+  itemClassName,
+}: {
+  value: StaffSortMode;
+  onChoose: (mode: StaffSortMode) => void;
+  itemClassName?: string;
+}) {
+  const { t } = useTranslation();
+  return (
+    <>
+      {STAFF_SORT_MODES.map((mode) => (
+        <button
+          key={mode}
+          type="button"
+          role="menuitemradio"
+          aria-checked={mode === value}
+          tabIndex={-1}
+          onClick={() => onChoose(mode)}
+          className={`flex w-full items-center gap-2 px-2 py-1.5 rounded-md text-sm text-start whitespace-nowrap hover:bg-accent focus:bg-accent focus:outline-none${itemClassName ? ` ${itemClassName}` : ""}`}
+        >
+          <span className="inline-flex w-4 justify-center flex-none">
+            {mode === value && <IconCheck size={14} />}
+          </span>
+          {t(SORT_LABEL_KEYS[mode])}
+        </button>
+      ))}
+    </>
+  );
+}
+
+/**
+ * The staff list's display order: an icon button opening a small radio menu. The phone's Staff tab uses
+ * it, with a 44px trigger, the menu opening from the button's end edge and 44px items; the desktop box
+ * has the same choices in its "more" menu (StaffMoreMenu).
+ */
+export function StaffSortMenu({
+  value,
+  onChange,
+  triggerClassName,
+  iconSize = 14,
+  menuAlign = "start",
+  itemClassName,
+}: {
+  value: StaffSortMode;
+  onChange: (mode: StaffSortMode) => void;
+  /** Replaces the trigger's classes (the phone's 44px icon button). */
+  triggerClassName?: string;
+  iconSize?: number;
+  /** "end": the menu is anchored at the button's end edge (a button at a row's end, so it opens inward). */
+  menuAlign?: "start" | "end";
+  /** Extra classes for each menu item (the phone: 44px tall). */
+  itemClassName?: string;
+}) {
+  const { t } = useTranslation();
+  const { open, setOpen, close, wrapRef, buttonRef, menuRef, onMenuKeyDown } = useButtonMenu();
 
   return (
     <div ref={wrapRef} className="relative">
@@ -116,25 +159,98 @@ export function StaffSortMenu({
           onKeyDown={onMenuKeyDown}
           className={`absolute top-full ${menuAlign === "end" ? "end-0" : "start-0"} mt-1 w-max min-w-[10rem] bg-popover text-popover-foreground border rounded-lg shadow-lg z-50 p-1`}
         >
-          {STAFF_SORT_MODES.map((mode) => (
-            <button
-              key={mode}
-              type="button"
-              role="menuitemradio"
-              aria-checked={mode === value}
-              tabIndex={-1}
-              onClick={() => {
-                onChange(mode);
+          <SortChoices
+            value={value}
+            onChoose={(mode) => {
+              onChange(mode);
+              close(true);
+            }}
+            itemClassName={itemClassName}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Current layouts, the header's tools: quiet (no `border` class, so index.css gives them no fill or shadow). */
+const QUIET_TOOL =
+  "inline-flex items-center justify-center h-7 rounded-control hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+const quietTool = (open = false) =>
+  `${QUIET_TOOL} ${open ? "bg-muted text-foreground" : "text-muted-foreground"}`;
+
+/** Current layouts: the header's "more" button; its menu has the sort choices and, with staff, "Remove all staff". */
+function StaffMoreMenu({
+  sortMode,
+  onSortChange,
+  onClearAll,
+}: {
+  sortMode: StaffSortMode;
+  onSortChange: (mode: StaffSortMode) => void;
+  /** Asks to remove everyone; undefined = no such item. */
+  onClearAll?: () => void;
+}) {
+  const { t } = useTranslation();
+  const sortHeadingId = useId();
+  const { open, setOpen, close, wrapRef, buttonRef, menuRef, onMenuKeyDown } = useButtonMenu();
+
+  return (
+    <div ref={wrapRef} className="relative">
+      <button
+        ref={buttonRef}
+        type="button"
+        data-testid="staff-more"
+        aria-label={t("moreActions")}
+        title={t("moreActions")}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className={`${quietTool(open)} w-7`}
+      >
+        <IconDots size={16} />
+      </button>
+      {open && (
+        <div
+          ref={menuRef}
+          role="menu"
+          aria-label={t("moreActions")}
+          data-testid="staff-more-menu"
+          onKeyDown={onMenuKeyDown}
+          className="absolute top-full end-0 mt-1 w-max min-w-[10rem] bg-popover text-popover-foreground border rounded-lg shadow-lg z-50 p-1"
+        >
+          <div role="group" aria-labelledby={sortHeadingId}>
+            <div id={sortHeadingId} className="px-2 pt-1 pb-0.5 text-xs text-muted-foreground">
+              {t("sortStaff")}
+            </div>
+            <SortChoices
+              value={sortMode}
+              onChoose={(mode) => {
+                onSortChange(mode);
                 close(true);
               }}
-              className={`flex w-full items-center gap-2 px-2 py-1.5 rounded-md text-sm text-start whitespace-nowrap hover:bg-accent focus:bg-accent focus:outline-none${itemClassName ? ` ${itemClassName}` : ""}`}
-            >
-              <span className="inline-flex w-4 justify-center flex-none">
-                {mode === value && <IconCheck size={14} />}
-              </span>
-              {t(SORT_LABEL_KEYS[mode])}
-            </button>
-          ))}
+            />
+          </div>
+          {onClearAll && (
+            <>
+              <div role="separator" className="my-1 border-t border-border" />
+              <button
+                type="button"
+                role="menuitem"
+                data-testid="staff-clear"
+                tabIndex={-1}
+                onClick={() => {
+                  close(true);
+                  onClearAll();
+                }}
+                className="flex w-full items-center gap-2 px-2 py-1.5 rounded-md text-sm text-start whitespace-nowrap text-destructive hover:bg-destructive/10 focus:bg-destructive/10 focus:outline-none"
+              >
+                <span className="inline-flex w-4 justify-center flex-none">
+                  <IconTrash size={14} />
+                </span>
+                {t("staffRemoveAll")}
+              </button>
+            </>
+          )}
         </div>
       )}
     </div>
@@ -144,24 +260,25 @@ export function StaffSortMenu({
 interface StaffSectionHeaderProps {
   staffCount: number;
   avgShifts: number;
-  onAdd: () => void;
+  /** Legacy layout: the "+ Add" pill. The current layouts add from the round "+" above the list (WorkerList). */
+  onAdd?: () => void;
   allUserIds: string[];
   onBulkDelete: (ids: string[]) => void;
-  /** Layout prototype (narrow staff column): the selection bar gets its own row under the add button. */
+  /** Layout prototype (narrow staff column): the selection bar gets its own row under the buttons. */
   stacked?: boolean;
-  /** Short viewport / desktop arrangement C: the title joins the add-button row and the stats text is hidden. */
+  /** Short viewport / desktop arrangement C: the title joins the buttons' row and the stats text is hidden. */
   compact?: boolean;
-  /** compact only (arrangement C): the staff count shows right after the title as a quiet number. */
-  showCount?: boolean;
+  /** Short viewport: the staff box is only 200px wide, so the tools sit closer together. */
+  narrow?: boolean;
   /** The selection bar is rendered elsewhere (a footer of the staff box), so the header renders neither it nor its wrapper. */
   hideSelectionBar?: boolean;
-  /** Current layouts: the staff list's display order; with onSortChange, a sort menu follows the add button. */
+  /** Current layouts: the staff list's display order; with onSortChange, the header shows its tools (qualifications, search, more). */
   sortMode?: StaffSortMode;
   onSortChange?: (mode: StaffSortMode) => void;
-  /** Current layouts: a Clear button after the add button (only with staff) that asks to remove everyone. */
+  /** With the tools: the "Qualifications" button. Off where the qualifications pane is on screen (arrangement C). */
+  qualificationsButton?: boolean;
+  /** Current layouts: "Remove all staff" in the "more" menu (only with staff), which asks to remove everyone. */
   onClearAll?: () => void;
-  /** Current layouts: how many staff match the search; while a query is set the count reads `{matches}/{total}`. */
-  matchCount?: number;
 }
 
 export function StaffSectionHeader({
@@ -172,22 +289,34 @@ export function StaffSectionHeader({
   onBulkDelete,
   stacked = false,
   compact = false,
-  showCount = false,
+  narrow = false,
   hideSelectionBar = false,
   sortMode,
   onSortChange,
+  qualificationsButton = true,
   onClearAll,
-  matchCount,
 }: StaffSectionHeaderProps) {
   const { t } = useTranslation();
-  // Current layouts (with the sort menu): a search toggle opens a search row under the controls row.
+  const manageQualifications = useManageQualificationsDialog();
+  // Current layouts (with the sort choices): a search toggle opens a search row under the controls row.
   // The query lives in `staffSearchState` (ShiftManager filters the list by it); closing always clears it.
   const searchEnabled = Boolean(sortMode && onSortChange);
   const [search, setSearch] = useRecoilState(staffSearchState);
   const [searchOpen, setSearchOpen] = useState(() => search !== "");
   const searchInputRef = useRef<HTMLInputElement>(null);
-  const searching = searchEnabled && search.trim() !== "";
-  const countText = searching && matchCount !== undefined ? `${matchCount}/${staffCount}` : staffCount;
+
+  // The tools stay on the title's line. Where the word "Qualifications" does not fit (English on a short
+  // viewport) its button shows the icon alone; the button's name and tooltip say it either way.
+  const rowRef = useRef<HTMLDivElement>(null);
+  const qualificationsWordRef = useRef<HTMLSpanElement>(null);
+  const qualificationsWord = t("qualifications");
+  useLayoutEffect(() => {
+    const row = rowRef.current;
+    const word = qualificationsWordRef.current;
+    if (!row || !word) return;
+    word.hidden = false;
+    word.hidden = row.scrollWidth > row.clientWidth;
+  }, [qualificationsWord, narrow, qualificationsButton]);
 
   const closeSearch = () => {
     setSearch("");
@@ -226,50 +355,53 @@ export function StaffSectionHeader({
       </div>
       )}
       <div
+        ref={rowRef}
         data-testid="staff-controls-row"
-        className={`flex items-center ${compact ? "gap-x-1.5 gap-y-2" : "gap-2"} flex-none ${stacked ? `flex-wrap ${compact ? "pb-2" : "pb-3"}` : compact ? "flex-wrap px-1 pb-2" : "px-1 pb-2"}`}
+        className={`flex items-center ${compact ? "gap-x-1 gap-y-2" : "gap-2"} flex-none ${stacked ? `${hideSelectionBar ? "" : "flex-wrap "}${compact ? "pb-2" : "pb-3"}` : compact ? "flex-wrap px-1 pb-2" : "px-1 pb-2"}`}
       >
         {compact && <h2 className="text-base font-bold m-0 whitespace-nowrap">{t("staff")}</h2>}
-        {compact && showCount && (
-          <span className="text-sm text-muted-foreground tabular-nums">{countText}</span>
+        {onAdd && (
+          <button
+            type="button"
+            onClick={onAdd}
+            className={`inline-flex items-center gap-1 h-[26px] ${compact ? "ps-1.5 pe-2 whitespace-nowrap" : "px-3"} rounded-control border border-border bg-background text-foreground text-xs font-medium hover:bg-muted`}
+          >
+            <IconPlus size={13} />
+            {t("addUserShort")}
+          </button>
         )}
-        <button
-          type="button"
-          onClick={onAdd}
-          className={`inline-flex items-center gap-1 h-[26px] px-3 rounded-control border border-border bg-background text-foreground text-xs font-medium hover:bg-muted${compact ? " whitespace-nowrap" : ""}`}
-        >
-          <IconPlus size={13} />
-          {t("addUserShort")}
-        </button>
-        {/* Clear and sort wrap as one unit (short layout: together on the second line) */}
-        {((onClearAll && staffCount > 0) || (sortMode && onSortChange)) && (
-          <div className="flex items-center gap-x-1.5">
-            {onClearAll && staffCount > 0 && (
+        {/* The tools: quiet, at the row's end. */}
+        {sortMode && onSortChange && (
+          <div className={`ms-auto flex items-center ${narrow ? "gap-x-0.5" : "gap-x-1"}`}>
+            {qualificationsButton && (
               <button
                 type="button"
-                data-testid="staff-clear"
-                aria-label={t("clear")}
-                title={t("clear")}
-                onClick={onClearAll}
-                className="inline-flex items-center justify-center h-[26px] w-[26px] rounded-control border border-border bg-background text-foreground hover:bg-muted"
+                data-testid="staff-manage-qualifications"
+                aria-label={t("manageQualifications")}
+                title={t("manageQualifications")}
+                onClick={() => manageQualifications.open("staff-header")}
+                className={`${quietTool()} ${narrow ? "px-1.5" : "px-2"} gap-1 text-xs font-medium whitespace-nowrap`}
               >
-                <IconTrash size={14} />
+                <IconCertificate size={16} className="flex-none" />
+                <span ref={qualificationsWordRef}>{qualificationsWord}</span>
               </button>
             )}
-            {sortMode && onSortChange && <StaffSortMenu value={sortMode} onChange={onSortChange} />}
-            {searchEnabled && (
-              <button
-                type="button"
-                data-testid="staff-search-toggle"
-                aria-label={t("searchStaff")}
-                title={t("searchStaff")}
-                aria-expanded={searchOpen}
-                onClick={() => (searchOpen ? closeSearch() : setSearchOpen(true))}
-                className={`inline-flex items-center justify-center h-[26px] w-[26px] rounded-control border border-border text-foreground hover:bg-muted ${searchOpen ? "bg-muted" : "bg-background"}`}
-              >
-                <IconSearch size={14} />
-              </button>
-            )}
+            <button
+              type="button"
+              data-testid="staff-search-toggle"
+              aria-label={t("searchStaff")}
+              title={t("searchStaff")}
+              aria-expanded={searchOpen}
+              onClick={() => (searchOpen ? closeSearch() : setSearchOpen(true))}
+              className={`${quietTool(searchOpen)} w-7`}
+            >
+              <IconSearch size={16} />
+            </button>
+            <StaffMoreMenu
+              sortMode={sortMode}
+              onSortChange={onSortChange}
+              onClearAll={staffCount > 0 ? onClearAll : undefined}
+            />
           </div>
         )}
         {!hideSelectionBar && (

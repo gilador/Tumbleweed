@@ -43,19 +43,6 @@ export function GroupToggle({ value, onChange }: GroupToggleProps) {
     >
       <button
         type="button"
-        data-group="time"
-        aria-pressed={value === "time"}
-        aria-label={t("groupBy.timeAria")}
-        className={`${baseBtn} ${value === "time" ? activeCls : inactiveCls}`}
-        onClick={() => {
-          if (value !== "time") onChange("time");
-        }}
-      >
-        <ClockIcon />
-        <span>{t("groupBy.time")}</span>
-      </button>
-      <button
-        type="button"
         data-group="post"
         aria-pressed={value === "position"}
         aria-label={t("groupBy.positionAria")}
@@ -66,6 +53,19 @@ export function GroupToggle({ value, onChange }: GroupToggleProps) {
       >
         <PinIcon />
         <span>{t("groupBy.position")}</span>
+      </button>
+      <button
+        type="button"
+        data-group="time"
+        aria-pressed={value === "time"}
+        aria-label={t("groupBy.timeAria")}
+        className={`${baseBtn} ${value === "time" ? activeCls : inactiveCls}`}
+        onClick={() => {
+          if (value !== "time") onChange("time");
+        }}
+      >
+        <ClockIcon />
+        <span>{t("groupBy.time")}</span>
       </button>
     </div>
   );

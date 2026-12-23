@@ -55,7 +55,8 @@ describe("AvailabilityHeatmap actions — duplicate removal + rename", () => {
   it("ReassignSheet notes unavailable people through the shared picker note (not a renamed key)", () => {
     // The sheet's "unavailable" tag became the shared picker note (candidateUnavailable), and those
     // people stay selectable; the "unavailable" key itself still exists for other screens.
-    expect(REASSIGN_SHEET_SRC).toContain("candidateNoteText(t, noteOf(userData.user.id))");
+    expect(REASSIGN_SHEET_SRC).toContain("const candidate = noteOf(userData.user.id);");
+    expect(REASSIGN_SHEET_SRC).toContain("candidateNoteText(t, candidate, qualifications)");
     expect(EN_LOCALE).toMatch(/"unavailable":/);
     expect(HE_LOCALE).toMatch(/"unavailable":/);
   });

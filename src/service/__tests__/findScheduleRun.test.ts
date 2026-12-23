@@ -289,6 +289,21 @@ describe("a weekly roster solved day by day", () => {
     expect(mockedSolve).toHaveBeenCalledTimes(3); // nothing more is solved
   });
 
+  it("a qualification edit mid-run: the edit stays, the run's days go back, the roster-changed message, no signature", async () => {
+    const start = startState([rosterOf("w", 2, true)]);
+    const h = harness(start);
+    useSolver((u, _o, call) => {
+      if (call === 3) h.atom.set((s) => ({ ...s, userShiftData: s.userShiftData.map((x, i) => (i === 1 ? { ...x, user: { ...x.user, qualificationIds: ["q-driver"] } } : x)) }));
+      return greedy(u);
+    });
+    expect(await h.run()).toBe("roster-changed");
+    await settle();
+    expect(cellsOf(h.atom.current, "w")).toEqual(cellsOf(start, "w"));
+    expect(h.atom.current.userShiftData[1].user.qualificationIds).toEqual(["q-driver"]);
+    expect(h.atom.current.optimizationSignature).toBeNull();
+    expect(h.toasts).toEqual([["info", "scheduleSearchRosterChanged"]]);
+  });
+
   it("switching to another roster tab mid-run: the signature is the solved roster's, and it reads optimal there", async () => {
     const other = rosterOf("o", 2, false, "u1");
     const start = startState([rosterOf("w", 2, true), other]);

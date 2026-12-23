@@ -2,16 +2,20 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import {
+  IconCertificate,
   IconCheck,
   IconUserPlus,
   IconPencil,
   IconCopy,
+  IconShieldCheck,
   IconTrash,
 } from "@tabler/icons-react";
 import { useContextMenu, ContextMenuKind } from "../../stores/contextMenuStore";
 import { useMultiSelect } from "../../stores/selectionStore";
 import { trackEvent } from "../../lib/analytics";
 import { computeMenuPosition } from "./contextMenuPosition";
+import { useOpenRequirementsPopover } from "../qualifications/RequirementsPopover";
+import { PersonQualificationsPopover } from "../qualifications/PersonQualificationsPopover";
 
 export { computeMenuPosition };
 
@@ -27,7 +31,7 @@ interface ContextMenuRootProps {
   handlers: ContextMenuActionHandlers;
 }
 
-type MenuAction = "select" | "assign-worker" | "rename" | "copy-name" | "delete";
+type MenuAction = "select" | "assign-worker" | "requirements" | "qualifications" | "rename" | "copy-name" | "delete";
 
 interface MenuItem {
   action: MenuAction;
@@ -40,7 +44,13 @@ interface MenuItem {
 export function ContextMenuRoot({ handlers }: ContextMenuRootProps) {
   const { t } = useTranslation();
   const { state, close, openAssignPopover, requestRename } = useContextMenu();
-  const { handlePostRowClick, handleStaffRowClick } = useMultiSelect();
+  const { handlePostRowClick, handleStaffRowClick, multiSelected, isMultiChecked } = useMultiSelect();
+  const openRequirements = useOpenRequirementsPopover();
+  // Staff "Qualifications…": the picker takes the menu's place.
+  const [qualificationsOf, setQualificationsOf] = useState<{
+    userIds: string[];
+    point: { x: number; y: number };
+  } | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   const [focusedIdx, setFocusedIdx] = useState(0);
@@ -55,6 +65,7 @@ export function ContextMenuRoot({ handlers }: ContextMenuRootProps) {
           label: t("contextMenu.assignWorker"),
           icon: <IconUserPlus size={14} />,
         },
+        { action: "requirements", label: t("contextMenu.requirements"), icon: <IconShieldCheck size={14} /> },
         { action: "rename", label: t("contextMenu.rename"), icon: <IconPencil size={14} /> },
         { action: "copy-name", label: t("contextMenu.copyName"), icon: <IconCopy size={14} /> },
         {
@@ -67,6 +78,7 @@ export function ContextMenuRoot({ handlers }: ContextMenuRootProps) {
     }
     return [
       { action: "select", label: t("contextMenu.select"), icon: <IconCheck size={14} /> },
+      { action: "qualifications", label: t("contextMenu.qualifications"), icon: <IconCertificate size={14} /> },
       { action: "rename", label: t("contextMenu.rename"), icon: <IconPencil size={14} /> },
       { action: "copy-name", label: t("contextMenu.copyName"), icon: <IconCopy size={14} /> },
       {
@@ -152,7 +164,11 @@ export function ContextMenuRoot({ handlers }: ContextMenuRootProps) {
     buttons[focusedIdx]?.focus();
   }, [state, focusedIdx]);
 
-  if (!state) return null;
+  if (!state) {
+    return qualificationsOf && (
+      <PersonQualificationsPopover {...qualificationsOf} onClose={() => setQualificationsOf(null)} />
+    );
+  }
 
   const runAction = (item: MenuItem) => {
     if (!state) return;
@@ -174,6 +190,16 @@ export function ContextMenuRoot({ handlers }: ContextMenuRootProps) {
       if (kind === "posts") handlePostRowClick(targetId);
       else if (handlers.onSelectStaff) handlers.onSelectStaff(targetId);
       else handleStaffRowClick(targetId);
+      return;
+    }
+    if (item.action === "qualifications") {
+      // on one of several selected people: all of them
+      const userIds = isMultiChecked(targetId, "staff") ? Array.from(multiSelected ?? []) : [targetId];
+      setQualificationsOf({ userIds, point: { x: state.x, y: state.y } });
+      return;
+    }
+    if (item.action === "requirements") {
+      openRequirements({ postId: targetId, anchorEl: state.anchorEl, point: { x: state.x, y: state.y } });
       return;
     }
     if (item.action === "rename") {

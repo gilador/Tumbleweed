@@ -1,12 +1,17 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { UniqueString } from "../../models/index";
+import { useRecoilValue } from "recoil";
+import { Post } from "../../models/index";
 import { IconPlus, IconTrash, IconPencil, IconCheck, IconX } from "@tabler/icons-react";
+import { shiftState } from "../../stores/shiftStore";
+import { RequirementChips } from "../qualifications/RequirementChip";
+import { RequirementsEditor } from "../qualifications/RequirementsEditor";
+import { BottomSheet } from "./BottomSheet";
 
 // The activity range and the shift intensity live on the roster screen (ShiftTimesCard): they shape
 // the roster, so changing them shows the effect at once. This tab is just the posts list.
 interface SettingsTabProps {
-  posts: UniqueString[];
+  posts: Post[];
   onAddPost: () => void;
   onRemovePost: (postId: string) => void;
   onEditPost: (postId: string, newName: string) => void;
@@ -29,8 +34,14 @@ export function SettingsTab({
 }: SettingsTabProps) {
   const { t } = useTranslation();
   const [deleteConfirmPostId, setDeleteConfirmPostId] = useState<string | null>(null);
+  const { activeRosterId } = useRecoilValue(shiftState);
+  const [requirementsPostId, setRequirementsPostId] = useState<string | null>(null);
+  // undefined also when the post was deleted meanwhile (sync): the sheet goes with it
+  const requirementsPost = posts.find((p) => p.id === requirementsPostId);
+  const closeRequirements = () => setRequirementsPostId(null);
 
   return (
+    <>
     <div className="px-4 py-4 pb-24 space-y-5">
       {/* Posts */}
       <div className="rounded-lg border border-border p-4 space-y-3">
@@ -41,9 +52,9 @@ export function SettingsTab({
             <p className="text-xs mt-1">{t("tapToAddFirstPost")}</p>
           </div>
         ) : (
-        <div className="space-y-2">
+        <div className="divide-y divide-border">
           {posts.map((post) => (
-            <div key={post.id} className="flex items-center gap-2 min-h-[44px]">
+            <div key={post.id} className="flex items-center gap-2 min-h-[64px] py-2">
               {editingPostId === post.id ? (
                 <>
                   <input
@@ -72,7 +83,24 @@ export function SettingsTab({
                 </>
               ) : (
                 <>
-                  <span className="flex-1 text-sm py-2">{post.value}</span>
+                  {/* The name and its requirements are one tap target; the pencil renames */}
+                  <button
+                    type="button"
+                    data-testid={`post-requirements-${post.id}`}
+                    aria-haspopup="dialog"
+                    onClick={() => setRequirementsPostId(post.id)}
+                    className="flex min-h-[48px] min-w-0 flex-1 flex-col items-start justify-center gap-[3px] text-start"
+                  >
+                    <span className="max-w-full break-words text-sm">{post.value}</span>
+                    {post.requirements?.length ? (
+                      <RequirementChips requirements={post.requirements} showLevel className="flex-wrap" />
+                    ) : (
+                      <span className="inline-flex items-center gap-1 text-xs leading-[18px] text-muted-foreground">
+                        <IconPlus size={12} aria-hidden="true" />
+                        {t("requirements")}
+                      </span>
+                    )}
+                  </button>
                   <button
                     type="button"
                     aria-label={t("editPostName")}
@@ -139,5 +167,11 @@ export function SettingsTab({
         <IconPlus size={24} />
       </button>
     </div>
+    {requirementsPost && (
+      <BottomSheet label={t("requirementsFor", { name: requirementsPost.value })} onClose={closeRequirements}>
+        <RequirementsEditor rosterId={activeRosterId} postId={requirementsPost.id} onClose={closeRequirements} touch />
+      </BottomSheet>
+    )}
+    </>
   );
 }

@@ -3,7 +3,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRecoilValue } from "recoil";
 import { useTranslation } from "react-i18next";
 import { User } from "../models";
+import { RoundAddButton } from "./RoundAddButton";
 import { StaffAvatar } from "./StaffAvatar";
+import { QualificationTags } from "./qualifications/QualificationTag";
 import { useContextMenu, renameTargetState } from "../stores/contextMenuStore";
 import {
   staffRowToggleAction,
@@ -29,6 +31,11 @@ export interface WorkerListProps {
   compactRows?: boolean;
   /** Adds a staff member; when set, the empty list shows a ghost row that triggers it. */
   onAdd?: () => void;
+  /**
+   * Current layouts: a round "+" (calls `onAdd`) centred above the list, outside its scrolling part.
+   * Not with an empty list, whose ghost row is then the only add control.
+   */
+  addOnTop?: boolean;
   /** Current layouts: a pencil button at the end of each row renames (no hover pencil over the avatar). */
   renamePencil?: boolean;
   /**
@@ -75,6 +82,7 @@ export function WorkerList({
   hideScrollChevrons = false,
   compactRows = false,
   onAdd,
+  addOnTop = false,
   renamePencil = false,
   onViewSelect,
   noMatchText,
@@ -220,6 +228,11 @@ export function WorkerList({
           <IconChevronDown size={20} strokeWidth={2.5} />
         </button>
       )}
+      {addOnTop && onAdd && (users.length > 0 || noMatchText) && (
+        <div className="flex flex-none justify-center pb-2">
+          <RoundAddButton data-testid="staff-add" label={t("addStaffMember")} onClick={onAdd} />
+        </div>
+      )}
       <div
         ref={scrollRef}
         data-testid="staff-section-content"
@@ -270,6 +283,7 @@ export function WorkerList({
               const isEditingThis = editingUserId === user.id;
               // View selection (no checkboxes): the selected look, as the phone's checked rows.
               const isViewSelected = viewSelect && isChecked;
+              const hasTags = (user.qualificationIds?.length ?? 0) > 0;
               return (
                 <div
                   key={user.id}
@@ -336,7 +350,14 @@ export function WorkerList({
                       </button>
                     )}
                   </div>
-                  <div className="flex-1 min-w-0">
+                  {/* With tags: `dir="auto"` puts them on the side the name is on (a Hebrew name in English,
+                      and the other way round); the negative margin keeps the row at its 52px. */}
+                  <div
+                    className={`flex-1 min-w-0${
+                      !hasTags ? "" : compactRows ? " flex items-center gap-1" : " -my-1.5"
+                    }`}
+                    dir={hasTags ? "auto" : undefined}
+                  >
                     {isEditingThis ? (
                       <input
                         ref={editInputRef}
@@ -366,6 +387,11 @@ export function WorkerList({
                         {user.name}
                       </span>
                     )}
+                    <QualificationTags
+                      ids={user.qualificationIds}
+                      compact={compactRows}
+                      className={compactRows ? "flex-none" : "px-2"}
+                    />
                   </div>
                   {/* Row end (current layouts): one fixed slot. It holds the shift counter, and on hover the
                       rename pencil takes that same spot, so the pencil is always in one place and every

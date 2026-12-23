@@ -142,11 +142,14 @@ describe("ShiftManager on a short viewport", () => {
     expect(SHIFT_MANAGER_SRC).toContain('<div className="flex-1 min-h-0 flex flex-col">{workerList}</div>');
   });
 
-  it("C: one-line staff header with the count, and the settings panel never resizes the roster region", () => {
+  it("C: one-line staff header without a count, and the settings panel never resizes the roster region", () => {
     expect(SHIFT_MANAGER_SRC).toContain("compact={isShort || !isCurrent}");
-    expect(SHIFT_MANAGER_SRC).toContain("showCount={!isCurrent && !isShort}");
-    expect(STAFF_HEADER_SRC).toContain("compact && showCount");
-    expect(STAFF_HEADER_SRC).toContain("tabular-nums");
+    expect(SHIFT_MANAGER_SRC).not.toContain("showCount");
+    expect(STAFF_HEADER_SRC).not.toContain("showCount");
+    // the title is followed directly by the legacy layout's add pill, then by the tools at the row's end
+    expect(STAFF_HEADER_SRC).toMatch(
+      /\{t\("staff"\)\}<\/h2>\}\s*\{onAdd && \(\s*<button[\s\S]*?<\/button>\s*\)\}\s*(\{\/\*[^*]*\*\/\}\s*)?\{sortMode && onSortChange && \(\s*<div className=\{`ms-auto /
+    );
     expect(SHIFT_MANAGER_SRC).not.toContain("rosterFill");
     // the roster's minimum height is constant: the settings panel is an overlay
     expect(VARIANT_LAYOUT_SRC).not.toContain("rosterFill");

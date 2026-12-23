@@ -1,5 +1,6 @@
 import { SUNDAY_NOON, seedState24, seedState7d } from "../__fixtures__/state";
-import { applyChanges } from "../applyCard";
+import type { PostRequirement } from "../../models";
+import { applyCard, applyChanges, BlockedCardError } from "../applyCard";
 import { buildCard, type BuildResult } from "../buildCard";
 import { hourIdsFor } from "../cells";
 import { fingerprint, viewOf } from "../storeView";
@@ -233,6 +234,80 @@ describe("buildCard: assign, unassign, swap", () => {
     const { res } = parse(text, state);
     expect(res.ops.map((o) => o.type)).toContain("add_slot");
     expect(buildOps(res.ops, text, state)).toMatchObject({ type: "refused", code: "unsupported" });
+  });
+});
+
+/** Adds the team's list, one post's requirements and people's qualifications to a state. */
+function qualify(state: ShiftState, postId: string, requirements: PostRequirement[], held: Record<string, string[]> = {}): ShiftState {
+  return {
+    ...state,
+    qualifications: [{ id: "q-bar", name: "barman" }, { id: "q-car", name: "driver" }],
+    rosters: state.rosters.map((r) => ({ ...r, posts: r.posts.map((p) => (p.id === postId ? { ...p, requirements } : p)) })),
+    userShiftData: state.userShiftData.map((u) => (held[u.user.id] ? { ...u, user: { ...u.user, qualificationIds: held[u.user.id] } } : u)),
+  };
+}
+const BAR: PostRequirement[] = [{ qualificationId: "q-bar", level: "required" }];
+
+describe("buildCard: a post that requires a qualification", () => {
+  beforeEach(() => jest.spyOn(console, "log").mockImplementation(() => {}));
+  afterEach(() => jest.restoreAllMocks());
+
+  it("blocks an assign of a person who lacks it, with its own reason, and the card cannot be applied", () => {
+    const state = qualify(seedState7d(), "post_gate", BAR);
+    const b = build("put Noa on gate sunday morning", state);
+    expect(b.card.rows).toHaveLength(1);
+    expect(b.card.rows[0]).toMatchObject({ text: "Noa → gate, Sunday morning", blocked: "Noa is not qualified there, missing: barman" });
+    expect(b.card.rows[0].changes.map((c) => c.kind)).toEqual(["set_cell"]);
+    expect(() => applyCard(state, b.card)).toThrow(BlockedCardError);
+  });
+
+  it("does not block a person who holds it, or a post that requires nothing", () => {
+    const state = qualify(seedState7d(), "post_gate", BAR, { u_noa: ["q-bar"] });
+    expect(build("put Noa on gate sunday morning", state).card.rows[0].blocked).toBeUndefined();
+    expect(build("put Daniel on tower sunday morning", state).card.rows[0].blocked).toBeUndefined();
+  });
+
+  it("blocks an assign that replaces the holder", () => {
+    const state = qualify(seedState7d({ assign: [["Noa", "gate", 0, "06:00"]] }), "post_gate", BAR, { u_noa: ["q-bar"] });
+    expect(build("put Daniel on gate sunday morning", state).card.rows[0]).toMatchObject({ note: "replaces Noa", blocked: "Daniel is not qualified there, missing: barman" });
+  });
+
+  it("blocks a swap whichever of the two would land on the post", () => {
+    const state = qualify(seedState7d({ assign: [["Noa", "gate", 0, "06:00"], ["Daniel", "tower", 0, "14:00"]] }), "post_gate", BAR, { u_noa: ["q-bar"] });
+    const blocked = (text: string, s: ShiftState) => build(text, s).card.rows.map((r) => r.blocked);
+    expect(blocked("swap Noa and Daniel", state)).toEqual(["Daniel is not qualified there, missing: barman", undefined]);
+    expect(blocked("swap Daniel and Noa", state)).toEqual(["Daniel is not qualified there, missing: barman", undefined]);
+    const other = qualify(seedState7d({ assign: [["Noa", "gate", 0, "06:00"], ["Daniel", "tower", 0, "14:00"]] }), "post_tower", BAR, { u_daniel: ["q-bar"] });
+    expect(blocked("swap Noa and Daniel", other)).toEqual([undefined, "Noa is not qualified there, missing: barman"]);
+  });
+
+  it("names every missing qualification, and one the team's list does not have", () => {
+    const requirements: PostRequirement[] = [...BAR, { qualificationId: "q-car", level: "required" }, { qualificationId: "q-gone", level: "required" }];
+    const blocked = (held?: string[]) => build("put Noa on gate sunday morning", qualify(seedState7d(), "post_gate", requirements, held ? { u_noa: held } : {})).card.rows[0].blocked;
+    expect(blocked()).toBe("Noa is not qualified there, missing: barman, driver, Unknown qualification");
+    expect(blocked(["q-bar", "q-gone"])).toBe("Noa is not qualified there, missing: driver");
+  });
+
+  it("says both reasons when the person is also unavailable", () => {
+    const state = unavailable(qualify(seedState7d(), "post_gate", BAR), "u_noa", "gate", 0, "06:00");
+    expect(build("put Noa on gate sunday morning", state).card.rows[0].blocked).toBe("Noa is marked unavailable there; Noa is not qualified there, missing: barman");
+  });
+
+  it("a person the same card adds holds no qualification", () => {
+    const ops = [{ type: "add_person", name: "Ami" }, { type: "assign", personId: "new:Ami", postId: "post_gate", slotId: "slot@06:00", day: "sunday" }] as unknown as PlannedOp[];
+    expect(buildOps(ops, "x", qualify(seedState7d(), "post_gate", BAR)).card.rows.map((r) => r.blocked)).toEqual([undefined, "Ami is not qualified there, missing: barman"]);
+  });
+
+  it.each([
+    ["no requirements", []],
+    ["a preferred one", [{ qualificationId: "q-bar", level: "preferred" }]],
+  ] as [string, PostRequirement[]][])("%s: the same rows as without the feature", (_, requirements) => {
+    const plain = unavailable(seedState7d({ assign: [["Noa", "gate", 0, "06:00"], ["Daniel", "tower", 0, "14:00"]] }), "u_daniel", "gate", 0, "06:00");
+    const state = qualify(plain, "post_gate", requirements, { u_eve: ["q-bar"] });
+    for (const text of ["put Daniel on gate sunday morning", "put Eve on gate monday morning", "swap Noa and Daniel", "remove Noa from gate sunday"]) {
+      expect(build(text, state).card.rows).toEqual(build(text, plain).card.rows);
+    }
+    expect(build("put Daniel on gate sunday morning", state).card.rows[0].blocked).toBe("Daniel is marked unavailable there");
   });
 });
 

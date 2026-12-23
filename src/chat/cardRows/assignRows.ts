@@ -7,6 +7,17 @@ import type { CardRow } from "../types";
 import { refuse, rowsOf, type Refusal, type RowBuilder, type RowContext } from "./context";
 
 const unavailableText = (ctx: RowContext, userId: string) => `${ctx.personName(userId)} is marked unavailable there`;
+const unqualifiedText = (ctx: RowContext, userId: string, missing: string[]) => `${ctx.personName(userId)} is not qualified there, missing: ${missing.join(", ")}`;
+
+/** Why the person cannot be put in the cell (unavailable, not qualified, or both), as the row's `blocked`; {} when they can. */
+function blockedFor(ctx: RowContext, userId: string, postId: string, hourId: string): Pick<CardRow, "blocked"> {
+  const missing = ctx.missingQualifications(userId, postId);
+  const reasons = [
+    ...(ctx.isUnavailable(userId, postId, hourId) ? [unavailableText(ctx, userId)] : []),
+    ...(missing.length ? [unqualifiedText(ctx, userId, missing)] : []),
+  ];
+  return reasons.length ? { blocked: reasons.join("; ") } : {};
+}
 
 /** Hours for the op's stated shift and day, or a refusal for a shift the roster does not have. */
 function scopeHours(op: PlannedOp, ctx: RowContext): { type: "hours"; hours: string[] } | Refusal {
@@ -36,7 +47,7 @@ export const assignRows: RowBuilder = (op, ctx) => {
       return ctx.row(text, [change], {
         ...(current ? { tone: "warning" as const } : {}),
         ...(notes.length ? { note: notes.join("; ") } : {}),
-        ...(ctx.isUnavailable(personId, postId, hourId) ? { blocked: unavailableText(ctx, personId) } : {}),
+        ...blockedFor(ctx, personId, postId, hourId),
       });
     }),
   );
@@ -80,7 +91,7 @@ export const swapRows: RowBuilder = (op, ctx) => {
   return rowsOf(
     cells.map(({ postId, hourId, from, to }) =>
       ctx.row(`${ctx.whereText(postId, hourId)}: ${ctx.personName(from)} → ${ctx.personName(to)}`, [ctx.setCell(postId, hourId, to)], {
-        ...(ctx.isUnavailable(to, postId, hourId) ? { blocked: unavailableText(ctx, to) } : {}),
+        ...blockedFor(ctx, to, postId, hourId),
       }),
     ),
   );

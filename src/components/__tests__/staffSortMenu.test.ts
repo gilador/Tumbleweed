@@ -11,11 +11,12 @@ const en = JSON.parse(read("../../locales/en.json"));
 const he = JSON.parse(read("../../locales/he.json"));
 
 describe("StaffSectionHeader sort menu", () => {
-  it("follows the add button, only when wired", () => {
-    const add = STAFF_HEADER_SRC.indexOf('{t("addUserShort")}');
-    const sort = STAFF_HEADER_SRC.indexOf("{sortMode && onSortChange && <StaffSortMenu value={sortMode} onChange={onSortChange} />}");
-    expect(add).toBeGreaterThan(-1);
-    expect(sort).toBeGreaterThan(add);
+  it("desktop: the choices come before the Clear item in the \"more\" menu, only when wired", () => {
+    const clear = STAFF_HEADER_SRC.indexOf('data-testid="staff-clear"');
+    const sort = STAFF_HEADER_SRC.indexOf("<SortChoices", STAFF_HEADER_SRC.indexOf("function StaffMoreMenu("));
+    expect(sort).toBeGreaterThan(-1);
+    expect(clear).toBeGreaterThan(sort);
+    expect(STAFF_HEADER_SRC).toMatch(/\{sortMode && onSortChange && \([\s\S]*?<StaffMoreMenu\s+sortMode=\{sortMode\}\s+onSortChange=\{onSortChange\}/);
   });
 
   it("the button is a 26px labelled menu button", () => {

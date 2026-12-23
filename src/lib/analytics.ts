@@ -1,7 +1,7 @@
 import posthog from "posthog-js";
 import { getSetting } from "./settings";
 
-type CoreEventMap = {
+export type CoreEventMap = {
   "schedule-created": { postCount: number };
   "optimizer-run": { staffCount: number; constraintCount: number; durationMs: number };
   "optimizer-run-multi": { staffCount: number; constraintCount: number; durationMs: number };
@@ -67,8 +67,19 @@ type CoreEventMap = {
   "context-menu-open": { kind: "staff" | "posts" };
   "context-menu-action": {
     kind: "staff" | "posts";
-    action: "select" | "assign-worker" | "rename" | "delete" | "copy-name";
+    action: "select" | "assign-worker" | "rename" | "delete" | "copy-name" | "qualifications" | "requirements";
   };
+  "qualifications-manage-open": { source: "staff-header" | "picker" | "requirements" | "strip" };
+  "qualification-add": { totalAfter: number };
+  "qualification-rename": Record<string, never>;
+  /** How many people held it, and how many posts (of all rosters) required or preferred it. */
+  "qualification-delete": { peopleCount: number; postCount: number };
+  /** `count`: the people it changed (those who already held it, or did not, are not counted). */
+  "qualification-grant": { count: number };
+  "qualification-revoke": { count: number };
+  /** The requirements editor opened from a post's own button (the menu's item is a context-menu-action). */
+  "requirements-open": { source: "time-row" | "position-card" | "week-grid" };
+  "post-requirement-set": { level: "required" | "preferred" | "none" };
   "hour-strip-click": { chipIndex: number };
   "horizontal-scroll-start": Record<string, never>;
   "schedule-grid-chevron-click": { direction: "start" | "end" };

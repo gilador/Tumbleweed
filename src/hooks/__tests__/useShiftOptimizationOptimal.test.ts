@@ -5,7 +5,7 @@ import { readFileSync } from "fs";
 import { resolve } from "path";
 import type { UserShiftData } from "../../models";
 import { buildOptimizationSignature } from "../../service/optimizationSignature";
-import { deriveOptimizeStatus, type OptimizeStatusInput } from "../../service/optimizeStatus";
+import { deriveOptimizeStatus, type OptimizeStatus, type OptimizeStatusInput } from "../../service/optimizeStatus";
 
 const HOOK = readFileSync(resolve(__dirname, "../useShiftOptimization.ts"), "utf8");
 
@@ -35,6 +35,7 @@ function input(over: Partial<OptimizeStatusInput> = {}): OptimizeStatusInput {
     activeRosterId: "r1",
     userShiftData: users,
     selectedShiftCount: 2,
+    shortfall: null,
     roster,
     ...over,
   };
@@ -72,13 +73,46 @@ describe("deriveOptimizeStatus", () => {
   });
 });
 
+describe("deriveOptimizeStatus with a missing required qualification", () => {
+  const shortfall = { kind: "qualification", qualificationId: "q-driver", missing: 2 } as const;
+  const empty = { ...roster, assignments: [[null, null]] };
+  const both = (over: Partial<OptimizeStatusInput>) => ({
+    without: deriveOptimizeStatus(input(over)),
+    missing: deriveOptimizeStatus(input({ ...over, shortfall })),
+  });
+
+  it.each<[string, Partial<OptimizeStatusInput>, OptimizeStatus["effect"]]>([
+    ["no assignments yet", { roster: empty }, "mark-not-optimised"],
+    ["no saved signature", { optimizationSignature: null }, null],
+    ["assignments changed by hand", { roster: { ...roster, assignments: [["u2", "u1"]] } }, null],
+    ["inputs changed", { roster: { ...roster, endTime: "18:00" } }, "clear-signature"],
+    ["inputs changed, before the load", { roster: { ...roster, endTime: "18:00" }, hasInitialized: false }, null],
+  ])("%s: ready becomes disabled, with the same state change", (_, over, effect) => {
+    const { without, missing } = both(over);
+    expect(without).toMatchObject({ disabled: false, effect });
+    expect(without).not.toHaveProperty("shortfall");
+    expect(missing).toEqual({ ...without, disabled: true, shortfall });
+  });
+
+  it.each<[string, Partial<OptimizeStatusInput>]>([
+    ["edit mode", { isEditing: true }],
+    ["out of sync", { syncStatus: "out-of-sync" }],
+    ["optimal", {}],
+    ["no staff", { roster: empty, userShiftData: [] }],
+  ])("%s: already disabled, unchanged", (_, over) => {
+    const { without, missing } = both(over);
+    expect(without.disabled).toBe(true);
+    expect(missing).toEqual(without);
+  });
+});
+
 describe("useShiftOptimization reads the status during the render (source)", () => {
   it("derives it with useMemo and holds no state for it", () => {
     expect(HOOK).toContain("const optimizeStatus = useMemo(");
     expect(HOOK).toContain("deriveOptimizeStatus({");
     expect(HOOK).toContain("const isOptimizeDisabled = optimizeStatus.disabled;");
     expect(HOOK).toContain("const isAlreadyOptimized = optimizeStatus.alreadyOptimized;");
-    expect(HOOK).toContain("const optimizeButtonTitle = t(optimizeStatus.titleKey);");
+    expect(HOOK).toContain('const optimizeButtonTitle = optimizeStatus.shortfall ? missingText(optimizeStatus.shortfall, "line") : t(optimizeStatus.titleKey);');
     expect(HOOK).not.toMatch(/setIsAlreadyOptimized|setIsOptimizeDisabled|setOptimizeButtonTitle/);
   });
 

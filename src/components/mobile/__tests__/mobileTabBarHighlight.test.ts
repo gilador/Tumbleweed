@@ -38,7 +38,7 @@ describe("mobile tab bar setup dot", () => {
 
   it("MobileShell puts Staff in warningTabs when uncoverable or the last optimisation failed", () => {
     expect(shell).toMatch(
-      /postCount > 0 &&\s+\(needsMoreStaffToCover\([^;]*?postCount, staffCount, days\) \|\|\s+recoilState\.optimizationFailed === true\)\s*\) warningTabs\.push\("staff"\)/
+      /postCount > 0 &&\s+\(needsMoreStaffToCover\([^;]*?postCount, staffCount, days\) \|\|\s+gapFor\(days\) !== null \|\|\s+gapFor\(activeRoster\.hours\?\.length \?\? 0\) !== null \|\|\s+recoilState\.optimizationFailed === true\)\s*\) warningTabs\.push\("staff"\)/
     );
     // weekly rosters are judged over their 7 days
     expect(shell).toContain("const days = rosterDays(activeRoster.scheduleMode);");

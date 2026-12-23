@@ -4,11 +4,12 @@
  * `newId` (card, row and question ids, and the ids of people and posts the card creates).
  *
  * The planner lists cells, not forms, so rows are grouped from the changes themselves: cell writes
- * by (new holder, post, holder before, blocked), availability by (person, open / close, which posts
+ * by (new holder, post, holder before, why blocked), availability by (person, open / close, which posts
  * at that hour), and each group's hours compressed into day ranges and "all shifts".
  */
 import type { ShiftState } from "../../stores/shiftStore";
 import { computeLevels, staffShortfall } from "../../service/shiftLevels";
+import { missingQualifications } from "../missingQualifications";
 import { fingerprint } from "../storeView";
 import type { Card, CardRow, ChatReply, NoticeCode, Question, StoreChange } from "../types";
 import type {
@@ -277,7 +278,7 @@ export function answerText(block: AnswerBlock, labels: Labels, maps: FixtureMaps
   const dayIdx = (d: string | null) => maps.days.indexOf(d?.toLowerCase() ?? null);
   const shiftIdx = (s: string) => maps.shifts.indexOf(s);
   const rows = [...block.rows].sort((a, b) => dayIdx(a.day) - dayIdx(b.day) || shiftIdx(a.shift) - shiftIdx(b.shift));
-  const prefix = withCard === null ? [] : [block.on === "card" ? S.answerPrefixCard : S.answerPrefixRoster];
+  const prefix = withCard === null ? [] : [block.on !== "card" ? S.answerPrefixRoster : withCard ? S.answerPrefixCard : S.answerPrefixCardBlocked];
   if (block.query === "workload") return [...prefix, ...workloadLines(block as unknown as WorkloadAnswer, labels)].join("\n");
 
   /** One line per day: "Monday: morning: Noa (Gate); night: Eve". */
@@ -441,7 +442,10 @@ interface Group {
   before: string | null;
   /** Close / open rows: the posts this row covers at each of its hours ("*" = every post). */
   sig: string;
+  /** The person is unavailable at the row's cells (the planner's `blocked`). */
   blocked: boolean;
+  /** Names of the qualifications the post requires and the person lacks: the row is blocked for that. */
+  unqualified?: string[];
   cells: FixtureCell[];
   changes: StoreChange[];
   tone: CardRow["tone"];
@@ -496,6 +500,7 @@ function cardReply(response: Extract<PlannerResponse, { kind: "card" }>, ctx: Re
     return h;
   };
 
+  const roster = state.rosters.find((r) => r.id === maps.rosterId);
   const holderBefore = new Map(fixture.assignments.map((a) => [cellKey(a.post, a.day, a.shift), a.person]));
   const closedBefore = new Set(fixture.unavailable.map((u) => `${u.person}\u0000${cellKey(u.post, u.day, u.shift)}`));
   const blocked = new Set(response.blocked.map((b) => cellKey(b.post, b.day, b.shift)));
@@ -585,13 +590,16 @@ function cardReply(response: Extract<PlannerResponse, { kind: "card" }>, ctx: Re
         const before = holderBefore.get(k) ?? null;
         const isBlocked = blocked.has(k);
         const kind: RowKind = c.person ? (before ? "replace" : "put") : before ? "take_off" : "clear";
-        const g = group(`cell:${kind}:${c.person ?? ""}:${c.post}:${before ?? ""}:${isBlocked}`, () => ({
+        // the planner does not know qualifications, so this block is the app's own
+        const unqualified = c.person === null ? [] : missingQualifications(state, roster, c.person, c.post, S.unknownQualification);
+        const g = group(`cell:${kind}:${c.person ?? ""}:${c.post}:${before ?? ""}:${isBlocked}${unqualified.length ? ":unqualified" : ""}`, () => ({
           kind,
           person: c.person ?? before,
           post: c.post,
           before,
           sig: "",
           blocked: isBlocked,
+          ...(unqualified.length ? { unqualified } : {}),
           tone: kind === "take_off" ? "destructive" : "normal",
         }));
         g.cells.push({ post: c.post, day: c.day, shift: c.shift });
@@ -791,7 +799,10 @@ function cardReply(response: Extract<PlannerResponse, { kind: "card" }>, ctx: Re
   const ordered = [...expanded].sort((a, b) => rank(a) - rank(b));
 
   const rows: CardRow[] = ordered.map((g) => {
-    const blockedText = g.blocked ? S.blockedUnavailable(labels.person(g.person ?? ""), labels.when(slotsOf(g))) : undefined;
+    const blockedText = [
+      ...(g.blocked ? [S.blockedUnavailable(labels.person(g.person ?? ""), labels.when(slotsOf(g)))] : []),
+      ...(g.unqualified ? [S.blockedUnqualified(labels.person(g.person ?? ""), g.unqualified)] : []),
+    ].join(" ");
     return {
       id: ctx.newId(),
       text: g.text ?? "",
@@ -807,7 +818,7 @@ function cardReply(response: Extract<PlannerResponse, { kind: "card" }>, ctx: Re
   if (!response.confirmable && rows.length && !rows.some((r) => r.blocked)) rows[rows.length - 1] = { ...rows[rows.length - 1], blocked: S.blockedNotConfirmable };
 
   const notDone = [...notDoneReplies(response.not_done, labels, fixture), ...settings.notices];
-  const answers = answerReplies(response.answers, labels, maps, rows.length ? response.confirmable : null);
+  const answers = answerReplies(response.answers, labels, maps, rows.length ? response.confirmable && !rows.some((r) => r.blocked) : null);
   if (!rows.length) return { replies: [...notDone, ...answers] };
   const card: Card = { id: ctx.newId(), fingerprint: fingerprint(state), sourceText: ctx.sourceText, ops: [], rows };
   return { replies: [{ type: "card", card }, ...notDone, ...answers], card };

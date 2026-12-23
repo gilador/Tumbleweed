@@ -4,7 +4,7 @@ import assignmentsFixture from "./fixtures/weekly-view-7d-with-assignments.json"
 
 // Verifies that when posts multi-select is active, the BulkSelectionBar
 // (kind="posts") mounts INLINE inside the schedule controls row
-// (`.d-strip-row`, sibling of `data-testid="add-position-button"`),
+// (`.d-strip-row`, sibling of `data-testid="schedule-controls-cluster"`),
 // and is NOT mounted as a banner above the schedule heading anymore.
 //
 // Strengthening (per CTO triage):
@@ -92,16 +92,17 @@ test.describe("Bulk selection bar — inline placement (posts)", () => {
     await expect(barInRow).toHaveCount(1);
     await expect(barInRow).toBeVisible();
 
-    // Bar's wrapper is a sibling of the schedule-controls-cluster (which
-    // itself contains add-position-button). I.e. both share the same parent
-    // `.d-strip-row`.
+    // Bar's wrapper is a sibling of the schedule-controls-cluster. I.e. both
+    // share the same parent `.d-strip-row`. The add-position button is not in
+    // the row: it is the round "+" at the start of the cards.
     const cluster = stripRow.locator(
       '[data-testid="schedule-controls-cluster"]'
     );
     await expect(cluster).toHaveCount(1);
     await expect(
-      cluster.locator('[data-testid="add-position-button"]')
-    ).toHaveCount(1);
+      stripRow.locator('[data-testid="add-position-button"]')
+    ).toHaveCount(0);
+    await expect(page.getByTestId("add-position-button")).toHaveCount(1);
 
     // Verify in DOM that the bar's nearest `.d-strip-row` ancestor is the
     // same node as the cluster's nearest `.d-strip-row` ancestor.
@@ -292,13 +293,13 @@ test.describe("Bulk selection bar — inline placement (posts)", () => {
     expect(oldAbsoluteCount).toBe(0);
   });
 
-  test("Clear assignments button: visible inside controls cluster after +Add position when assignments exist (seeded fixture)", async ({
+  test("Clear assignments button: visible inside controls cluster, without the add-position button, when assignments exist (seeded fixture)", async ({
     page,
   }) => {
     // PART 2 — seed a state that has assignments via the captured fixture,
-    // then assert the button is mounted inside the controls cluster as a
-    // sibling AFTER `add-position-button`, and the old absolute-positioned
-    // button is NOT present.
+    // then assert the button is mounted inside the controls cluster, the
+    // round add-position button is not (it stands before the cards), and the
+    // old absolute-positioned button is NOT present.
     await seedShiftState(page, assignmentsFixture as object);
     await waitForApp(page);
 
@@ -307,41 +308,17 @@ test.describe("Bulk selection bar — inline placement (posts)", () => {
     );
     await expect(cluster).toHaveCount(1);
 
-    const addBtn = cluster.locator('[data-testid="add-position-button"]');
     const clearBtn = cluster.locator(
       '[data-testid="clear-assignments-button"]'
     );
 
-    await expect(addBtn).toHaveCount(1);
+    await expect(page.getByTestId("add-position-button")).toHaveCount(1);
+    await expect(cluster.getByTestId("add-position-button")).toHaveCount(0);
     await expect(clearBtn).toHaveCount(1);
     await expect(clearBtn).toBeVisible();
 
     // The label uses the existing i18n key `clearAssignments` → "Clear" (en).
     await expect(clearBtn).toHaveText(/Clear/);
-
-    // DOM ordering: clear button comes AFTER add-position-button as a
-    // sibling within `schedule-controls-cluster`.
-    const order = await page.evaluate(() => {
-      const c = document.querySelector(
-        '[data-testid="schedule-controls-cluster"]'
-      );
-      if (!c) return null;
-      const kids = Array.from(c.children);
-      const addIdx = kids.findIndex(
-        (k) =>
-          (k as HTMLElement).getAttribute("data-testid") ===
-          "add-position-button"
-      );
-      const clearIdx = kids.findIndex(
-        (k) =>
-          (k as HTMLElement).getAttribute("data-testid") ===
-          "clear-assignments-button"
-      );
-      return { addIdx, clearIdx, total: kids.length };
-    });
-    expect(order).not.toBeNull();
-    expect(order!.addIdx).toBeGreaterThanOrEqual(0);
-    expect(order!.clearIdx).toBeGreaterThan(order!.addIdx);
 
     // The old absolutely-positioned button (`.absolute.top-1.end-1`) is GONE
     // from the schedule section.

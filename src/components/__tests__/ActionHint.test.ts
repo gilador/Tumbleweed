@@ -107,6 +107,23 @@ describe("getActionHint — conflicts", () => {
   });
 });
 
+describe("getActionHint — missing qualifications", () => {
+  const shortfall = { kind: "qualification" as const, qualificationId: "q-1", missing: 2 };
+
+  it("names the shortfall, over a general shortage, a failed run and conflicts", () => {
+    for (const p of [{}, { staff: 2, posts: 10 }, { optimizationFailed: true }, { conflictCount: 2 }, { hasAssignments: true, isOptimized: true }]) {
+      expect(getActionHint({ ...base, ...p, shortfall })).toEqual({ hint: { key: "needQualified", shortfall }, variant: "warning" });
+    }
+  });
+
+  it("missing inputs still come first; no shortfall changes nothing", () => {
+    expect(getActionHint({ ...base, staff: 0, shortfall }).hint).toEqual({ key: "hintAddStaff" });
+    for (const p of [{}, { staff: 2, posts: 10 }, { optimizationFailed: true }, { conflictCount: 2 }, { hasAssignments: true }]) {
+      expect(getActionHint({ ...base, ...p, shortfall: null })).toEqual(getActionHint({ ...base, ...p }));
+    }
+  });
+});
+
 describe("getActionHint — priority order", () => {
   it("no staff wins over optimized", () => {
     expect(hint({ staff: 0, isOptimized: true, hasAssignments: true }).hint).toEqual({ key: "hintAddStaff" });

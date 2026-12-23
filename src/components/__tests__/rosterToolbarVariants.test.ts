@@ -1,5 +1,6 @@
 // Desktop, weekly roster: one roster toolbar under the tabs in both the day and the week view:
-// [day | week] [Shift times] [+ Add position], then (day view only) [time | position] [days].
+// [day | week] [Shift times], then (day view only) [time | position] [days]. "Add position" is not in it:
+// it is the round "+" at the start of the positions list (see addPositionButton.render.test.tsx).
 import { readFileSync } from "fs";
 import { resolve } from "path";
 import { daysWithAssignedUsers } from "../../service/assignmentDays";
@@ -18,20 +19,19 @@ describe("week view toolbar (ShiftManager weekToolbar)", () => {
     expect(MANAGER).toMatch(/<>\s*\{weekToolbar\}/);
   });
 
-  it("starts with the day/week toggle, then Shift times and Add position, wired like the day view's", () => {
+  it("starts with the day/week toggle, then Shift times, wired like the day view's; adding a position is the week grid's round button", () => {
     expect(MANAGER).toMatch(
       /const toolbarStart = \(\s*<ScheduleViewToggle weeklyView=\{weeklyView\} onWeeklyViewChange=\{setWeeklyView\} \/>/
     );
     const start = WEEK_TOOLBAR.indexOf("{toolbarStart}");
     const shift = WEEK_TOOLBAR.indexOf('data-testid="shift-settings-button"');
-    const add = WEEK_TOOLBAR.indexOf('data-testid="add-position-button"');
     expect(start).toBeGreaterThan(-1);
     expect(shift).toBeGreaterThan(start);
-    expect(add).toBeGreaterThan(shift);
     expect(WEEK_TOOLBAR).toMatch(/onClick=\{handleToggleShiftSettings\}/);
-    expect(WEEK_TOOLBAR).toMatch(/onClick=\{handleAddPost\}/);
+    expect(WEEK_TOOLBAR).not.toMatch(/add-position-button|AddPositionButton|handleAddPost/);
+    expect(between(MANAGER, "<WeeklyRosterGrid", "/>")).toContain("onAddPost={weeklyToolbar ? handleAddPost : undefined}");
     expect(WEEK_TOOLBAR).toContain('{t("shiftTimes")}');
-    expect(WEEK_TOOLBAR).toContain('{t("addPosition")}');
+    expect(WEEK_TOOLBAR).not.toContain('t("addPosition")');
   });
 
   it("has no grouping or day strip", () => {
@@ -63,23 +63,35 @@ describe("week view toolbar (ShiftManager weekToolbar)", () => {
   });
 
   it("the shown day and the grouping live in ShiftManager, so they survive switching views", () => {
-    expect(MANAGER).toMatch(/selectedDay: rosterDay,\s*onSelectedDayChange: setRosterDay,\s*groupBy: rosterGroupBy,\s*onGroupByChange: setRosterGroupBy,/);
+    expect(MANAGER).toMatch(/selectedDay: rosterDay,\s*onSelectedDayChange: setRosterDay,\s*\}\)\}/);
     expect(TABLE).toContain("const selectedDay = selectedDayProp ?? ownSelectedDay;");
     expect(TABLE).toContain("const groupBy = groupByProp ?? ownGroupBy;");
   });
 });
 
+describe("the time / position choice", () => {
+  // Adding or deleting a position changes the roster table's key, which mounts it anew: a choice kept
+  // inside it would fall back to "position".
+  it("is given to the roster table for every roster, not only a weekly one", () => {
+    const table = between(MANAGER, "<AvailabilityTableView", "{...(weeklyToolbar && {");
+    expect(table).toContain("activeRoster.posts?.map((p) => p.id)");
+    expect(table).toContain("groupBy={rosterGroupBy}");
+    expect(table).toContain("onGroupByChange={setRosterGroupBy}");
+    const weeklyOnly = between(MANAGER, "{...(weeklyToolbar && {", "})}");
+    expect(weeklyOnly).not.toMatch(/groupBy|onGroupByChange/);
+  });
+});
+
 describe("roster table toolbar order (rosterToolbar)", () => {
-  it("puts start first, then Shift times, Add position, then the group toggle", () => {
+  it("puts start first, then Shift times, then the group toggle, with no Add position button", () => {
     const cluster = between(TABLE, 'data-testid="schedule-controls-cluster"', "{isWeekly && (");
     const start = cluster.indexOf("rosterToolbar ? rosterToolbar.start : <GroupToggle");
     const shift = cluster.indexOf('data-testid="shift-settings-button"');
-    const add = cluster.indexOf('data-testid="add-position-button"');
     const group = cluster.indexOf("{rosterToolbar && <GroupToggle");
     expect(start).toBeGreaterThan(-1);
     expect(shift).toBeGreaterThan(start);
-    expect(add).toBeGreaterThan(shift);
-    expect(group).toBeGreaterThan(add);
+    expect(group).toBeGreaterThan(shift);
+    expect(cluster).not.toMatch(/add-position-button|AddPositionButton|onAddPost/);
   });
 });
 

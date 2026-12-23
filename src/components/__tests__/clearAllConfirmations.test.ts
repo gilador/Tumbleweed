@@ -20,30 +20,34 @@ const en = JSON.parse(read("../../locales/en.json"));
 const he = JSON.parse(read("../../locales/he.json"));
 
 describe("staff box Clear (current layouts)", () => {
-  it("renders Add, then Clear, then sort; Clear only with staff and only when wired", () => {
+  it("is the last item of the \"more\" menu, after the sort choices; only with staff and only when wired", () => {
     const add = header.indexOf('t("addUserShort")');
     const clear = header.indexOf('data-testid="staff-clear"');
-    const sort = header.indexOf("<StaffSortMenu value=");
+    const menu = header.indexOf("function StaffMoreMenu(");
+    const sort = header.indexOf("<SortChoices", menu);
     expect(add).toBeGreaterThan(-1);
-    expect(clear).toBeGreaterThan(add);
-    expect(sort).toBeGreaterThan(clear);
-    expect(header).toContain("{onClearAll && staffCount > 0 && (");
+    // the pill is wired only in the legacy layout, the menu only in the current ones
+    expect(header).toContain("{onAdd && (");
+    expect(header.indexOf("<StaffMoreMenu")).toBeGreaterThan(add);
+    expect(sort).toBeGreaterThan(menu);
+    expect(clear).toBeGreaterThan(sort);
+    expect(header).toContain("onClearAll={staffCount > 0 ? onClearAll : undefined}");
+    expect(header.slice(sort, clear)).toContain("{onClearAll && (");
     const button = header.slice(header.lastIndexOf("<button", clear), header.indexOf("</button>", clear));
-    expect(button).toContain("onClick={onClearAll}");
-    // a trash icon button (named "Clear" for screen readers and on hover), the same size and look as the sort and search buttons beside it
-    expect(button).toContain('aria-label={t("clear")}');
-    expect(button).toContain('title={t("clear")}');
+    expect(button).toMatch(/onClick=\{\(\) => \{\s*close\(true\);\s*onClearAll\(\);\s*\}\}/);
+    // a menu item in the danger colour: the trash icon and words that say it removes everyone
+    expect(button).toContain('role="menuitem"');
     expect(button).toContain("<IconTrash size={14} />");
-    expect(button).not.toMatch(/>\s*\{t\("clear"\)\}\s*</);
-    expect(button).toContain(
-      "inline-flex items-center justify-center h-[26px] w-[26px] rounded-control border border-border bg-background text-foreground hover:bg-muted"
-    );
+    expect(button).toContain('{t("staffRemoveAll")}');
+    expect(button).toContain("text-destructive");
   });
 
-  it("Clear and sort wrap together as one unit", () => {
-    const group = header.indexOf('<div className="flex items-center gap-x-1.5">');
+  it("the tools are one group at the row's end, and that row never wraps", () => {
+    const group = header.indexOf('<div className={`ms-auto flex items-center ');
     expect(group).toBeGreaterThan(header.indexOf('t("addUserShort")'));
-    expect(group).toBeLessThan(header.indexOf('data-testid="staff-clear"'));
+    expect(group).toBeLessThan(header.indexOf('data-testid="staff-manage-qualifications"'));
+    expect(group).toBeLessThan(header.indexOf("<StaffMoreMenu"));
+    expect(header).toContain('${hideSelectionBar ? "" : "flex-wrap "}');
   });
 
   it("only the current layouts get the Clear (the legacy layout passes nothing)", () => {
@@ -104,6 +108,8 @@ describe("staff box Clear (current layouts)", () => {
     expect(he.clearAllStaffTitle).toBe("להסיר את כל אנשי הצוות?");
     expect(he.clearAllStaffDescription).toBe("הפעולה תסיר את כל אנשי הצוות ({{count}}), כולל הזמינות והשיבוצים שלהם. אי אפשר לבטל אותה.");
     expect(he.clearAllStaffConfirm).toBe("הסרת כולם");
+    expect(en.staffRemoveAll).toBe("Remove all staff");
+    expect(he.staffRemoveAll).toBe("הסרת כל אנשי הצוות");
     expect(typeof en.clear).toBe("string");
     expect(typeof he.clear).toBe("string");
   });

@@ -3,9 +3,9 @@ import { useTranslation } from "react-i18next";
 import { IconCheck, IconX } from "@tabler/icons-react";
 import { useRecoilValue } from "recoil";
 import { shiftState, getActiveRosterFromState } from "../../stores/shiftStore";
-import { activeRosterConflictsSelector } from "../../stores/assignmentConflictsStore";
+import { activeRosterConflictsSelector, teamQualificationsSelector } from "../../stores/assignmentConflictsStore";
 import { candidateNote, freeFirst } from "../../service/assignmentConflicts";
-import { ConflictIcon, candidateNoteText, conflictText } from "../schedule/ConflictIcon";
+import { ConflictIcon, candidateNoteColor, candidateNoteText, conflictText } from "../schedule/ConflictIcon";
 import { useBackToClose } from "../../hooks/useBackToClose";
 
 interface ReassignSheetProps {
@@ -35,8 +35,10 @@ export function ReassignSheet({
   const roster =getActiveRosterFromState(useRecoilValue(shiftState));
   // This slot's own problem, spelled out (the roster row only shows the amber mark).
   const slotConflict = useRecoilValue(activeRosterConflictsSelector).slots[postIndex]?.[hourIndex] ?? null;
-  // People already working this shift elsewhere, or unavailable for it, come after the free ones
-  // (still selectable: the manager may override on purpose).
+  const qualifications = useRecoilValue(teamQualificationsSelector);
+  // People already working this shift elsewhere, or unavailable for it, come after the free ones,
+  // and people without a required qualification last (still selectable: the manager may override on
+  // purpose).
   const noteOf = (userId: string) => candidateNote(roster, userShiftData, userId, postIndex, hourIndex);
   const ordered = freeFirst(userShiftData, (u) => noteOf(u.user.id));
   return (
@@ -62,7 +64,7 @@ export function ReassignSheet({
           {slotConflict && (
             <p data-testid="reassign-conflict" className="mt-1 flex items-center gap-1.5 text-xs text-amber-700 dark:text-amber-400">
               <ConflictIcon conflict={slotConflict} />
-              <span>{conflictText(t, slotConflict)}</span>
+              <span>{conflictText(t, slotConflict, qualifications)}</span>
             </p>
           )}
         </div>
@@ -71,7 +73,8 @@ export function ReassignSheet({
         <div className="overflow-y-auto flex-1 px-2">
           {ordered.map((userData) => {
             const isCurrent = userData.user.id === currentUserId;
-            const note = candidateNoteText(t, noteOf(userData.user.id));
+            const candidate = noteOf(userData.user.id);
+            const note = candidateNoteText(t, candidate, qualifications);
 
             return (
               <button
@@ -86,7 +89,7 @@ export function ReassignSheet({
                     {userData.user.name}
                   </span>
                   {note && (
-                    <span data-testid="candidate-note" className="flex-none text-xs text-muted-foreground">
+                    <span data-testid="candidate-note" className={`${candidate?.kind === "unqualified" ? "min-w-0 truncate" : "flex-none"} text-xs ${candidateNoteColor(candidate)}`}>
                       {note}
                     </span>
                   )}

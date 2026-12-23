@@ -3,9 +3,44 @@ export interface UniqueString {
   value: string;
 }
 
+/** One entry of the team's qualifications list ("driver", "bartender"). Shared by all rosters. */
+export interface Qualification {
+  id: string;
+  name: string;
+}
+
+/** Hours the team saved under a name of its own ("Lunch service"). Shared by all rosters. Times are "HH:MM". */
+export interface SavedRange {
+  id: string;
+  name: string;
+  start: string;
+  end: string;
+}
+
+/** "required": only holders may be placed on the post. "preferred": placed when it costs no fairness. */
+export type RequirementLevel = "required" | "preferred";
+
+export interface PostRequirement {
+  qualificationId: string;
+  level: RequirementLevel;
+}
+
+/**
+ * A post. Shifts keep using UniqueString. `requirements` is absent when empty (never []), sorted by
+ * qualification id, one entry per qualification. Write it only through service/qualifications.
+ */
+export interface Post extends UniqueString {
+  requirements?: PostRequirement[];
+}
+
 export interface User {
   id: string;
   name: string;
+  /**
+   * Ids from the team's qualifications list. Absent when empty (never []), sorted, no repeats.
+   * Write it only through service/qualifications.
+   */
+  qualificationIds?: string[];
 }
 
 export interface Constraint {
@@ -26,7 +61,7 @@ export interface UserShiftData {
 export interface RosterState {
   id: string;
   name: string;
-  posts: UniqueString[];
+  posts: Post[];
   hours: UniqueString[];
   assignments: (string | null)[][];
   manuallyEditedSlots: {

@@ -1,14 +1,16 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { UserShiftData } from "../../models";
-import { IconPlus, IconChevronRight, IconCheck, IconX, IconTrash, IconDotsVertical, IconSearch } from "@tabler/icons-react";
+import { IconPlus, IconChevronRight, IconCheck, IconX, IconTrash, IconDotsVertical, IconSearch, IconCertificate } from "@tabler/icons-react";
 import { useMultiSelect } from "../../stores/selectionStore";
 import { useLongPress } from "../../hooks/useLongPress";
 import { trackEvent } from "../../lib/analytics";
 import { filterStaffBySearch } from "../../service/staffSearch";
 import { countAssignments, readStaffSort, sortStaff, writeStaffSort, type StaffSortMode } from "../../service/staffSort";
 import { StaffSortMenu } from "../StaffSectionHeader";
+import { QualificationTags } from "../qualifications/QualificationTag";
 import { useBackToClose } from "../../hooks/useBackToClose";
+import { useManageQualificationsDialog } from "../../hooks/useManageQualificationsDialog";
 import {
   Dialog,
   DialogContent,
@@ -38,6 +40,7 @@ export function StaffTab({
   onClearAll,
 }: StaffTabProps) {
   const { t } = useTranslation();
+  const manageQualifications = useManageQualificationsDialog();
   const [editingUserId, setEditingUserId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState("");
   // Display order: the same remembered preference as the desktop staff box (the stored order never changes).
@@ -58,7 +61,6 @@ export function StaffTab({
     staffSort
   ).map((r) => r.data);
   const visibleStaff = filterStaffBySearch(sortedStaff, search, (u) => u.user.name);
-  const searching = search.trim() !== "";
   const {
     inMulti,
     isMultiChecked,
@@ -104,36 +106,43 @@ export function StaffTab({
       <div className="flex items-center justify-between min-h-[44px]">
         <div className="flex items-center gap-2">
           <h1 className="text-lg font-bold">{t("staff")}</h1>
-          <span className="text-sm text-muted-foreground tabular-nums">
-            {searching
-              ? `${visibleStaff.length}/${userShiftData.length}`
-              : t("membersCount", { count: userShiftData.length })}
-          </span>
         </div>
-        {userShiftData.length > 0 && (
-          <div className="flex items-center gap-2">
-            <StaffSortMenu
-              value={staffSort}
-              onChange={changeStaffSort}
-              triggerClassName="p-2 rounded-control hover:bg-accent min-h-[44px] min-w-[44px] flex items-center justify-center text-muted-foreground"
-              iconSize={18}
-              menuAlign="end"
-              itemClassName="min-h-[44px]"
-            />
-            {onClearAll && (
-              <button
-                type="button"
-                data-testid="staff-clear"
-                aria-label={t("clear")}
-                title={t("clear")}
-                onClick={() => setIsClearDialogOpen(true)}
-                className="p-2 rounded-control hover:bg-accent min-h-[44px] min-w-[44px] flex items-center justify-center"
-              >
-                <IconTrash size={18} className="text-muted-foreground" />
-              </button>
-            )}
-          </div>
-        )}
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            data-testid="staff-manage-qualifications"
+            aria-label={t("manageQualifications")}
+            title={t("manageQualifications")}
+            onClick={() => manageQualifications.open("staff-header")}
+            className="p-2 rounded-control hover:bg-accent min-h-[44px] min-w-[44px] flex items-center justify-center"
+          >
+            <IconCertificate size={18} className="text-muted-foreground" />
+          </button>
+          {userShiftData.length > 0 && (
+            <>
+              <StaffSortMenu
+                value={staffSort}
+                onChange={changeStaffSort}
+                triggerClassName="p-2 rounded-control hover:bg-accent min-h-[44px] min-w-[44px] flex items-center justify-center text-muted-foreground"
+                iconSize={18}
+                menuAlign="end"
+                itemClassName="min-h-[44px]"
+              />
+              {onClearAll && (
+                <button
+                  type="button"
+                  data-testid="staff-clear"
+                  aria-label={t("clear")}
+                  title={t("clear")}
+                  onClick={() => setIsClearDialogOpen(true)}
+                  className="p-2 rounded-control hover:bg-accent min-h-[44px] min-w-[44px] flex items-center justify-center"
+                >
+                  <IconTrash size={18} className="text-muted-foreground" />
+                </button>
+              )}
+            </>
+          )}
+        </div>
       </div>
 
       {/* Search by name (only with staff): 44px tall, 16px text so iOS does not zoom on focus */}
@@ -283,9 +292,16 @@ export function StaffTab({
                     }}
                     className="flex-1 flex items-center justify-between px-4 py-2 min-h-[52px] text-start"
                   >
-                    <span className="text-sm font-medium">
-                      {userData.user.name}
-                    </span>
+                    {userData.user.qualificationIds?.length ? (
+                      <span className="flex min-w-0 flex-col items-start gap-0.5 pe-2">
+                        <span className="max-w-full break-words text-sm font-medium">{userData.user.name}</span>
+                        <QualificationTags ids={userData.user.qualificationIds} />
+                      </span>
+                    ) : (
+                      <span className="text-sm font-medium">
+                        {userData.user.name}
+                      </span>
+                    )}
                     <div className="flex items-center gap-2">
                       {assignmentCount > 0 && (
                         <span className="text-xs bg-primary/10 text-primary px-2 py-0.5 rounded-full font-medium">

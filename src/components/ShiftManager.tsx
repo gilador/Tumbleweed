@@ -3,7 +3,7 @@
 // ./layout/layoutVariant.ts).
 import { Button } from "@/components/elements/button";
 import { useTranslation } from "react-i18next";
-import { IconBrandGithub, IconCheck, IconWand, IconLoader2, IconSettings, IconUser, IconLogin, IconLogout, IconAdjustments, IconAdjustmentsFilled, IconX, IconMessage, IconArrowsMaximize, IconArrowsMinimize, IconPlus } from "@tabler/icons-react";
+import { IconBrandGithub, IconCheck, IconWand, IconLoader2, IconSettings, IconUser, IconLogin, IconLogout, IconAdjustments, IconAdjustmentsFilled, IconX, IconMessage, IconArrowsMaximize, IconArrowsMinimize } from "@tabler/icons-react";
 import { Card, CardContent } from "@/components/elements/card";
 import {
   Dialog,
@@ -64,18 +64,21 @@ import { getSetting, setSetting } from "../lib/settings";
 import { enableDebugMode, disableDebugMode, trackEvent } from "../lib/analytics";
 import { ThemeSwitcher } from "./ThemeSwitcher";
 import { getActionHint } from "../service/actionHint";
+import { shortfallFor, shortfallText } from "../service/qualifications";
 import { progressForRoster } from "../service/dayMarks";
 import { activeRosterConflictsSelector } from "../stores/assignmentConflictsStore";
 import { escapeAction } from "../service/escapeAction";
 import { countAssignments, readStaffSort, sortStaff, writeStaffSort, type StaffSortMode } from "../service/staffSort";
 import { filterStaffBySearch } from "../service/staffSearch";
 import { useLevels } from "../hooks/useLevels";
+import { useQualificationGap } from "../hooks/useQualificationGap";
 import { WeeklyRosterGrid } from "./WeeklyRosterGrid";
 import type { GroupBy } from "./schedule/GroupToggle";
 import { StaffScrollCue } from "./StaffScrollCue";
 import { useLayoutVariant } from "./layout/layoutVariant";
 import { useIsShort } from "../hooks/useIsShort";
 import { VariantLayout } from "./layout/VariantLayout";
+import { QualificationsPane } from "./qualifications/QualificationsPane";
 import { ProgressFill, ProgressLabel, StopMark } from "./FindScheduleProgress";
 import { CALCULATING_OTHER_ROSTER_KEY, findScheduleRunView } from "./findScheduleRunView";
 import { findScheduleButtonState, findScheduleLabelKey, isGreenFindScheduleState } from "./findScheduleButtonState";
@@ -96,6 +99,8 @@ function ActionHint({ hasAssignments, isOptimized, inline = false }: {
   const [recoilStateForHint] = useRecoilState(shiftState);
   const { opHours, staff, posts, days } = useLevels();
   const conflictCount = useRecoilValue(activeRosterConflictsSelector).count;
+  const { shortfalls } = useQualificationGap();
+  const hintRoster = getActiveRosterFromState(recoilStateForHint);
 
   const { hint, variant } = getActionHint({
     posts, staff, opHours, hasAssignments, isOptimized,
@@ -103,12 +108,18 @@ function ActionHint({ hasAssignments, isOptimized, inline = false }: {
     optimizationFailed: recoilStateForHint.optimizationFailed,
     conflictCount,
     days,
+    shortfall: shortfallFor(shortfalls, hintRoster.hours?.length ?? 0),
   });
 
   let message = "";
   if (hint === null || hint.key === "hintOptimized") return null;
   if (hint.key === "hintOverCapacity") {
     message = t(hint.key, { capacity: hint.capacity, needed: hint.needed });
+  } else if (hint.key === "needQualified") {
+    message = shortfallText((key, options) => t(key, options), hint.shortfall, {
+      qualifications: recoilStateForHint.qualifications,
+      posts: hintRoster.posts ?? [],
+    });
   } else if (hint.key === "hintConflicts") {
     message = t(hint.key, { count: hint.count });
   } else {
@@ -197,7 +208,7 @@ export function ShiftManager() {
   // Desktop, weekly roster: the shown day and the time/position grouping live here (not in the
   // roster table), so the toolbar of the week view can show them and pick a day.
   const [rosterDay, setRosterDay] = useState(0);
-  const [rosterGroupBy, setRosterGroupBy] = useState<GroupBy>("time");
+  const [rosterGroupBy, setRosterGroupBy] = useState<GroupBy>("position");
   useEffect(() => {
     setRosterDay(0);
   }, [activeRoster.id]);
@@ -599,6 +610,7 @@ export function ShiftManager() {
   );
 
   const showWeeklyGrid = weeklyView && activeRoster.scheduleMode === "7d";
+  const weeklyToolbar = !isCurrent && !isShort && activeRoster.scheduleMode === "7d";
   const weeklyGrid = (
     <WeeklyRosterGrid
       posts={activeRoster.posts}
@@ -612,6 +624,7 @@ export function ShiftManager() {
       highlightedUserIds={isCurrent ? undefined : activeStaffIds}
       tintHighlight={!isCurrent}
       onAssignmentChange={handleAssignmentChange}
+      onAddPost={weeklyToolbar ? handleAddPost : undefined}
     />
   );
   // Desktop: the numbers sit under the roster toolbar (above the cards), not in the header line.
@@ -623,13 +636,12 @@ export function ShiftManager() {
     />
   );
   // Desktop, weekly roster: one toolbar row under the roster tabs in the day view AND the week
-  // view, with Shift times and Add position at the same place in both (the tabs row holds only
+  // view, with Shift times at the same place in both (the tabs row holds only
   // roster-level things). The day view's row is the roster table's own (rosterToolbar); the week
   // view's is `weekToolbar` below, built with the same classes so nothing moves when switching.
-  // Day view: [day | week] [Shift times] [+ Add position] [time | position] [days]; the week view
-  // has only the first three. Both clusters are 32px tall (min-h-8, the day strip's height), so the
+  // Day view: [day | week] [Shift times] [time | position] [days]; the week view
+  // has only the first two. "Add position" is the round "+" at the start of the positions list. Both clusters are 32px tall (min-h-8, the day strip's height), so the
   // controls are centred at the same height whether or not the strip is in the row.
-  const weeklyToolbar = !isCurrent && !isShort && activeRoster.scheduleMode === "7d";
   const toolbarStart = (
     <ScheduleViewToggle weeklyView={weeklyView} onWeeklyViewChange={setWeeklyView} />
   );
@@ -648,15 +660,6 @@ export function ShiftManager() {
           >
             {showShiftSettings ? <IconAdjustmentsFilled size={13} /> : <IconAdjustments size={13} />}
             {t("shiftTimes")}
-          </button>
-          <button
-            type="button"
-            data-testid="add-position-button"
-            onClick={handleAddPost}
-            className="inline-flex items-center gap-1 h-[26px] px-3 rounded-control border border-border bg-background text-foreground text-xs font-medium hover:bg-muted"
-          >
-            <IconPlus size={13} />
-            {t("addPosition")}
           </button>
         </div>
       </div>
@@ -896,12 +899,13 @@ export function ShiftManager() {
               summary={!isCurrent && !isShort ? scheduleStats : undefined}
               cornerOverlay={!isCurrent && !isShort ? findScheduleFooter({ raised: true }) : undefined}
               dayProgress={isOptimizing ? progressForRoster(optimizeProgress, optimizingRosterId, activeRoster.id) : null}
+              // kept here: adding or deleting a position changes the key above, which mounts the view anew
+              groupBy={rosterGroupBy}
+              onGroupByChange={setRosterGroupBy}
               {...(weeklyToolbar && {
                 rosterToolbar: { start: toolbarStart },
                 selectedDay: rosterDay,
                 onSelectedDayChange: setRosterDay,
-                groupBy: rosterGroupBy,
-                onGroupByChange: setRosterGroupBy,
               })}
             />
           )}
@@ -1120,17 +1124,19 @@ export function ShiftManager() {
       <StaffSectionHeader
         staffCount={staffCount}
         avgShifts={avg}
-        onAdd={handleAddUser}
+        // the current layouts add from the round "+" above the list (WorkerList's addOnTop)
+        onAdd={isCurrent ? handleAddUser : undefined}
         allUserIds={allUserIds}
         onBulkDelete={staffBulkDelete}
         stacked={!isCurrent}
         compact={isShort || !isCurrent}
-        showCount={!isCurrent && !isShort}
+        narrow={isShort}
         hideSelectionBar={!isCurrent}
         sortMode={isCurrent ? undefined : staffSort}
         onSortChange={isCurrent ? undefined : changeStaffSort}
+        // arrangement C has the qualifications pane instead
+        qualificationsButton={isShort}
         onClearAll={isCurrent ? undefined : () => setIsClearStaffDialogOpen(true)}
-        matchCount={isCurrent ? undefined : filterStaffBySearch(recoilState.userShiftData || [], staffSearch, (u) => u.user.name).length}
       />
     );
   })();
@@ -1221,8 +1227,9 @@ export function ShiftManager() {
       hideScrollChevrons={isShort || !isCurrent}
       compactRows={isShort}
       onAdd={handleAddUser}
+      addOnTop={!isCurrent}
       renamePencil={!isCurrent}
-      noMatchText={!isCurrent && staffSearch.trim() !== "" ? t("searchStaffNone") : undefined}
+      noMatchText={!isCurrent && storedStaff.length > 0 && staffSearch.trim() !== "" ? t("searchStaffNone") : undefined}
     />
     </StaffScrollCue>
   );
@@ -1526,6 +1533,7 @@ export function ShiftManager() {
                 </div>
               }
               availability={heatmap}
+              qualifications={(row) => <QualificationsPane {...row} />}
             />
           </div>
           {dialogsBlock}

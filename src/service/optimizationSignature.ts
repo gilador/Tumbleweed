@@ -1,9 +1,9 @@
-import type { Constraint, UniqueString, UserShiftData } from "../models";
+import type { Constraint, Post, UniqueString, UserShiftData } from "../models";
 
 /** What the saved optimisation signature covers. */
 export interface OptimizationSignatureInput {
   userShiftData: UserShiftData[];
-  posts: UniqueString[];
+  posts: Post[];
   hours: UniqueString[];
   startTime: string;
   endTime: string;
@@ -36,12 +36,30 @@ function availabilityRows(user: UserShiftData, rosterId: string | null | undefin
 }
 
 /**
+ * The signature's qualification keys, only when a post has a requirement (else none, so a roster
+ * without requirements keeps the signature it always had): `req`, each post's sorted
+ * [qualification id, level] pairs; `quals`, per person the sorted ids they hold among those the
+ * posts use (any other qualification does not concern this roster).
+ */
+function qualificationKeys(posts: Post[], staff: UserShiftData[]): { req?: [string, string][][]; quals?: string[][] } {
+  const req = posts.map((p) =>
+    (p?.requirements ?? [])
+      .map((r): [string, string] => [r.qualificationId, r.level])
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+  );
+  const used = new Set(req.flat().map(([id]) => id));
+  if (used.size === 0) return {};
+  return { req, quals: staff.map((u) => (u?.user?.qualificationIds ?? []).filter((id) => used.has(id)).sort()) };
+}
+
+/**
  * The signature saved after a successful solve; the schedule counts as optimal while the current
  * one equals it. It includes the active roster's assignments, so any change by hand (assign,
  * reassign, clear a cell, clear all) makes the schedule "not optimal" again.
  *
  * It holds only what decides the roster (people's ids, names and availability; posts; shifts;
- * hours; the shift count; assignments; name overrides), in a fixed shape: loading a saved roster
+ * hours; the shift count; assignments; name overrides; and, only when a post has requirements, the
+ * qualifications: qualificationKeys), in a fixed shape: loading a saved roster
  * re-lays each person's `constraints` (new hour ids, key order, filled holes; see
  * service/hydrateShiftState), and that must not read as a change.
  *
@@ -67,6 +85,7 @@ export function buildOptimizationSignature(state: OptimizationSignatureInput): s
     customCellDisplayNames: Object.keys(names)
       .sort()
       .map((key) => [key, names[key]]),
+    ...qualificationKeys(posts, state.userShiftData ?? []),
   });
 }
 
