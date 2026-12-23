@@ -62,7 +62,7 @@ export function FloatingActionButton({
       aria-disabled={(disabled && !loading) || isStopping ? "true" : undefined}
       aria-busy={loading ? "true" : undefined}
       aria-label={busyText ?? (dayProgress ? t("optimizingDay", { day: dayProgress.day, total: dayProgress.total }) : undefined)}
-      className={`fixed bottom-20 end-4 z-10 shadow-lg inline-flex items-center justify-center gap-2 h-12 px-5 rounded-full text-sm font-semibold whitespace-nowrap overflow-hidden isolate outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background ${
+      className={`fixed bottom-[calc(120px+env(safe-area-inset-bottom,0px))] end-4 z-10 shadow-lg inline-flex items-center justify-center gap-2 h-12 px-5 rounded-full text-sm font-semibold whitespace-nowrap overflow-hidden isolate outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background ${
         loading
           ? `bg-[#2a9350] text-[#ffffff] ${canStop && !isStopping ? "cursor-pointer active:scale-[0.98]" : "cursor-progress"}`
           : disabled

@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useRecoilValue } from "recoil";
 import { UserShiftData } from "../../models";
 import { UniqueString } from "../../models/index";
-import { IconCheck, IconChevronDown,IconChevronRight, IconChevronsDown, IconChevronsUp, IconClock,IconMapPin, IconPlus, IconSparkles, IconTrash } from "@tabler/icons-react";
+import { IconCheck, IconChevronDown,IconChevronRight, IconChevronsDown, IconChevronsUp, IconClock,IconMapPin, IconMinus, IconPlus, IconSparkles, IconTrash } from "@tabler/icons-react";
 import { anyCardOpen, isCardOpen, setAllCards, toggleCard, type OpenOverrides } from "./openOverrides";
 import { FloatingActionButton } from "./FloatingActionButton";
 import { CALCULATING_OTHER_ROSTER_KEY, findScheduleRunView } from "../findScheduleRunView";
@@ -25,6 +25,8 @@ import type { SlotConflict } from "../../service/assignmentConflicts";
 import { ConflictIcon } from "../schedule/ConflictIcon";
 import { useBackToClose } from "../../hooks/useBackToClose";
 import { useQualificationGap } from "../../hooks/useQualificationGap";
+import { useQualificationNames } from "../../hooks/useQualifications";
+import { useSetupQualificationsSkipped } from "./useSetupQualificationsSkipped";
 import {
   Dialog,
   DialogContent,
@@ -68,7 +70,7 @@ interface AssignmentsTabProps {
     onClose?: () => void
   ) => string;
   dismissToast: (id: string) => void;
-  onGoToTab?: (tab: "settings" | "staff") => void;
+  onGoToTab?: (tab: "settings" | "staff" | "qualifications") => void;
   /** True once a first roster was ever set on this device: the setup card never shows again. */
   setupDone?: boolean;
   /** Opens the assistant drawer; the hint under the roster shows only when this is passed. */
@@ -232,14 +234,20 @@ export function AssignmentsTab({
     }
   };
 
+  // Qualifications are optional: the step is "passed" once the team has one, or after Skip.
+  const hasQualifications = useQualificationNames().list.length > 0;
+  const [qualificationsSkipped, skipQualifications] = useSetupQualificationsSkipped();
+
   const rawSteps = [
-    { id: "posts", label: t("posts"), done: postsDone },
-    { id: "staff", label: t("staff"), done: staffDone },
-    { id: "assign", label: t("setupAssignShort"), done: false },
+    { id: "posts", label: t("posts"), done: postsDone, skipped: false, optional: false },
+    { id: "staff", label: t("staff"), done: staffDone, skipped: false, optional: false },
+    { id: "qualifications", label: t("qualifications"), done: hasQualifications, skipped: qualificationsSkipped && !hasQualifications, optional: true },
+    { id: "assign", label: t("setupAssignShort"), done: false, skipped: false, optional: false },
   ] as const;
-  const currentIndex = rawSteps.findIndex((s) => !s.done);
+  const passed = (s: { done: boolean; skipped: boolean }) => s.done || s.skipped;
+  const currentIndex = rawSteps.findIndex((s) => !passed(s));
   const steps = rawSteps.map((s, i) => ({ ...s, current: i === currentIndex }));
-  const doneCount = steps.filter((s) => s.done).length;
+  const doneCount = steps.filter(passed).length;
   const currentId = steps[currentIndex].id;
 
   // The last step has no card button: the floating button already offers "find schedule".
@@ -252,7 +260,9 @@ export function AssignmentsTab({
       ? { label: t("setupAddPosts"), onClick: () => onGoToTab?.("settings"), icon: <IconPlus size={16} aria-hidden="true" /> }
       : currentId === "staff"
         ? { label: t("setupAddStaff"), onClick: () => onGoToTab?.("staff"), icon: <IconPlus size={16} aria-hidden="true" /> }
-        : null;
+        : currentId === "qualifications"
+          ? { label: t("setupAddQualifications"), onClick: () => onGoToTab?.("qualifications"), icon: <IconPlus size={16} aria-hidden="true" /> }
+          : null;
 
   return (
     <div className="px-4 py-4 space-y-4 pb-24">
@@ -293,7 +303,7 @@ export function AssignmentsTab({
           <div className="flex items-baseline justify-between gap-3">
             <h2 id="setup-title" className="text-sm font-semibold">{t("setupTitle")}</h2>
             <span data-testid="setup-progress" className="text-xs text-muted-foreground tabular-nums">
-              {t("setupProgress", { done: doneCount, total: 3 })}
+              {t("setupProgress", { done: doneCount, total: steps.length })}
             </span>
           </div>
 
@@ -305,12 +315,12 @@ export function AssignmentsTab({
                     aria-hidden="true"
                     role="presentation"
                     // foreground/20, not the border colour: in dark mode the border colour equals the panel's tint.
-                    className={`mt-[11px] h-0.5 flex-1 ${steps.slice(0, index).every((s) => s.done) ? "bg-primary" : "bg-foreground/20"}`}
+                    className={`mt-[11px] h-0.5 flex-1 ${steps.slice(0, index).every(passed) ? "bg-primary" : "bg-foreground/20"}`}
                   />
                 )}
                 <li
                   data-testid={`setup-step-${step.id}`}
-                  data-state={step.done ? "done" : step.current ? "current" : "todo"}
+                  data-state={step.done ? "done" : step.skipped ? "skipped" : step.current ? "current" : "todo"}
                   aria-current={step.current ? "step" : undefined}
                   className="flex w-14 flex-none flex-col items-center gap-1"
                 >
@@ -324,27 +334,44 @@ export function AssignmentsTab({
                           : "border border-foreground/25 bg-background text-muted-foreground"
                     }`}
                   >
-                    {step.done ? <IconCheck size={14} /> : index + 1}
+                    {step.done ? <IconCheck size={14} /> : step.skipped ? <IconMinus size={14} /> : index + 1}
                   </span>
-                  <span className={`max-w-full truncate text-[11px] ${step.current ? "font-semibold text-foreground" : "text-muted-foreground"}`}>
+                  {/* "Qualifications" is wider than its box: it overflows, centred, into the room its short neighbours leave. */}
+                  <span className={`${step.optional ? "whitespace-nowrap" : "max-w-full truncate"} text-[11px] ${step.current ? "font-semibold text-foreground" : "text-muted-foreground"}`}>
                     {step.label}
                   </span>
+                  {step.optional && !step.done && (
+                    <span className="-mt-1 whitespace-nowrap text-[11px] text-muted-foreground">{t("setupOptional")}</span>
+                  )}
                   {step.done && <span className="sr-only">{t("setupStepDone")}</span>}
+                  {step.skipped && <span className="sr-only">{t("setupStepSkipped")}</span>}
                 </li>
               </Fragment>
             ))}
           </ol>
 
           {next && (
-            <button
-              type="button"
-              data-testid="setup-next"
-              onClick={next.onClick}
-              className="inline-flex items-center gap-2 self-start rounded-control px-4 min-h-[44px] text-sm font-medium bg-primary text-primary-foreground active:scale-[0.98]"
-            >
-              {next.icon}
-              {next.label}
-            </button>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                data-testid="setup-next"
+                onClick={next.onClick}
+                className="inline-flex items-center gap-2 rounded-control px-4 min-h-[44px] text-sm font-medium bg-primary text-primary-foreground active:scale-[0.98]"
+              >
+                {next.icon}
+                {next.label}
+              </button>
+              {currentId === "qualifications" && (
+                <button
+                  type="button"
+                  data-testid="setup-skip"
+                  onClick={skipQualifications}
+                  className="rounded-control border border-foreground/25 px-4 min-h-[44px] text-sm font-medium text-muted-foreground active:scale-[0.98]"
+                >
+                  {t("setupSkip")}
+                </button>
+              )}
+            </div>
           )}
 
           {needsMoreStaff && (
@@ -355,7 +382,8 @@ export function AssignmentsTab({
             </p>
           )}
 
-          {postsDone && staffDone &&<p className="text-xs text-muted-foreground">{t("emptyAssignmentsHint")}</p>}
+          {currentId === "qualifications" && <p className="text-xs text-muted-foreground">{t("setupQualificationsHint")}</p>}
+          {currentId === "assign" && <p className="text-xs text-muted-foreground">{t("emptyAssignmentsHint")}</p>}
         </section>
       )}
       {/* Shift times (activity range + shift intensity): they shape the roster below, so they sit

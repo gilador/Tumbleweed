@@ -61,6 +61,14 @@ describe("roster card styles in the current layouts", () => {
     );
   });
 
+  it("a card keeps only its vertical scroll to itself, so a sideways scroll over its rows moves the row of cards", () => {
+    const list = rule("[data-layout] .schedule-scroll .m-shift-block > .overflow-y-auto");
+    expect(list).toContain("overscroll-behavior-y: contain");
+    // the shorthand would also contain the horizontal axis and swallow the sideways scroll
+    expect(list).not.toMatch(/overscroll-behavior:/);
+    expect(list).not.toMatch(/overscroll-behavior-x:/);
+  });
+
   it("naming a new post does not widen the card: the field is as wide as its text", () => {
     const input = rule("input.pos-name[data-inline-rename]");
     expect(input).toContain("field-sizing: content");

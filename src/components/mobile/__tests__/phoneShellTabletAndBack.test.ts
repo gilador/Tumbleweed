@@ -43,6 +43,8 @@ describe("MobileShell at tablet widths", () => {
     }
     const avail = shell.indexOf("<StaffAvailability");
     expect(shell.slice(avail - 80, avail)).toContain("<div className={`${MOBILE_COLUMN} h-full`}>");
+    const qualifications = shell.indexOf("<QualificationsTab");
+    expect(shell.slice(qualifications - 80, qualifications)).toContain("<div className={`${MOBILE_COLUMN} h-full`}>");
   });
 
   it("caps the bottom sheets the same way", () => {
@@ -56,6 +58,7 @@ describe("back button closes overlays in the phone shell", () => {
   it.each([
     ["../MobileShell.tsx", 'useBackToClose(route.screen === "staff-availability", handleBack)'],
     ["../MobileShell.tsx", "useBackToClose(inStaffMulti, exitMulti)"],
+    ["../QualificationsTab.tsx", "useBackToClose(!!pages.current, pages.backToList)"],
     ["../AssistantDrawer.tsx", "useBackToClose(open, onClose)"],
     ["../ReassignSheet.tsx", "useBackToClose(true, onClose)"],
     ["../BottomSheet.tsx", "useBackToClose(true, onClose)"],

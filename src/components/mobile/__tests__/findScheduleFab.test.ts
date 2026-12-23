@@ -22,7 +22,7 @@ describe("FloatingActionButton (upright phone pill)", () => {
     expect(FAB).toContain("const label = t(findScheduleLabelKey(state));");
     expect(FAB).toContain("title={busyText ?? title}");
     for (const cls of [
-      "fixed bottom-20 end-4 z-10 shadow-lg",
+      "fixed bottom-[calc(120px+env(safe-area-inset-bottom,0px))] end-4 z-10 shadow-lg",
       "inline-flex items-center justify-center gap-2 h-12 px-5 rounded-full text-sm font-semibold whitespace-nowrap overflow-hidden",
     ]) {
       expect(FAB).toContain(cls);
@@ -70,8 +70,8 @@ describe("label and optimal state reach the phone", () => {
     expect(SHELL).toContain("isAlreadyOptimized={isAlreadyOptimized}");
   });
 
-  it("the tab keeps enough bottom padding for the 48px pill (80px + 48px)", () => {
-    expect(TAB).toContain("pb-24"); // 96px of padding; the pill's top edge is 128px from the bottom of the screen, tab bar included
+  it("the tab keeps enough bottom padding for the 48px pill (120px + 48px)", () => {
+    expect(TAB).toContain("pb-24"); // 96px of padding; the pill's top edge is 168px from the bottom of the screen, tab bar and assistant strip included
   });
 });
 

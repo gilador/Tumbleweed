@@ -65,21 +65,25 @@ export function useQualificationPages() {
 
 /**
  * The team's qualifications: a field to add to the list and the list, or, in their place, the page of the
- * one whose row was pressed. The "manage qualifications" dialog and the pane on the main screen show it.
+ * one whose row was pressed. The "manage qualifications" dialog, the pane on the main screen and the
+ * phone's tab show it.
  *
  * - `header`, `footer`: the host's own, around the list; a page has none
  * - `narrow`: the pane's shape
+ * - `tab`: the phone tab's: as in the dialog, with thumb-sized controls and no dialog around it
  */
 export function QualificationsContent({
   pages,
   header,
   footer,
   narrow = false,
+  tab = false,
 }: {
   pages: ReturnType<typeof useQualificationPages>;
   header?: ReactNode;
   footer?: ReactNode;
   narrow?: boolean;
+  tab?: boolean;
 }) {
   const { t } = useTranslation();
   const { list } = useQualifications();
@@ -96,6 +100,7 @@ export function QualificationsContent({
         onFinish={pages.finish}
         onBack={pages.backToList}
         narrow={narrow}
+        tab={tab}
       />
     );
   }
@@ -104,7 +109,7 @@ export function QualificationsContent({
     <>
       {header}
       <div className="flex-none">
-        <NewQualificationForm onAdded={pages.setAdded} />
+        <NewQualificationForm onAdded={pages.setAdded} touch={tab} />
       </div>
       {list.length === 0 ? (
         <div

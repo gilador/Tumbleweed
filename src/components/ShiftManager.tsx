@@ -83,10 +83,13 @@ import { ProgressFill, ProgressLabel, StopMark } from "./FindScheduleProgress";
 import { CALCULATING_OTHER_ROSTER_KEY, findScheduleRunView } from "./findScheduleRunView";
 import { findScheduleButtonState, findScheduleLabelKey, isGreenFindScheduleState } from "./findScheduleButtonState";
 import { isWeeklyRoster } from "../service/rollingSolve";
+import { SetupCard } from "./setup/SetupCard";
+import { useSetupCard } from "./setup/useSetupCard";
 // TEMPORARY colour picker
 
 // Loaded on demand: the chat module pulls in LangGraph, which is too big for the main chunk.
-// Memoized: it does not re-render on every roster write (its props are primitives / stable).
+// Memoized: it does not re-render on every roster write (its props are primitives / stable, except
+// while the getting-started card is passed to it).
 const ChatPanel = memo(lazy(loadChatPanel));
 
 function ActionHint({ hasAssignments, isOptimized, inline = false }: {
@@ -362,6 +365,9 @@ export function ShiftManager() {
   // the assistant column (no full-width header there). LEGACY keeps its large header.
   const slimHeader = !isCurrent;
   const assistantColumnHeader = !isCurrent && !isShort;
+  // The getting-started card, at the top of the assistant column (desktop C only).
+  const setupView = useSetupCard({ onAddPost: handleAddPost, onAddStaff: handleAddUser });
+  const setupCard = assistantColumnHeader && setupView ? <SetupCard view={setupView} className="mb-3" /> : undefined;
   // Desktop (C) only: the roster fills the page (toggle after share; Esc undoes it last). In memory
   // only, and dropped as soon as the page leaves the desktop arrangement, so no other layout can be
   // left in this state.
@@ -1539,7 +1545,7 @@ export function ShiftManager() {
           {dialogsBlock}
           {createPortal(
             <Suspense fallback={null}>
-              <ChatPanel variant="column" framed={!isShort} />
+              <ChatPanel variant="column" framed={!isShort} belowTitle={setupCard} />
             </Suspense>,
             chatHost
           )}

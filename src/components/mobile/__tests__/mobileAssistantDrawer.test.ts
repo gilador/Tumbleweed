@@ -1,44 +1,47 @@
-// The assignment assistant on the phone: a fourth bottom-bar item opens it as a drawer.
+// The assignment assistant on the phone: a strip above the bottom bar opens it as a drawer.
 
 import { readFileSync } from "fs";
 import { resolve } from "path";
 
 const read = (p: string) => readFileSync(resolve(__dirname, p), "utf-8");
 const bar = read("../MobileTabBar.tsx");
+const peek = read("../AssistantPeek.tsx");
 const drawer = read("../AssistantDrawer.tsx");
 const shell = read("../MobileShell.tsx");
 const panel = read("../../../chat/ChatPanel.tsx");
 const loadLocale = (n: string) => JSON.parse(read(`../../../locales/${n}.json`));
 
-describe("phone tab bar assistant item", () => {
+describe("the assistant's strip and the phone tab bar", () => {
   it("is an action that opens a dialog, labelled through i18n", () => {
-    expect(bar).toContain('t("chat.tabLabel")');
-    expect(bar).toContain('aria-label={t("chat.open")}');
-    expect(bar).toContain('aria-haspopup="dialog"');
-    expect(bar).toContain("aria-expanded={assistantOpen}");
-    expect(bar).toContain('data-testid="tab-assistant"');
-    expect(bar).toContain("IconAi");
-    expect(bar).not.toContain("aria-current");
+    expect(peek).toContain('t("chat.peekLabel")');
+    expect(peek).toContain('aria-label={t("chat.open")}');
+    expect(peek).toContain('aria-haspopup="dialog"');
+    expect(peek).toContain("aria-expanded={open}");
+    expect(peek).toContain('data-testid="tab-assistant"');
+    expect(peek).toContain("IconAi");
+    expect(peek).not.toContain("aria-current");
   });
 
-  it("is rendered only when onOpenAssistant is passed, after the three tabs", () => {
-    expect(bar).toContain("onOpenAssistant?: () => void");
-    expect(bar).toContain("assistantOpen?: boolean");
-    expect(bar).toMatch(/\{onOpenAssistant && \(\s*<button/);
-    expect(bar.indexOf("tabs.map(")).toBeLessThan(bar.indexOf('data-testid="tab-assistant"'));
+  it("is not in the bar: it is right above it, and shown and hidden together with it", () => {
+    expect(bar).not.toMatch(/assistantOpen|onOpenAssistant|tab-assistant|IconAi/);
+    expect(shell).toMatch(
+      /\{!isDrillDown && !showMultiSlot && \(\s*<>\s*<AssistantPeek\s[^<]*\/>\s*<MobileTabBar\s[^<]*\/>\s*<\/>\s*\)\}/
+    );
+    expect(shell.match(/<AssistantPeek\b/g)).toHaveLength(1);
   });
 
-  it("keeps the three tabs in order", () => {
+  it("keeps the tabs in order", () => {
     const a = bar.indexOf('id: "assignments"');
     const s = bar.indexOf('id: "settings"');
     const st = bar.indexOf('id: "staff"');
     expect(a).toBeGreaterThan(-1);
     expect(a).toBeLessThan(s);
     expect(s).toBeLessThan(st);
+    expect(st).toBeLessThan(bar.indexOf('id: "qualifications"'));
   });
 
-  it("shares width equally and keeps labels on one line", () => {
-    expect(bar).toMatch(/itemClass = "flex-1 min-w-0 [^"]*min-h-\[56px\]/);
+  it("shares width equally, but never less than the label needs, and keeps labels on one line", () => {
+    expect(bar).toMatch(/itemClass = "flex-1 min-w-fit [^"]*min-h-\[56px\]/);
     expect(bar).toMatch(/labelClass = "[^"]*truncate whitespace-nowrap/);
   });
 });
@@ -65,6 +68,8 @@ describe("AssistantDrawer", () => {
     expect(drawer).toContain("rounded-t-2xl");
     expect(drawer).toContain("bg-black/40");
     expect(drawer).toContain("animate-in slide-in-from-bottom duration-200 motion-reduce:animate-none");
+    // what the finger moves settles at once for reduced motion
+    expect(drawer).toContain('window.matchMedia("(prefers-reduced-motion: reduce)").matches');
   });
 
   it("closes on Escape and on a backdrop tap", () => {
@@ -83,7 +88,8 @@ describe("AssistantDrawer", () => {
   });
 
   it("is hidden (not unmounted) when closed", () => {
-    expect(drawer).toContain('${open ? "flex" : "hidden"}');
+    expect(drawer).toContain('${shown ? "flex" : "hidden"}');
+    expect(drawer).toContain("const shown = open || pulled;"); // also while its strip is pulled up
     expect(drawer).toContain("aria-hidden={open ? undefined : true}");
   });
 });
@@ -97,23 +103,27 @@ describe("MobileShell assistant wiring", () => {
 
   it("starts unmounted, mounts on the first open too, and keeps the drawer mounted", () => {
     expect(shell).toContain("const [assistantMounted, setAssistantMounted] = useState(false)");
-    expect(shell).toContain("{assistantMounted && <AssistantDrawer open={assistantOpen} onClose={handleCloseAssistant} />}");
+    expect(shell).toMatch(
+      /\{assistantMounted && \(\s*<AssistantDrawer\s[^<]*open=\{assistantOpen\}\s*onClose=\{handleCloseAssistant\}[^<]*\/>\s*\)\}/
+    );
     expect(shell).toMatch(/handleOpenAssistant = useCallback\(\(\) => \{\s*setAssistantMounted\(true\);\s*setAssistantOpen\(true\);/);
     // closing only hides it
     expect(shell).not.toContain("setAssistantMounted(false)");
   });
 
-  it("passes the trigger props to the bar and returns focus to it on close", () => {
-    expect(shell).toContain("onOpenAssistant={handleOpenAssistant}");
-    expect(shell).toContain("assistantOpen={assistantOpen}");
-    expect(shell).toContain("ref={assistantTriggerRef}");
+  it("passes the trigger props to the strip and returns focus to it on close", () => {
+    const strip = shell.slice(shell.indexOf("<AssistantPeek"), shell.indexOf("<MobileTabBar"));
+    expect(strip).toContain("onOpen={handleOpenAssistant}");
+    expect(strip).toContain("open={assistantOpen}");
+    expect(strip).toContain("ref={assistantTriggerRef}");
     expect(shell).toContain("assistantTriggerRef.current?.focus()");
   });
 });
 
 describe("assistant locale keys", () => {
-  it("chat.tabLabel exists in both languages", () => {
-    expect(loadLocale("en").chat.tabLabel).toBe("Assistant");
-    expect(loadLocale("he").chat.tabLabel).toBe("עוזר");
+  it("chat.peekLabel exists in both languages, and the chat's keys are the same", () => {
+    expect(loadLocale("en").chat.peekLabel).toBe("Ask the assistant");
+    expect(loadLocale("he").chat.peekLabel).toBe("כתבו לעוזר");
+    expect(Object.keys(loadLocale("en").chat).sort()).toEqual(Object.keys(loadLocale("he").chat).sort());
   });
 });

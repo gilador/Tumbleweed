@@ -13,11 +13,13 @@ import { ToastManager } from "../Toast";
 import { useAppUpdateNotice } from "../AppUpdateNotice";
 import { MobileTabBar, TabId } from "./MobileTabBar";
 import { MobileTopBar } from "./MobileTopBar";
-import { AssistantDrawer } from "./AssistantDrawer";
+import { AssistantDrawer, type AssistantDrawerHandle } from "./AssistantDrawer";
+import { AssistantPeek } from "./AssistantPeek";
 import { SettingsTab } from "./SettingsTab";
 import { StaffTab } from "./StaffTab";
 import { StaffAvailability } from "./StaffAvailability";
 import { AssignmentsTab } from "./AssignmentsTab";
+import { QualificationsTab } from "./QualificationsTab";
 import { BulkSelectionBar } from "../BulkSelectionBar";
 import { useLevels } from "../../hooks/useLevels";
 import { useQualificationGap } from "../../hooks/useQualificationGap";
@@ -38,7 +40,8 @@ export type MobileRoute =
   | { screen: "settings" }
   | { screen: "staff" }
   | { screen: "staff-availability"; userId: string }
-  | { screen: "assignments" };
+  | { screen: "assignments" }
+  | { screen: "qualifications" };
 
 export function MobileShell() {
   const { t } = useTranslation();
@@ -139,6 +142,8 @@ export function MobileShell() {
       ? "settings"
       : route.screen === "staff" || route.screen === "staff-availability"
       ? "staff"
+      : route.screen === "qualifications"
+      ? "qualifications"
       : "assignments";
 
   const isDrillDown = route.screen === "staff-availability";
@@ -177,15 +182,23 @@ export function MobileShell() {
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [assistantMounted, setAssistantMounted] = useState(false);
   const assistantTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const assistantDrawerRef = useRef<AssistantDrawerHandle | null>(null);
   const handleOpenAssistant = useCallback(() => {
     setAssistantMounted(true);
     setAssistantOpen(true);
   }, []);
   const handleCloseAssistant = useCallback(() => {
     setAssistantOpen(false);
-    // Focus returns to the bar item that opened the drawer.
+    // Focus returns to the strip that opened the drawer.
     assistantTriggerRef.current?.focus();
   }, []);
+  // The strip is being pulled up: the drawer rises with the finger. If it was never mounted (data saving),
+  // it is now, and joins the pull as soon as it is there.
+  const handlePullAssistant = useCallback((distance: number) => {
+    setAssistantMounted(true);
+    assistantDrawerRef.current?.pullTo(distance);
+  }, []);
+  const handleCancelPull = useCallback(() => assistantDrawerRef.current?.cancelPull(), []);
   // Warm-up: once the browser is idle after start-up, mount the closed drawer so the chat and its
   // model load in the background. Skipped when the browser asks to save data (the model then loads
   // on the first open, as before).
@@ -205,6 +218,7 @@ export function MobileShell() {
     if (tab === "settings") setRoute({ screen: "settings" });
     else if (tab === "staff") setRoute({ screen: "staff" });
     else if (tab === "assignments") setRoute({ screen: "assignments" });
+    else if (tab === "qualifications") setRoute({ screen: "qualifications" });
   };
 
   const handleNavigateToAvailability = (userId: string) => {
@@ -240,7 +254,7 @@ export function MobileShell() {
   return (
     <TooltipProvider delayDuration={0}>
     <div className="flex flex-col bg-background" style={{ height: "100dvh" }}>
-      {/* Persistent top bar -- on the three tabs, not on the staff drill-down (it has its own header) */}
+      {/* Persistent top bar -- on the four tabs, not on the staff drill-down (it has its own header) */}
       {route.screen !== "staff-availability" && <MobileTopBar />}
 
       {/* Main content */}
@@ -336,6 +350,14 @@ export function MobileShell() {
           </div>
         )}
 
+        {route.screen === "qualifications" && (
+          <div className="absolute inset-0">
+            <div className={`${MOBILE_COLUMN} h-full`}>
+            <QualificationsTab />
+            </div>
+          </div>
+        )}
+
         {/* Toasts -- anchored to the bottom of the content area, so they sit above the tab/bulk bars */}
         <ToastManager toasts={toasts} onRemoveToast={removeToast} anchor="container" aboveFab={route.screen === "assignments"} pinned={updateNotice} />
       </div>
@@ -357,21 +379,34 @@ export function MobileShell() {
         </div>
       )}
 
-      {/* Tab bar -- hidden during drill-down and during staff multi-select */}
+      {/* The assistant's strip and the tab bar under it -- hidden during drill-down and during staff multi-select */}
       {!isDrillDown && !showMultiSlot && (
-        <MobileTabBar
-          ref={assistantTriggerRef}
-          activeTab={activeTab}
-          onTabChange={handleTabChange}
-          highlightTabs={highlightTabs}
-          warningTabs={warningTabs}
-          onOpenAssistant={handleOpenAssistant}
-          assistantOpen={assistantOpen}
-        />
+        <>
+          <AssistantPeek
+            ref={assistantTriggerRef}
+            onOpen={handleOpenAssistant}
+            open={assistantOpen}
+            onPull={handlePullAssistant}
+            onPullCancel={handleCancelPull}
+          />
+          <MobileTabBar
+            activeTab={activeTab}
+            onTabChange={handleTabChange}
+            highlightTabs={highlightTabs}
+            warningTabs={warningTabs}
+          />
+        </>
       )}
 
-      {/* Assignment assistant drawer -- covers the tab bar; mounted closed soon after start-up (or on the first open), then kept */}
-      {assistantMounted && <AssistantDrawer open={assistantOpen} onClose={handleCloseAssistant} />}
+      {/* Assignment assistant drawer -- covers the strip and the tab bar; mounted closed soon after start-up (or on the first open), then kept */}
+      {assistantMounted && (
+        <AssistantDrawer
+          ref={assistantDrawerRef}
+          open={assistantOpen}
+          onClose={handleCloseAssistant}
+          peekRef={assistantTriggerRef}
+        />
+      )}
     </div>
     </TooltipProvider>
   );

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { UserShiftData } from "../../models";
-import { IconPlus, IconChevronRight, IconCheck, IconX, IconTrash, IconDotsVertical, IconSearch, IconCertificate } from "@tabler/icons-react";
+import { IconPlus, IconChevronRight, IconCheck, IconX, IconTrash, IconDotsVertical, IconSearch } from "@tabler/icons-react";
 import { useMultiSelect } from "../../stores/selectionStore";
 import { useLongPress } from "../../hooks/useLongPress";
 import { trackEvent } from "../../lib/analytics";
@@ -10,7 +10,6 @@ import { countAssignments, readStaffSort, sortStaff, writeStaffSort, type StaffS
 import { StaffSortMenu } from "../StaffSectionHeader";
 import { QualificationTags } from "../qualifications/QualificationTag";
 import { useBackToClose } from "../../hooks/useBackToClose";
-import { useManageQualificationsDialog } from "../../hooks/useManageQualificationsDialog";
 import {
   Dialog,
   DialogContent,
@@ -40,7 +39,6 @@ export function StaffTab({
   onClearAll,
 }: StaffTabProps) {
   const { t } = useTranslation();
-  const manageQualifications = useManageQualificationsDialog();
   const [editingUserId, setEditingUserId] = useState<string | null>(null);
   const [editingName, setEditingName] = useState("");
   // Display order: the same remembered preference as the desktop staff box (the stored order never changes).
@@ -108,16 +106,6 @@ export function StaffTab({
           <h1 className="text-lg font-bold">{t("staff")}</h1>
         </div>
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            data-testid="staff-manage-qualifications"
-            aria-label={t("manageQualifications")}
-            title={t("manageQualifications")}
-            onClick={() => manageQualifications.open("staff-header")}
-            className="p-2 rounded-control hover:bg-accent min-h-[44px] min-w-[44px] flex items-center justify-center"
-          >
-            <IconCertificate size={18} className="text-muted-foreground" />
-          </button>
           {userShiftData.length > 0 && (
             <>
               <StaffSortMenu
@@ -353,7 +341,7 @@ export function StaffTab({
       {/* Add soldier FAB */}
       <button
         onClick={onAddUser}
-        className="fixed bottom-20 end-4 w-14 h-14 bg-primary text-primary-foreground rounded-full shadow-lg flex items-center justify-center active:scale-95 transition-transform z-10"
+        className="fixed bottom-[calc(120px+env(safe-area-inset-bottom,0px))] end-4 w-14 h-14 bg-primary text-primary-foreground rounded-full shadow-lg flex items-center justify-center active:scale-95 transition-transform z-10"
       >
         <IconPlus size={24} />
       </button>
