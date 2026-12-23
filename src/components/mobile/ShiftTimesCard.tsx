@@ -7,6 +7,7 @@ import { UniqueString } from "../../models/index";
 import type { ShiftLevel } from "../../service/shiftLevels";
 import { TimeInput } from "../TimeInput";
 import { useLevels } from "../../hooks/useLevels";
+import { useQualificationGap } from "../../hooks/useQualificationGap";
 import { useIntensityChange } from "../../hooks/useIntensityChange";
 import { useBackToClose } from "../../hooks/useBackToClose";
 import { useScheduleMode } from "../../hooks/useScheduleMode";
@@ -94,6 +95,7 @@ export function ShiftTimesCard({ showToastWithAction, dismissToast }: ShiftTimes
 
   const { scheduleMode, startDate, switchTo7D, switchTo24H, updateStartDate } = useScheduleMode();
   const { levels, selectedLevel, currentLevel, setLevel: setLevelHook } = useLevels();
+  const { levelGap } = useQualificationGap();
 
   const intensity = useIntensityChange({
     showToastWithAction,
@@ -213,7 +215,7 @@ export function ShiftTimesCard({ showToastWithAction, dismissToast }: ShiftTimes
               scheduleMode={scheduleMode}
               startTime={startTime}
               endTime={endTime}
-              level={currentLevel && !currentLevel.feasible ? currentLevel : selectedLevel}
+              level={currentLevel && (!currentLevel.feasible || levelGap(currentLevel)) ? currentLevel : selectedLevel}
             />
           ) : (
             <span className="flex-1" />
@@ -314,6 +316,7 @@ export function ShiftTimesCard({ showToastWithAction, dismissToast }: ShiftTimes
               levels={levels}
               selectedLevel={selectedLevel}
               currentLevel={currentLevel}
+              qualificationGap={levelGap}
               postsCount={posts.length}
               staffCount={staffCount}
               onLevelChange={intensity.requestLevelChange}

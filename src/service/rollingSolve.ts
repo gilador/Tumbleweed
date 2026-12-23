@@ -67,10 +67,15 @@ function hasUncoveredShift(userData: UserShiftData[], posts: number, shifts: num
   return false;
 }
 
+/**
+ * `eligible` (people x posts, service/qualifications.ts) is only for the end-of-week check: the days
+ * already keep required qualifications, because `userData` marks those posts unavailable.
+ */
 export async function solveWeekByDay(
   userData: UserShiftData[],
   solvePart: PartSolver,
-  progress: RollingProgress = {}
+  progress: RollingProgress = {},
+  eligible?: boolean[][]
 ): Promise<RollingResult> {
   const people = userData.length;
   const posts = userData[0]?.constraints.length ?? 0;
@@ -183,7 +188,7 @@ export async function solveWeekByDay(
   // A safety net, once per week (not per day): the days together must keep the whole-roster rules
   // (rosterRules.ts). If they do not, the day-by-day result is discarded and the whole week is
   // solved in one model, as after a failed day: never a week that breaks the rules as a success.
-  const violations = rosterRuleViolations(userData, week);
+  const violations = rosterRuleViolations(userData, week, eligible);
   if (violations.length > 0) {
     console.warn(`Day-by-day week breaks the roster rules (${violations.length} violations); solving the whole week instead.`);
     return wholeWeek();

@@ -7,8 +7,8 @@ test.use({ ...devices["Pixel 7"] });
 // `.rounded-lg.border.overflow-hidden`. Each post header is the first button
 // (with `bg-muted/50`). Time slot rows live inside `.divide-y > button` and
 // use `.bg-green-100` (available) / `.bg-red-50` (unavailable) on a small
-// inner span. Page heading is `<h1>{user.name} – Availability</h1>` so the
-// user is recognisable by the visible "Availability" suffix.
+// inner span. Page heading is `<h1>{user.name}</h1>`; "Qualifications" and
+// "Availability" are the `<h2>` headings of its two parts.
 
 test.describe("Mobile Staff Availability", () => {
   test.beforeEach(async ({ page }) => {

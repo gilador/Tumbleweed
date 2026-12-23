@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { IconUser } from "@tabler/icons-react";
+import { IconShieldCheck, IconUser } from "@tabler/icons-react";
 import { ShiftLevel } from "../service/shiftLevels";
+import type { QualificationGap } from "../hooks/useQualificationGap";
 
 export const formatHours = (d: number) => String(Number(d.toFixed(1)));
 
@@ -15,6 +16,11 @@ export interface IntensityPanelProps {
    * staff it is shown as the selected chip, blocked, with its "+N" staff gap.
    */
   currentLevel?: ShiftLevel | null;
+  /**
+   * The qualified people an option is missing (useQualificationGap `levelGap`). An option with enough
+   * people but a gap is blocked too, marked with a shield; `level.feasible` stays headcount-only.
+   */
+  qualificationGap?: (level: ShiftLevel) => QualificationGap | null;
   postsCount: number;
   staffCount: number;
   onLevelChange: (level: ShiftLevel) => void;
@@ -26,6 +32,7 @@ export function IntensityPanel({
   levels,
   selectedLevel: selectedLevelProp,
   currentLevel = null,
+  qualificationGap,
   postsCount,
   staffCount,
   onLevelChange,
@@ -39,12 +46,13 @@ export function IntensityPanel({
   useEffect(() => {
     setHintIndex(null);
   }, [levels]);
-  // The roster's own shifts need more staff: that chip is the selected one (blocked), and no
-  // other level is shown as chosen or described below.
-  const blockedSelectedIndex =
-    currentLevel && !currentLevel.feasible
-      ? levels.findIndex((l) => l.shifts === currentLevel.shifts)
-      : -1;
+  // Blocked only by a qualification: enough people, too few of them qualified.
+  const gapOf = (level: ShiftLevel) => (level.feasible ? qualificationGap?.(level) ?? null : null);
+  const isBlocked = (level: ShiftLevel) => !level.feasible || gapOf(level) !== null;
+  // The roster's own shifts need more (qualified) staff: that chip is the selected one (blocked), and
+  // no other level is shown as chosen or described below.
+  const blockedLevel = [currentLevel, selectedLevelProp].find((l) => l && isBlocked(l)) ?? null;
+  const blockedSelectedIndex = blockedLevel ? levels.findIndex((l) => l.shifts === blockedLevel.shifts) : -1;
   const blockedSelected = blockedSelectedIndex >= 0 ? levels[blockedSelectedIndex] : null;
   const selectedLevel = blockedSelected ? null : selectedLevelProp;
   const feasibleLevels = levels.filter((l) => l.feasible);
@@ -68,7 +76,9 @@ export function IntensityPanel({
 
     const renderChip = (level: ShiftLevel, i: number) => {
       const selectedBlocked = i === blockedSelectedIndex;
-      const selected = (level.feasible && i === selectedSliderIndex) || selectedBlocked;
+      const gap = gapOf(level);
+      const blocked = isBlocked(level);
+      const selected = (!blocked && i === selectedSliderIndex) || selectedBlocked;
       const optionLabel = t("intensityOptionLabel", {
         shifts: level.shifts,
         duration: level.duration.toFixed(1),
@@ -76,13 +86,15 @@ export function IntensityPanel({
       const ariaLabel =
         !level.feasible && level.staffGap
           ? `${optionLabel} — ${t("needMoreStaff", { count: level.staffGap })}`
-          : optionLabel;
+          : gap
+            ? `${optionLabel} — ${gap.text}`
+            : optionLabel;
       const size = isMobile ? "min-w-[56px] min-h-[44px] px-3 py-1" : "min-w-[56px] min-h-[40px] px-2.5 py-0.5";
       const state = selectedBlocked
         ? "border-2 border-foreground bg-muted text-foreground cursor-not-allowed"
         : selected
         ? "bg-foreground text-background border border-transparent"
-        : level.feasible
+        : !blocked
           ? "border border-border bg-transparent hover:bg-muted cursor-pointer"
           : "border border-dashed border-border/50 bg-muted text-muted-foreground opacity-70 cursor-not-allowed";
       return (
@@ -91,13 +103,13 @@ export function IntensityPanel({
           key={i}
           aria-label={ariaLabel}
           aria-pressed={selected ? "true" : undefined}
-          aria-disabled={level.feasible ? undefined : "true"}
+          aria-disabled={blocked ? "true" : undefined}
           className={`flex flex-col items-center justify-center rounded-xl leading-tight transition-colors ${size} ${state}`}
           onClick={() => {
-            if (level.feasible) {
+            if (!blocked) {
               setHintIndex(null);
               onLevelChange(level);
-            } else if (level.staffGap) {
+            } else if (level.staffGap || gap) {
               setHintIndex((prev) => (prev === i ? null : i));
             }
           }}
@@ -106,7 +118,12 @@ export function IntensityPanel({
             {level.shifts}
           </span>
           <span className="text-[11px] flex items-center gap-0.5">
-            {level.feasible || !level.staffGap ? (
+            {gap ? (
+              <>
+                <IconShieldCheck size={12} aria-hidden="true" />
+                <span dir="ltr">+{gap.missing}</span>
+              </>
+            ) : level.feasible || !level.staffGap ? (
               t("intensityHours", { hours: formatHours(level.duration) })
             ) : (
               <>
@@ -131,8 +148,17 @@ export function IntensityPanel({
           {levels.map(renderChip)}
         </div>
         {(() => {
-          // The roster's own (selected) shifts, or the only option, need more staff: say how many.
-          const short = blockedSelected ?? (single && !single.feasible ? single : null);
+          // The roster's own (selected) shifts, or the only option, need more staff: say how many,
+          // and, when only qualified people are missing, which qualification.
+          const short = blockedSelected ?? (single && isBlocked(single) ? single : null);
+          const gap = short && gapOf(short);
+          if (gap) {
+            return (
+              <span data-testid="intensity-qualification-gap" className="text-xs text-red-500">
+                {gap.text}
+              </span>
+            );
+          }
           return short?.staffGap ? (
             <span data-testid="intensity-staff-gap" className="text-xs text-red-500">
               {t("needMoreStaff", {
@@ -149,8 +175,24 @@ export function IntensityPanel({
   // Sub-block: mobile hint for a tapped infeasible step
   const renderHint = () => {
     const level = hintIndex === null ? undefined : levels[hintIndex];
+    const gap = level && gapOf(level);
+    if (level && gap) {
+      return (
+        <p className="text-xs text-muted-foreground text-center" role="status">
+          <span dir="ltr">
+            {level.shifts}×{level.duration.toFixed(1)}h
+          </span>{" "}
+          — {gap.text}
+        </p>
+      );
+    }
     if (!level || level.feasible || !level.staffGap) {
-      if (!levels.some((l) => !l.feasible)) return null;
+      if (!levels.some((l) => !l.feasible)) {
+        // Only a qualification blocks options: name it here, unless the red line already does.
+        const blocked = blockedSelected ? undefined : levels.find((l) => gapOf(l));
+        const text = blocked && levels.length > 1 ? gapOf(blocked)?.text : undefined;
+        return text ? <p className="text-xs text-muted-foreground text-center">{text}</p> : null;
+      }
       return (
         <p className="text-xs text-muted-foreground text-center">
           {t("intensityBlockedNote")}

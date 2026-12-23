@@ -24,6 +24,7 @@ import { activeRosterConflictsSelector } from "../../stores/assignmentConflictsS
 import type { SlotConflict } from "../../service/assignmentConflicts";
 import { ConflictIcon } from "../schedule/ConflictIcon";
 import { useBackToClose } from "../../hooks/useBackToClose";
+import { useQualificationGap } from "../../hooks/useQualificationGap";
 import {
   Dialog,
   DialogContent,
@@ -75,7 +76,7 @@ interface AssignmentsTabProps {
 }
 
 type GroupBy = "time" | "post";
-const GROUP_BY_CHOICES: readonly GroupBy[] = ["time", "post"];
+const GROUP_BY_CHOICES: readonly GroupBy[] = ["post", "time"];
 type PeriodView = "week" | "day";
 const PERIOD_VIEW_CHOICES: readonly PeriodView[] = ["week", "day"];
 
@@ -119,7 +120,7 @@ export function AssignmentsTab({
   const scheduleMode = activeRoster.scheduleMode;
   const startDate = activeRoster.startDate;
   // Both view switches are remembered on this device.
-  const [groupBy, setGroupBy] = useRememberedChoice<GroupBy>("tw-roster-group-by", GROUP_BY_CHOICES, "time");
+  const [groupBy, setGroupBy] = useRememberedChoice<GroupBy>("tw-roster-group-by", GROUP_BY_CHOICES, "post");
   // A weekly roster opens on the whole-week table; the day list is one tap away. The choice only applies while the roster is weekly.
   const [periodView, setPeriodView] = useRememberedChoice<PeriodView>("tw-roster-period-view", PERIOD_VIEW_CHOICES, "week");
   const weeklyViewChosen = periodView === "week";
@@ -186,10 +187,21 @@ export function AssignmentsTab({
     userShiftData.length,
     days
   );
-  const staffDone = userShiftData.length > 0 && (posts.length === 0 || canCover);
-  const needsMoreStaff = postsDone && userShiftData.length > 0 && !canCover;
+  // too few qualified people for that lightest arrangement (named in the setup card's red line)
+  const { gapFor } = useQualificationGap();
+  const qualificationGap = gapFor(days);
+  const staffDone = userShiftData.length > 0 && (posts.length === 0 || (canCover && !qualificationGap));
+  const needsMoreStaff = postsDone && userShiftData.length > 0 && !staffDone;
   // for the lightest arrangement (a single shift a day; a weekly roster: one a day for 7 days)
   const missingStaff = staffShortfall(posts.length, userShiftData.length, days);
+  // The roster's own shifts, as the find schedule button counts them: the phone's version of the
+  // desktop's hint. Left out while the setup card's red line already names a missing qualification.
+  const rosterGap = gapFor(hours.length);
+  // With no staff at all the screen asks for staff first, as the desktop hint does.
+  const showRosterGap =
+    rosterGap !== null &&
+    userShiftData.length > 0 &&
+    !(!setupDone && !hasAnyAssignments && needsMoreStaff && qualificationGap !== null);
 
   const buildTimeRangeLabel = (hourIndex: number): string => {
     const rawStart = hours[hourIndex]?.value || "";
@@ -266,6 +278,16 @@ export function AssignmentsTab({
         </div>
           <AssignmentsSummary postCount={posts.length} staffCount={userShiftData.length} />
         </div>
+      {showRosterGap && (
+        // the colours of the desktop hint's warning variant (ShiftManager `ActionHint`)
+        <div
+          role="status"
+          data-testid="roster-missing-qualified"
+          className="rounded-md px-3 py-1 text-xs text-start break-words text-amber-700 bg-amber-50 dark:text-amber-400 dark:bg-amber-950/30"
+        >
+          {rosterGap.text}
+        </div>
+      )}
       {!setupDone && !hasAnyAssignments && (
         <section data-testid="setup-checklist" aria-labelledby="setup-title" className="flex flex-col gap-3 rounded-lg bg-muted p-4">
           <div className="flex items-baseline justify-between gap-3">
@@ -327,7 +349,9 @@ export function AssignmentsTab({
 
           {needsMoreStaff && (
             <p data-testid="setup-need-staff" className="text-xs font-medium text-red-600 dark:text-red-400">
-              {missingStaff > 0 ? t("needMoreStaff", { count: missingStaff }) : t("noFeasibleSchedule")}
+              {qualificationGap
+                ? qualificationGap.text
+                : missingStaff > 0 ? t("needMoreStaff", { count: missingStaff }) : t("noFeasibleSchedule")}
             </p>
           )}
 
@@ -367,16 +391,6 @@ export function AssignmentsTab({
           <>
             <div data-testid="roster-group-toggle" className="flex h-9 rounded-control border border-border overflow-hidden">
               <button
-                onClick={() => setGroupBy("time")}
-                aria-pressed={groupBy === "time"}
-                className={`flex items-center gap-1 px-2.5 text-sm font-medium ${
-                  groupBy === "time" ? "bg-zinc-700 text-white" : "hover:bg-accent"
-                }`}
-              >
-                <IconClock size={14} />
-                {t("time")}
-              </button>
-              <button
                 onClick={() => setGroupBy("post")}
                 aria-pressed={groupBy === "post"}
                 className={`flex items-center gap-1 px-2.5 text-sm font-medium ${
@@ -385,6 +399,16 @@ export function AssignmentsTab({
               >
                 <IconMapPin size={14} />
                 {t("post")}
+              </button>
+              <button
+                onClick={() => setGroupBy("time")}
+                aria-pressed={groupBy === "time"}
+                className={`flex items-center gap-1 px-2.5 text-sm font-medium ${
+                  groupBy === "time" ? "bg-zinc-700 text-white" : "hover:bg-accent"
+                }`}
+              >
+                <IconClock size={14} />
+                {t("time")}
               </button>
             </div>
             {cardStates.length >= 2 && (

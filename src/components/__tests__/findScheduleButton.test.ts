@@ -177,7 +177,9 @@ describe("AvailabilityTableView corner overlay", () => {
   });
 
   it("the cards fill the whole area: the cards wrapper is never content-sized", () => {
-    expect(TABLE).toContain('<div className="flex flex-col flex-1 min-h-0 relative">');
+    // a full-height row: the round "add position" button, then the cards in the width that is left
+    expect(TABLE).toContain('<div className="flex flex-row flex-1 min-h-0">');
+    expect(TABLE).toContain('<div className="flex flex-col flex-1 min-w-0 min-h-0 relative">');
     expect(TABLE).not.toContain("paddingBottom");
     expect(TABLE).toContain(
       'className="schedule-scroll flex flex-row gap-3 pb-1 overflow-x-auto overflow-y-hidden flex-1 min-h-0'

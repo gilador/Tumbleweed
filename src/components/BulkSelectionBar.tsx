@@ -16,6 +16,7 @@ import {
 import { trackEvent } from "../lib/analytics";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { useBackToClose } from "../hooks/useBackToClose";
+import { PersonQualificationsPopover } from "./qualifications/PersonQualificationsPopover";
 
 interface BulkSelectionBarProps {
   kind: MultiSelectKind;
@@ -67,6 +68,8 @@ export function BulkSelectionBar({
   // Phone shell: the back button closes the delete confirmation instead of leaving the app.
   const inPhoneShell = useIsMobile();
   useBackToClose(isDeleteDialogOpen, () => setIsDeleteDialogOpen(false), inPhoneShell);
+  const [isQualificationsOpen, setIsQualificationsOpen] = useState(false);
+  const qualificationsRef = useRef<HTMLButtonElement>(null);
 
   const inThisMulti = multiSelectKind === kind && multiSelected !== null;
   const checkedIds: string[] = inThisMulti ? Array.from(multiSelected) : [];
@@ -183,7 +186,7 @@ export function BulkSelectionBar({
     <>
       {compact ? (
         <div
-          className={`flex items-center gap-0.5 h-6 min-w-0 text-xs ${
+          className={`flex items-start gap-0.5 min-h-6 min-w-0 text-xs ${
             isFooter
               ? `motion-reduce:animate-none ${isExiting ? "animate-fade-out pointer-events-none" : "animate-fade-in"}${clickGuard ? " pointer-events-none" : ""}`
               : animationCls
@@ -193,6 +196,8 @@ export function BulkSelectionBar({
           data-testid="bulk-text-line"
           onAnimationEnd={onAnimationEnd}
         >
+          {/* the staff bar has one more action: in a narrow staff box its actions take a second line */}
+          <div className={`flex min-h-6 min-w-0 flex-1 items-center ${kind === "staff" ? "flex-wrap" : "gap-0.5"}`}>
           <span className="font-medium text-foreground whitespace-nowrap tabular-nums">{t("nSelected", { count: displayCount })}</span>
           {!displayAllChecked && (
             <button type="button" onClick={handleSelectAll} data-testid="bulk-select-all"
@@ -200,12 +205,20 @@ export function BulkSelectionBar({
               {t("selectAllShort")}
             </button>
           )}
+          {/* compact only: the phone's bar is the other form, and this popover is the desktop one */}
+          {kind === "staff" && (
+            <button type="button" ref={qualificationsRef} onClick={() => setIsQualificationsOpen(!isQualificationsOpen)}
+              aria-haspopup="dialog" aria-expanded={isQualificationsOpen} data-testid="bulk-qualifications"
+              className="h-6 px-1 rounded-control text-muted-foreground hover:text-foreground hover:bg-accent whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              {t("contextMenu.qualifications")}
+            </button>
+          )}
           <button type="button" onClick={() => setIsDeleteDialogOpen(true)} disabled={displayCount === 0}
             aria-label={t("deleteCount", { count: displayCount })} data-testid="bulk-delete"
             className="h-6 px-1.5 rounded-control font-medium text-red-600 dark:text-red-400 hover:bg-red-500/10 disabled:opacity-50 whitespace-nowrap">
             {t("delete")}
           </button>
-          <span className="flex-1" />
+          </div>
           <button type="button" onClick={handleCancel} aria-label={t("cancelSelection")} title={t("cancel")}
             className="h-6 w-6 flex-none inline-flex items-center justify-center rounded-control text-muted-foreground hover:text-foreground hover:bg-accent">
             <IconX size={14} />
@@ -255,6 +268,13 @@ export function BulkSelectionBar({
           {t("cancel")}
         </button>
       </div>
+      )}
+      {isQualificationsOpen && checkedIds.length > 0 && (
+        <PersonQualificationsPopover
+          userIds={checkedIds}
+          anchorRef={qualificationsRef}
+          onClose={() => setIsQualificationsOpen(false)}
+        />
       )}
       <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
         <DialogContent>

@@ -1,0 +1,206 @@
+{
+  "rosters": [
+    {
+      "id": "roster-day",
+      "name": "Day",
+      "posts": [
+        {
+          "id": "post-1",
+          "value": "Bar",
+          "requirements": [
+            { "qualificationId": "q-3k9x2mfa", "level": "required" },
+            { "qualificationId": "q-b71hc0dz", "level": "preferred" }
+          ]
+        },
+        { "id": "post-2", "value": "Door" }
+      ],
+      "hours": [
+        { "id": "hour-1", "value": "08:00" },
+        { "id": "hour-2", "value": "13:00" }
+      ],
+      "assignments": [
+        ["w1", null],
+        ["w2", "w1"]
+      ],
+      "manuallyEditedSlots": {},
+      "customCellDisplayNames": {},
+      "scheduleMode": "24h",
+      "startTime": "08:00",
+      "endTime": "18:00",
+      "startDate": null,
+      "cachedWeeklyState": {
+        "hours": [
+          { "id": "d0-h0", "value": "0·08:00" },
+          { "id": "d1-h0", "value": "1·08:00" },
+          { "id": "d2-h0", "value": "2·08:00" },
+          { "id": "d3-h0", "value": "3·08:00" },
+          { "id": "d4-h0", "value": "4·08:00" },
+          { "id": "d5-h0", "value": "5·08:00" },
+          { "id": "d6-h0", "value": "6·08:00" }
+        ],
+        "assignments": [
+          ["w1", null, "w1", null, "w1", null, "w1"],
+          ["w2", "w1", "w2", "w1", "w2", "w1", "w2"]
+        ],
+        "userShiftData": [
+          {
+            "user": { "id": "w1", "name": "Worker 1", "qualificationIds": ["q-3k9x2mfa", "q-b71hc0dz"] },
+            "constraints": [
+              [
+                { "postID": "post-1", "hourID": "d0-h0", "availability": true },
+                { "postID": "post-1", "hourID": "d1-h0", "availability": false },
+                { "postID": "post-1", "hourID": "d2-h0", "availability": true },
+                { "postID": "post-1", "hourID": "d3-h0", "availability": true },
+                { "postID": "post-1", "hourID": "d4-h0", "availability": true },
+                { "postID": "post-1", "hourID": "d5-h0", "availability": true },
+                { "postID": "post-1", "hourID": "d6-h0", "availability": true }
+              ],
+              [
+                { "postID": "post-2", "hourID": "d0-h0", "availability": true },
+                { "postID": "post-2", "hourID": "d1-h0", "availability": true },
+                { "postID": "post-2", "hourID": "d2-h0", "availability": true },
+                { "postID": "post-2", "hourID": "d3-h0", "availability": true },
+                { "postID": "post-2", "hourID": "d4-h0", "availability": true },
+                { "postID": "post-2", "hourID": "d5-h0", "availability": true },
+                { "postID": "post-2", "hourID": "d6-h0", "availability": true }
+              ]
+            ],
+            "totalAssignments": 0
+          }
+        ],
+        "startDate": "2026-12-20"
+      }
+    },
+    {
+      "id": "roster-evening",
+      "name": "Evening",
+      "posts": [
+        {
+          "id": "post-3",
+          "value": "Delivery",
+          "requirements": [{ "qualificationId": "q-x04tdriv", "level": "required" }]
+        }
+      ],
+      "hours": [
+        { "id": "eve-1", "value": "18:00" },
+        { "id": "eve-2", "value": "21:00" }
+      ],
+      "assignments": [["w2", null]],
+      "manuallyEditedSlots": {},
+      "customCellDisplayNames": {},
+      "scheduleMode": "24h",
+      "startTime": "18:00",
+      "endTime": "00:00",
+      "startDate": null,
+      "cachedWeeklyState": null
+    }
+  ],
+  "activeRosterId": "roster-day",
+  "userShiftData": [
+    {
+      "user": { "id": "w1", "name": "Worker 1", "qualificationIds": ["q-3k9x2mfa", "q-b71hc0dz"] },
+      "constraints": [
+        [
+          { "postID": "post-1", "hourID": "hour-1", "availability": true },
+          { "postID": "post-1", "hourID": "hour-2", "availability": false }
+        ],
+        [
+          { "postID": "post-2", "hourID": "hour-1", "availability": true },
+          { "postID": "post-2", "hourID": "hour-2", "availability": true }
+        ]
+      ],
+      "constraintsByRoster": {
+        "roster-day": [
+          [
+            { "postID": "post-1", "hourID": "hour-1", "availability": true },
+            { "postID": "post-1", "hourID": "hour-2", "availability": false }
+          ],
+          [
+            { "postID": "post-2", "hourID": "hour-1", "availability": true },
+            { "postID": "post-2", "hourID": "hour-2", "availability": true }
+          ]
+        ],
+        "roster-evening": [
+          [
+            { "postID": "post-3", "hourID": "eve-1", "availability": true },
+            { "postID": "post-3", "hourID": "eve-2", "availability": true }
+          ]
+        ]
+      },
+      "totalAssignments": 0
+    },
+    {
+      "user": { "id": "w2", "name": "Worker 2", "qualificationIds": ["q-x04tdriv"] },
+      "constraints": [
+        [
+          { "postID": "post-1", "hourID": "hour-1", "availability": true },
+          { "postID": "post-1", "hourID": "hour-2", "availability": true }
+        ],
+        [
+          { "postID": "post-2", "hourID": "hour-1", "availability": true },
+          { "postID": "post-2", "hourID": "hour-2", "availability": true }
+        ]
+      ],
+      "constraintsByRoster": {
+        "roster-day": [
+          [
+            { "postID": "post-1", "hourID": "hour-1", "availability": true },
+            { "postID": "post-1", "hourID": "hour-2", "availability": true }
+          ],
+          [
+            { "postID": "post-2", "hourID": "hour-1", "availability": true },
+            { "postID": "post-2", "hourID": "hour-2", "availability": true }
+          ]
+        ],
+        "roster-evening": [
+          [
+            { "postID": "post-3", "hourID": "eve-1", "availability": true },
+            { "postID": "post-3", "hourID": "eve-2", "availability": false }
+          ]
+        ]
+      },
+      "totalAssignments": 0
+    },
+    {
+      "user": { "id": "w3", "name": "Worker 3" },
+      "constraints": [
+        [
+          { "postID": "post-1", "hourID": "hour-1", "availability": true },
+          { "postID": "post-1", "hourID": "hour-2", "availability": true }
+        ],
+        [
+          { "postID": "post-2", "hourID": "hour-1", "availability": true },
+          { "postID": "post-2", "hourID": "hour-2", "availability": true }
+        ]
+      ],
+      "constraintsByRoster": {
+        "roster-day": [
+          [
+            { "postID": "post-1", "hourID": "hour-1", "availability": true },
+            { "postID": "post-1", "hourID": "hour-2", "availability": true }
+          ],
+          [
+            { "postID": "post-2", "hourID": "hour-1", "availability": true },
+            { "postID": "post-2", "hourID": "hour-2", "availability": true }
+          ]
+        ],
+        "roster-evening": [
+          [
+            { "postID": "post-3", "hourID": "eve-1", "availability": true },
+            { "postID": "post-3", "hourID": "eve-2", "availability": true }
+          ]
+        ]
+      },
+      "totalAssignments": 0
+    }
+  ],
+  "qualifications": [
+    { "id": "q-3k9x2mfa", "name": "ברמן" },
+    { "id": "q-b71hc0dz", "name": "עזרה ראשונה" },
+    { "id": "q-x04tdriv", "name": "נהג" }
+  ],
+  "hasInitialized": true,
+  "selectedShiftCount": 2,
+  "optimizationSignature": null,
+  "schemaVersion": 1
+}

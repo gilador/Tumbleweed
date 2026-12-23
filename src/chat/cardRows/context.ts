@@ -8,6 +8,7 @@ import type { PlannedOp } from "../../harness/command";
 import type { ShiftState } from "../../stores/shiftStore";
 import { parseFlatHour } from "../../service/weeklyScheduleUtils";
 import { WEEKDAY_NAMES, hourIdsFor, weekdayOf, weekdayOfHour } from "../cells";
+import { missingQualifications } from "../missingQualifications";
 import { gridOf, type StoreViewResult } from "../storeView";
 import type { CardRow, NoticeCode, StoreChange } from "../types";
 
@@ -57,6 +58,8 @@ export interface RowContext {
   isUnavailable(userId: string, postId: string, hourId: string): boolean;
   /** A set_availability change on the active roster; later isUnavailable() calls see it. */
   setAvailability(userId: string, postId: string, hourId: string, available: boolean): StoreChange;
+  /** Names of the qualifications the post requires and the person lacks; empty when they are qualified. */
+  missingQualifications(userId: string, postId: string): string[];
   /** Post ids of the active roster as the card leaves them so far: live posts, minus removed, plus added. */
   posts(): string[];
   /** True when an earlier row of this card removes the person. */
@@ -163,6 +166,7 @@ export function createRowContext(input: { state: ShiftState; view: StoreViewResu
       availabilityOverlay.set(cellKey(userId, postId, hourId), available);
       return { kind: "set_availability", rosterId: roster.id, userId, postId, hourId, available };
     },
+    missingQualifications: (userId, postId) => missingQualifications(state, roster, userId, postId, "Unknown qualification"),
     posts: () => [...roster.posts.map((p) => p.id).filter((id) => !removedPosts.has(id)), ...addedPosts.keys()],
     isRemovedPerson: (userId) => removedPeople.has(userId),
     removedTarget(op) {

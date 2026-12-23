@@ -177,7 +177,11 @@ export class Device {
         // As the hook: migrate, then the app's load path over the state (the per-device fields kept).
         const migrated = migrateSavedState(next);
         if (!migrated) return null;
-        this.state = { ...this.state, ...migrated, ...hydrateSavedShiftState(migrated, []), hasInitialized: true };
+        // An empty team list is absent from saved data, so the old one must be replaced, not merged.
+        const kept: ShiftState = { ...this.state };
+        delete kept.qualifications;
+        delete kept.savedRanges;
+        this.state = { ...kept, ...migrated, ...hydrateSavedShiftState(migrated, []), hasInitialized: true };
         return persisted(this.state);
       },
     });

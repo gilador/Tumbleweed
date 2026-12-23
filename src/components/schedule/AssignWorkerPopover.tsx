@@ -6,7 +6,8 @@ import { User } from "../../models";
 import { StaffAvatar } from "../StaffAvatar";
 import { shiftState, getActiveRosterFromState } from "../../stores/shiftStore";
 import { candidateNote, freeFirst, type CandidateNote } from "../../service/assignmentConflicts";
-import { candidateNoteText } from "./ConflictIcon";
+import { teamQualificationsSelector } from "../../stores/assignmentConflictsStore";
+import { candidateNoteColor, candidateNoteText } from "./ConflictIcon";
 
 interface AssignWorkerPopoverProps {
   anchorEl: HTMLElement | null;
@@ -21,7 +22,8 @@ interface AssignWorkerPopoverProps {
   /** Size the popover to the longest name (10rem to 16rem) instead of a fixed 16rem. */
   fitContent?: boolean;
   /** The cell being filled. With it, people already working this shift elsewhere or unavailable
-   *  for it get a short note and are listed after the free people (still selectable). */
+   *  for it get a short note and are listed after the free people, and people the position's
+   *  requirements rule out come last (all still selectable). */
   slot?: { postIndex: number; shiftIndex: number } | null;
 }
 
@@ -43,8 +45,9 @@ export function AssignWorkerPopover({
   const [query, setQuery] = useState("");
   const [highlightedIdx, setHighlightedIdx] = useState(0);
   const shift = useRecoilValue(shiftState);
+  const qualifications = useRecoilValue(teamQualificationsSelector);
 
-  // Per person: already at another position this shift, or unavailable for it (no slot: no notes).
+  // Per person: not qualified for the position, already at another position this shift, or unavailable for it (no slot: no notes).
   const notes = useMemo(() => {
     const map = new Map<string, CandidateNote>();
     if (!open || !slot) return map;
@@ -141,7 +144,7 @@ export function AssignWorkerPopover({
   // 4.5rem covers the avatar, the gap and the row padding.
   // A note adds its length (plus a gap) to the row.
   const longestName = users.reduce((max, u) => {
-    const note = candidateNoteText(t, notes.get(u.id) ?? null);
+    const note = candidateNoteText(t, notes.get(u.id) ?? null, qualifications);
     return Math.max(max, u.name.length + (note ? note.length + 2 : 0));
   }, 0);
   const fitWidth = `clamp(10rem, calc(${longestName}ch + 4.5rem), 16rem)`;
@@ -200,7 +203,8 @@ export function AssignWorkerPopover({
         )}
         {filtered.map((u, i) => {
           const idx = i + offset;
-          const noteText = candidateNoteText(t, notes.get(u.id) ?? null);
+          const note = notes.get(u.id) ?? null;
+          const noteText = candidateNoteText(t, note, qualifications);
           return (
             <li key={u.id}>
               <button
@@ -218,7 +222,8 @@ export function AssignWorkerPopover({
                 {noteText && (
                   <span
                     data-testid="candidate-note"
-                    className="ms-auto flex-none max-w-[55%] truncate text-xs text-muted-foreground"
+                    className={`ms-auto flex-none max-w-[55%] truncate text-xs ${candidateNoteColor(note)}`}
+                    title={note?.kind === "unqualified" ? noteText : undefined}
                   >
                     {noteText}
                   </span>

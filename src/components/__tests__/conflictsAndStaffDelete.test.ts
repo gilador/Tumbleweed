@@ -19,8 +19,11 @@ const KEYS = [
   "hintConflicts",
   "conflictAlsoAt",
   "conflictUnavailable",
+  "conflictUnqualified",
   "candidateAlreadyAt",
   "candidateUnavailable",
+  "candidateUnqualified",
+  "unknownQualification",
   "deleteStaffConfirmTitle",
   "deleteStaffConfirmDescription",
 ];
@@ -60,7 +63,9 @@ describe("conflict marks", () => {
     for (const src of [POPOVER, SHEET, WEEKLY]) {
       expect(src).toContain("candidateNote(");
       expect(src).toContain("freeFirst(");
-      expect(src).toContain("candidateNoteText(");
+      expect(src).toMatch(/candidateNoteText\(t, .+, qualifications\)/);
+      expect(src).toContain("candidateNoteColor(");
+      expect(src).not.toMatch(/disabled=/);
     }
     expect(SHEET).not.toContain("disabled={!isAvailable}");
   });

@@ -2,13 +2,18 @@ import { IconCheck, IconPencil, IconTrash } from "@tabler/icons-react";
 import { useEffect, useRef, useState } from "react";
 import { useRecoilValue } from "recoil";
 import { useTranslation } from "react-i18next";
+import type { PostRequirement } from "../../models";
 import { useMultiSelect } from "../../stores/selectionStore";
 import { useContextMenu, renameTargetState } from "../../stores/contextMenuStore";
 import { useTouchLongPress } from "../../hooks/useTouchLongPress";
+import { RequirementChips } from "../qualifications/RequirementChip";
+import { RequirementsButton } from "../qualifications/RequirementsButton";
 
 interface PositionCardHeadProps {
   postId: string;
   name: string;
+  /** Shown as chips after the name; they wrap under it when the head is too narrow. */
+  requirements?: PostRequirement[];
   onRename: (postId: string, newName: string) => void;
   onDeleteSingle: (postId: string) => void;
   autoFocusEdit?: boolean;
@@ -20,6 +25,7 @@ interface PositionCardHeadProps {
 export function PositionCardHead({
   postId,
   name,
+  requirements,
   onRename,
   onDeleteSingle,
   autoFocusEdit = false,
@@ -97,6 +103,8 @@ export function PositionCardHead({
 
   const inPostsMulti = inMulti("posts");
   const checked = isMultiChecked(postId, "posts");
+  // the rename field takes the whole line
+  const showChips = !isEditingLocal && !!requirements && requirements.length > 0;
 
   const commit = () => {
     const trimmed = tempValue.trim();
@@ -175,9 +183,11 @@ export function PositionCardHead({
           onClick={(e) => e.stopPropagation()}
         />
       ) : (
-        <>
+        // Without chips both wrappers are `contents`: the head is laid out as if they were not there.
+        <div className={showChips ? "flex flex-1 min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1" : "contents"}>
+          <div className={showChips ? "flex min-w-0 max-w-full items-center gap-2.5" : "contents"}>
           <span
-            className="pos-name text-sm font-semibold px-2 py-0.5 rounded-md cursor-pointer transition-colors truncate max-w-[45%]"
+            className={`pos-name text-sm font-semibold px-2 py-0.5 rounded-md cursor-pointer transition-colors truncate${showChips ? "" : " max-w-[45%]"}`}
             data-pos-id={postId}
             style={{ direction: "ltr", unicodeBidi: "plaintext" }}
             onClick={handleNameClick}
@@ -200,9 +210,21 @@ export function PositionCardHead({
               <IconPencil size={14} />
             </button>
           )}
-        </>
+          </div>
+          {renamePencil && !inPostsMulti ? (
+            <RequirementsButton
+              postId={postId}
+              name={name}
+              requirements={requirements}
+              source="position-card"
+              className={showChips ? undefined : "-ms-2.5"}
+            />
+          ) : (
+            <RequirementChips requirements={requirements} className="flex-wrap" />
+          )}
+        </div>
       )}
-      <span className="pos-name-spacer flex-1 min-w-[24px]" />
+      {!showChips && <span className="pos-name-spacer flex-1 min-w-[24px]" />}
       {!inPostsMulti && (
         <button
           type="button"

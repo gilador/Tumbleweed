@@ -68,7 +68,11 @@ describe("AssignmentsTab setup checklist", () => {
 
   it("step 3 is offered only when the roster can be covered", () => {
     expect(src).toContain("const canCover = canCoverRoster(");
-    expect(src).toContain("const staffDone = userShiftData.length > 0 && (posts.length === 0 || canCover);");
+    // covered: enough people, and enough qualified ones for the same (lightest) arrangement
+    expect(src).toContain("const qualificationGap = gapFor(days);");
+    expect(src).toContain("const staffDone = userShiftData.length > 0 && (posts.length === 0 || (canCover && !qualificationGap));");
+    expect(src).toContain("const needsMoreStaff = postsDone && userShiftData.length > 0 && !staffDone;");
+    expect(src).toMatch(/\{qualificationGap\s+\? qualificationGap\.text\s+: missingStaff > 0 \?/);
     const i = src.indexOf('data-testid="setup-need-staff"');
     expect(i).toBeGreaterThan(-1);
     const block = src.slice(i - 40, i + 400);

@@ -22,6 +22,7 @@ import { englishPack } from "../../harness/lang/en";
 import { applyCard, applyChanges, BlockedCardError, InvalidChangeError, StaleCardError } from "../applyCard";
 import { optimizationSignatureOf, willRecutShifts } from "../layoutWarning";
 import type { AutoAssignResult } from "../../service/autoAssign";
+import type { RequirementShortfall } from "../../service/qualifications";
 import type { ShiftState } from "../../stores/shiftStore";
 import type { ChatDeps, ChatSession } from "../session";
 import { fingerprint } from "../storeView";
@@ -31,7 +32,7 @@ import type { FreeTextEngine } from "./engineTypes";
 import { fixtureFromStore } from "./fixtureFromStore";
 import { trackedParse } from "./parseDebug";
 import { labelsFor, replyFromResponse, UnrepresentableChangeError } from "./replyFromResponse";
-import { stringsFor, type Language } from "./strings";
+import { stringsFor, type Language, type MissingQualified } from "./strings";
 
 export type ModelChatDeps = Omit<ChatDeps, "parser"> & {
   engine: FreeTextEngine;
@@ -265,7 +266,17 @@ export function createModelChatSession(deps: ModelChatDeps): ChatSession {
       const result = await run(planned, f.rosterId);
       if (!result.ok) {
         card = null;
-        return [notice("info", T().fillFailed(result.reason, { count: result.reason === "needs_staff" ? result.count : 0, slots: result.reason === "infeasible" ? result.slots : [] }))];
+        const shortfall = "shortfall" in result ? result.shortfall : undefined;
+        return [
+          notice(
+            "info",
+            T().fillFailed(result.reason, {
+              count: result.reason === "needs_staff" ? result.count : 0,
+              slots: result.reason === "infeasible" ? result.slots : [],
+              ...(shortfall ? { missing: missingQualified(planned, f.rosterId, shortfall, T().unknownQualification) } : {}),
+            }),
+          ),
+        ];
       }
       filled.set(f.rosterId, result.assignments);
     }
@@ -394,6 +405,15 @@ export function createModelChatSession(deps: ModelChatDeps): ChatSession {
     decide: (cardId, yes) => serial(async () => (card?.card.id === cardId ? decideNow(yes) : [])),
     waiting: () => ({ ...(card ? { card: card.card } : {}), ...(question ? { question: question.question } : {}) }),
   };
+}
+
+/** An auto-assign's shortfall by the names `state` (the one it ran on) has. */
+function missingQualified(state: ShiftState, rosterId: string, shortfall: RequirementShortfall, unknown: string): MissingQualified {
+  if (shortfall.kind === "qualification") {
+    return { qualification: state.qualifications?.find((q) => q.id === shortfall.qualificationId)?.name ?? unknown, count: shortfall.missing };
+  }
+  const posts = state.rosters.find((r) => r.id === rosterId)?.posts ?? [];
+  return { posts: posts.filter((p) => shortfall.postIds.includes(p.id)).map((p) => p.value), count: shortfall.missing };
 }
 
 /**

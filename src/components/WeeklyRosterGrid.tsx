@@ -1,7 +1,7 @@
 import { Fragment, memo, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { IconChevronLeft, IconChevronRight } from "@tabler/icons-react";
-import { UniqueString, UserShiftData } from "../models";
+import { Post, UniqueString, UserShiftData } from "../models";
 import { generateBadges } from "../service/badgeUtils";
 import {
   getDaySlice,
@@ -16,6 +16,7 @@ import {
 } from "../service/dayLabelUtils";
 import { chevronPointing } from "../service/scrollMore";
 import { useScrollMore } from "../hooks/useScrollMore";
+import { AddPositionButton } from "./schedule/AddPositionButton";
 import { ScrollMorePill } from "./ScrollMorePill";
 import {
   Tooltip,
@@ -25,16 +26,18 @@ import {
 import { useIsMobile } from "../hooks/useIsMobile";
 import { colors } from "@/constants/colors";
 import { useRecoilValue } from "recoil";
-import { activeRosterConflictsSelector } from "../stores/assignmentConflictsStore";
+import { activeRosterConflictsSelector, teamQualificationsSelector } from "../stores/assignmentConflictsStore";
 import { shiftState, getActiveRosterFromState } from "../stores/shiftStore";
 import { candidateNote, freeFirst, type SlotConflict } from "../service/assignmentConflicts";
-import { ConflictIcon, candidateNoteText, conflictText } from "./schedule/ConflictIcon";
+import { ConflictIcon, candidateNoteColor, candidateNoteText, conflictText } from "./schedule/ConflictIcon";
+import { RequirementsButton } from "./qualifications/RequirementsButton";
+import { RequirementsPopoverHost } from "./qualifications/RequirementsPopover";
 
 /** Desktop: the narrowest a shift column of the week grid gets (room for a short name). */
 export const WEEK_CELL_MIN_WIDTH = "84px";
 
 interface WeeklyRosterGridProps {
-  posts: UniqueString[];
+  posts: Post[];
   hours: UniqueString[];
   assignments: (string | null)[][];
   userShiftData: UserShiftData[];
@@ -52,6 +55,8 @@ interface WeeklyRosterGridProps {
   onDayDrillDown?: (dayIndex: number) => void;
   /** Current layouts: a selected person's cell gets the staff-selection chip tint instead of the dark fill. */
   tintHighlight?: boolean;
+  /** Desktop week view: shows the round "+" in the corner above the positions column (never on the phone). */
+  onAddPost?: () => void;
 }
 
 export function WeeklyRosterGrid({
@@ -67,12 +72,15 @@ export function WeeklyRosterGrid({
   onAssignmentChange,
   onDayDrillDown,
   tintHighlight = false,
+  onAddPost,
 }: WeeklyRosterGridProps) {
   const highlightIds = highlightedUserIds ?? (selectedUserId != null ? [selectedUserId] : []);
   const { t, i18n } = useTranslation();
   const isMobile = useIsMobile();
+  const showAdd = onAddPost !== undefined && !isMobile;
   // The grid always shows the active roster (its props come from it), so its conflicts apply.
   const conflicts = useRecoilValue(activeRosterConflictsSelector);
+  const qualifications = useRecoilValue(teamQualificationsSelector);
   const activeRoster = getActiveRosterFromState(useRecoilValue(shiftState));
   const locale = i18n.language === "he" ? "he-IL" : "en-US";
   const effectiveStartDate = startDate || getTodayISO();
@@ -197,8 +205,8 @@ export function WeeklyRosterGrid({
   renderCellRef.current = renderCell;
   const cellClickRef = useRef(handleCellClick);
   cellClickRef.current = handleCellClick;
-  // what every cell's look depends on besides its own content
-  const segmentContext = `${isMobile ? 1 : 0}|${tintHighlight ? 1 : 0}|${i18n.language}`;
+  // what every cell's look depends on besides its own content (the names: a conflict holds only ids)
+  const segmentContext = `${isMobile ? 1 : 0}|${tintHighlight ? 1 : 0}|${i18n.language}|${qualifications.map((q) => q.name).join("\u0003")}`;
 
   return (
     <div className="relative flex flex-col h-full overflow-hidden">
@@ -212,7 +220,18 @@ export function WeeklyRosterGrid({
           data-testid="weekly-roster-grid"
         >
           {/* Row 1: Day headers ("ו׳ 18.12"); today's column is marked */}
-          <div className="sticky start-0 z-20 bg-background" />
+          {showAdd ? (
+            // one corner over both header rows, with the "add position" button at its start
+            <div
+              data-testid="weekly-corner"
+              className="sticky start-0 z-20 row-span-2 flex items-center bg-background ps-2"
+              style={{ minWidth: "7rem" }}
+            >
+              <AddPositionButton onClick={onAddPost} />
+            </div>
+          ) : (
+            <div className="sticky start-0 z-20 bg-background" />
+          )}
           {days.map((day) => (
             <div
               key={`day-header-${day.dayIndex}`}
@@ -232,7 +251,7 @@ export function WeeklyRosterGrid({
           ))}
 
           {/* Row 2: Shift time sub-headers */}
-          <div className="sticky start-0 z-20 bg-background" />
+          {!showAdd && <div className="sticky start-0 z-20 bg-background" />}
           {days.map((day) =>
             day.hours.map((hour, shiftIndex) => {
               const time = getDisplayTime(hour.value);
@@ -256,10 +275,20 @@ export function WeeklyRosterGrid({
                 key={`post-${post.id}`}
                 data-weekly-post-row=""
                 className="sticky start-0 z-10 bg-background px-2 py-2 text-xs font-medium flex items-center whitespace-nowrap min-w-0"
-                style={{ minWidth: "5rem" }}
+                // desktop: 2rem of it is the requirements button, so a name keeps the same room
+                style={{ minWidth: isMobile ? "5rem" : "7rem" }}
                 title={post.value}
               >
                 <span className="truncate" dir="auto">{post.value}</span>
+                {!isMobile && (
+                  <RequirementsButton
+                    postId={post.id}
+                    name={post.value}
+                    requirements={post.requirements}
+                    source="week-grid"
+                    className="-my-1 ms-1"
+                  />
+                )}
               </div>
 
               {/* Assignment cells: one memoized segment per day of this row (see WeekRowDay) */}
@@ -299,7 +328,8 @@ export function WeeklyRosterGrid({
         </div>
       </div>
       {/* Days cut off at the end side: a fade and an arrow there (and an arrow back at the start, in
-          the empty top corner above the positions column). Overlaid, so they take no room. */}
+          the top corner above the positions column, after the "+" when it is there, level with it).
+          Overlaid, so they take no room. */}
       {more.canScrollEnd && (
         <div
           aria-hidden="true"
@@ -314,7 +344,7 @@ export function WeeklyRosterGrid({
           data-testid="weekly-scroll-start"
           aria-label={t("scrollScheduleToStart")}
           onClick={() => more.scrollToward("start")}
-          className="absolute top-0.5 start-0.5 z-30 p-1 bg-secondary text-secondary-foreground hover:bg-secondary/80 rounded-control shadow-sm transition-colors border border-input inline-flex items-center justify-center"
+          className={`absolute ${showAdd ? "top-[15px] start-12" : "top-0.5 start-0.5"} z-30 p-1 bg-secondary text-secondary-foreground hover:bg-secondary/80 rounded-control shadow-sm transition-colors border border-input inline-flex items-center justify-center`}
         >
           <StartChevron size={16} strokeWidth={2.5} />
         </button>
@@ -336,6 +366,7 @@ export function WeeklyRosterGrid({
         unit="positions"
         onClick={more.pageDown}
       />
+      {!isMobile && <RequirementsPopoverHost />}
     </div>
   );
 
@@ -370,7 +401,7 @@ export function WeeklyRosterGrid({
                         isMobile || !fullName
                           ? undefined
                           : conflict
-                            ? `${fullName}. ${conflictText(t, conflict)}`
+                            ? `${fullName}. ${conflictText(t, conflict, qualifications)}`
                             : fullName
                       }
                     >
@@ -401,7 +432,7 @@ export function WeeklyRosterGrid({
                           {fullName}
                           {conflict && (
                             <span className="block text-amber-700 dark:text-amber-400">
-                              {conflictText(t, conflict)}
+                              {conflictText(t, conflict, qualifications)}
                             </span>
                           )}
                         </div>
@@ -422,10 +453,8 @@ export function WeeklyRosterGrid({
                           {freeFirst(userShiftData, (u) =>
                             candidateNote(activeRoster, userShiftData, u.user.id, postIndex, hourIndex)
                           ).map((u) => {
-                            const note = candidateNoteText(
-                              t,
-                              candidateNote(activeRoster, userShiftData, u.user.id, postIndex, hourIndex)
-                            );
+                            const candidate = candidateNote(activeRoster, userShiftData, u.user.id, postIndex, hourIndex);
+                            const note = candidateNoteText(t, candidate, qualifications);
                             return (
                               <button
                                 key={u.user.id}
@@ -439,7 +468,12 @@ export function WeeklyRosterGrid({
                               >
                                 <span className="truncate" dir="auto">{u.user.name}</span>
                                 {note && (
-                                  <span className="ms-auto flex-none whitespace-nowrap text-muted-foreground font-normal">
+                                  <span
+                                    className={`ms-auto ${
+                                      candidate?.kind === "unqualified" ? "min-w-0 truncate" : "flex-none whitespace-nowrap"
+                                    } ${candidateNoteColor(candidate)} font-normal`}
+                                    title={candidate?.kind === "unqualified" ? note : undefined}
+                                  >
                                     {note}
                                   </span>
                                 )}
@@ -459,7 +493,7 @@ export function WeeklyRosterGrid({
                       {fullName && (
                         <TooltipContent>
                           <p>{fullName}</p>
-                          {conflict && <p>{conflictText(t, conflict)}</p>}
+                          {conflict && <p>{conflictText(t, conflict, qualifications)}</p>}
                         </TooltipContent>
                       )}
                     </Tooltip>
@@ -491,7 +525,7 @@ export function weekCellsSig(cells: WeekCellView[]): string {
         c.isSelectedUser ? 1 : 0,
         c.isReassigning ? 1 : 0,
         c.isRevealing ? 1 : 0,
-        c.conflict ? `${c.conflict.unavailable ? 1 : 0}:${c.conflict.otherPosts.join("\u0003")}` : "",
+        c.conflict ? `${c.conflict.unavailable ? 1 : 0}:${c.conflict.otherPosts.join("\u0003")}:${c.conflict.unqualified.join("\u0003")}` : "",
       ].join("\u0001")
     )
     .join("\u0002");

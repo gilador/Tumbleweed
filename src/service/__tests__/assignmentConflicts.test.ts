@@ -64,8 +64,8 @@ describe("findAssignmentConflicts", () => {
     ]);
     const res = findAssignmentConflicts(r, [person("ann", 2)]);
     expect(res.count).toBe(2);
-    expect(res.slots[0][0]).toEqual({ otherPosts: ["Kitchen"], unavailable: false });
-    expect(res.slots[1][0]).toEqual({ otherPosts: ["Gate"], unavailable: false });
+    expect(res.slots[0][0]).toEqual({ otherPosts: ["Kitchen"], unavailable: false, unqualified: [] });
+    expect(res.slots[1][0]).toEqual({ otherPosts: ["Gate"], unavailable: false, unqualified: [] });
   });
 
   it("lists every other position for a triple booking", () => {
@@ -83,7 +83,7 @@ describe("findAssignmentConflicts", () => {
     ]);
     const res = findAssignmentConflicts(r, [person("bob", 2, [[0, 1]])]);
     expect(res.count).toBe(1);
-    expect(res.slots[0][1]).toEqual({ otherPosts: [], unavailable: true });
+    expect(res.slots[0][1]).toEqual({ otherPosts: [], unavailable: true, unqualified: [] });
   });
 
   it("reads the roster's own availability first (constraintsByRoster)", () => {
@@ -110,7 +110,7 @@ describe("findAssignmentConflicts", () => {
     const res = findAssignmentConflicts(r, [person("ann", 4), person("bob", 4, [[2, 0]])]);
     expect(res.slots[0][0]).toBeNull();
     expect(res.slots[1][2]).toBeNull();
-    expect(res.slots[2][0]).toEqual({ otherPosts: [], unavailable: true });
+    expect(res.slots[2][0]).toEqual({ otherPosts: [], unavailable: true, unqualified: [] });
     expect(res.count).toBe(1);
 
     const doubled = roster([
@@ -165,5 +165,97 @@ describe("candidateNote", () => {
   it("freeFirst keeps order inside each group", () => {
     const order = freeFirst(staff, (u) => candidateNote(r, staff, u.user.id, 1, 0)).map((u) => u.user.id);
     expect(order).toEqual(["cat", "ann", "bob"]);
+  });
+});
+
+describe("required qualifications", () => {
+  // Gate needs driver + first aid and prefers a barman; Kitchen needs driver; Bar only prefers one
+  const needy = [
+    {
+      ...posts[0],
+      requirements: [
+        { qualificationId: "q-aid", level: "required" as const },
+        { qualificationId: "q-bar", level: "preferred" as const },
+        { qualificationId: "q-drive", level: "required" as const },
+      ],
+    },
+    { ...posts[1], requirements: [{ qualificationId: "q-drive", level: "required" as const }] },
+    { ...posts[2], requirements: [{ qualificationId: "q-bar", level: "preferred" as const }] },
+  ];
+  const withNeeds = (assignments: (string | null)[][], custom: Record<string, string> = {}): ConflictRoster => ({
+    ...roster(assignments, custom),
+    posts: needy,
+  });
+  const holder = (id: string, ids: string[], unavailable: [number, number][] = []): UserShiftData => {
+    const p = person(id, 2, unavailable);
+    return { ...p, user: { ...p.user, qualificationIds: ids } };
+  };
+
+  it("lists every required qualification the person lacks, and counts the cell once", () => {
+    const res = findAssignmentConflicts(withNeeds([["ann", "bob"], [null, null], [null, null]]), [
+      holder("ann", ["q-aid"]),
+      person("bob", 2),
+    ]);
+    expect(res.slots[0][0]).toEqual({ otherPosts: [], unavailable: false, unqualified: ["q-drive"] });
+    expect(res.slots[0][1]).toEqual({ otherPosts: [], unavailable: false, unqualified: ["q-aid", "q-drive"] });
+    expect(res.count).toBe(2);
+  });
+
+  it("a cell with several problems holds all of them and still counts once", () => {
+    const res = findAssignmentConflicts(withNeeds([[null, null], ["ann", null], ["ann", null]]), [holder("ann", [], [[1, 0]])]);
+    expect(res.slots[1][0]).toEqual({ otherPosts: ["Bar"], unavailable: true, unqualified: ["q-drive"] });
+    expect(res.slots[2][0]).toEqual({ otherPosts: ["Kitchen"], unavailable: false, unqualified: [] });
+    expect(res.count).toBe(2);
+  });
+
+  it("an unmet preference is never a conflict or a note", () => {
+    const r = withNeeds([[null, null], [null, null], ["ann", null]]);
+    expect(findAssignmentConflicts(r, [person("ann", 2)]).count).toBe(0);
+    expect(candidateNote(r, [person("ann", 2)], "ann", 2, 0)).toBeNull();
+  });
+
+  it("a cleared cell, a free-text name and someone not on the staff are not checked", () => {
+    const r = withNeeds([["ann", null], ["ann", null], [null, null]], { "0-0": "", "1-0": "Guest" });
+    expect(findAssignmentConflicts(r, [person("ann", 2)]).count).toBe(0);
+    expect(findAssignmentConflicts(withNeeds([["gone"], [null], [null]]), []).count).toBe(0);
+  });
+
+  it("the note names what is missing and wins over busy and unavailable", () => {
+    const r = withNeeds([[null, null], [null, null], ["ann", null]]);
+    const staff = [holder("ann", []), holder("bob", ["q-aid"], [[0, 0]])];
+    expect(candidateNote(r, staff, "ann", 0, 0)).toEqual({ kind: "unqualified", unqualified: ["q-aid", "q-drive"] });
+    expect(candidateNote(r, staff, "bob", 0, 0)).toEqual({ kind: "unqualified", unqualified: ["q-drive"] });
+  });
+
+  it("order: free and qualified, then busy or unavailable, unqualified last; nobody is left out", () => {
+    const r = withNeeds([[null, null], [null, null], ["busy", null]]);
+    const staff = [
+      holder("lacks1", []),
+      holder("busy", ["q-drive"]),
+      holder("free1", ["q-drive"]),
+      holder("lacks2", ["q-aid"], [[1, 0]]),
+      holder("away", ["q-drive"], [[1, 0]]),
+      holder("free2", ["q-drive"]),
+    ];
+    const order = freeFirst(staff, (u) => candidateNote(r, staff, u.user.id, 1, 0)).map((u) => u.user.id);
+    expect(order).toEqual(["free1", "free2", "busy", "away", "lacks1", "lacks2"]);
+  });
+
+  it("without requirements, qualifications people hold change nothing", () => {
+    const r = roster([["ann", null], ["ann", null], [null, "bob"]]);
+    const plain = [person("ann", 2), person("bob", 2, [[2, 1]]), person("cat", 2)];
+    const tagged = plain.map((u) => ({ ...u, user: { ...u.user, qualificationIds: ["q-drive"] } }));
+    const none = { ...r, posts: posts.map((p) => ({ ...p, requirements: [] })) };
+    for (const [ros, staff] of [[r, plain], [r, tagged], [none, tagged]] as [ConflictRoster, UserShiftData[]][]) {
+      const res = findAssignmentConflicts(ros, staff);
+      expect(res.count).toBe(3);
+      expect(res.slots).toEqual([
+        [{ otherPosts: ["Kitchen"], unavailable: false, unqualified: [] }, null],
+        [{ otherPosts: ["Gate"], unavailable: false, unqualified: [] }, null],
+        [null, { otherPosts: [], unavailable: true, unqualified: [] }],
+      ]);
+      expect(freeFirst(staff, (u) => candidateNote(ros, staff, u.user.id, 2, 1)).map((u) => u.user.id)).toEqual(["ann", "cat", "bob"]);
+      expect(staff.map((u) => candidateNote(ros, staff, u.user.id, 2, 0))).toEqual([{ kind: "elsewhere", postName: "Gate" }, null, null]);
+    }
   });
 });

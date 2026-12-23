@@ -81,6 +81,36 @@ describe("answerQuery", () => {
     });
   });
 
+  describe("free, with a post that requires a qualification", () => {
+    /** `posts` require barman; only Dawn holds it. */
+    const state = (posts: string[], level: "required" | "preferred" = "required") => {
+      const s = seed();
+      s.qualifications = [{ id: "q-bar", name: "barman" }];
+      s.rosters[0].posts = s.rosters[0].posts.map((p) => (posts.includes(p.value) ? { ...p, requirements: [{ qualificationId: "q-bar", level }] } : p));
+      s.userShiftData[5] = { ...s.userShiftData[5], user: { ...s.userShiftData[5].user, qualificationIds: ["q-bar"] } };
+      return s;
+    };
+
+    it("leaves out people who lack it", () => {
+      expect(ask("is anyone free on the gate sunday morning", state(["gate"]))).toBe("Sunday morning: Dawn");
+      expect(ask("is anyone free on the tower sunday morning", state(["gate"]))).toBe("Sunday morning: Noa, Daniel, Jonathan, Emmanuel, Eve, Dawn");
+      expect(ask("who is free sunday morning", state(["gate", "tower", "kitchen"]))).toBe("Sunday morning: Dawn");
+    });
+
+    it("about one person: says it is the qualification, not availability", () => {
+      const q = { kind: "free", personId: "u_noa", day: "sunday", slotId: "slot@06:00" } as QuerySpec;
+      const answer = (query: QuerySpec, s: ShiftState) => answerQuery(query, s, viewOf(s, SUNDAY_NOON));
+      expect(answer({ ...q, postId: "post_gate" }, state(["gate"]))).toBe("No, Noa is not qualified for gate Sunday morning, missing: barman.");
+      expect(answer(q, state(["gate"]))).toBe("Yes, Noa is free Sunday morning.");
+      expect(answer(q, state(["gate", "tower", "kitchen"]))).toBe("No, Noa is not qualified for any available post Sunday morning.");
+    });
+
+    it("a preferred one leaves out nobody", () => {
+      const text = "is anyone free on the gate sunday morning";
+      expect(ask(text, state(["gate"], "preferred"))).toBe(ask(text, seed()));
+    });
+  });
+
   it("answers a symbolic day through today", () => {
     expect(ask("who is on the gate tomorrow", seed())).toBe("Monday morning: Noa\nMonday afternoon: Daniel");
   });

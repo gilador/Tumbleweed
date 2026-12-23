@@ -15,12 +15,11 @@ const headerRow = (() => {
 })();
 
 describe("StaffTab header actions", () => {
-  it("title and count sit together at the start; the count keeps the search form", () => {
-    expect(headerRow).toMatch(
-      /<div className="flex items-center gap-2">\s*<h1 className="text-lg font-bold">\{t\("staff"\)\}<\/h1>\s*<span className="text-sm text-muted-foreground tabular-nums">/
-    );
-    expect(headerRow).toMatch(/`\$\{visibleStaff\.length\}\/\$\{userShiftData\.length\}`/);
-    expect(headerRow).toMatch(/t\("membersCount", \{ count: userShiftData\.length \}\)/);
+  it("the title stands alone at the start, with no staff count", () => {
+    expect(headerRow).toMatch(/<h1 className="text-lg font-bold">\{t\("staff"\)\}<\/h1>\s*<\/div>\s*<div className="flex items-center gap-2">/);
+    expect(headerRow).not.toContain("membersCount");
+    expect(headerRow).not.toContain("userShiftData.length}");
+    expect(headerRow).not.toContain("tabular-nums");
   });
 
   it("sort then trash, at the row's end, only with staff", () => {

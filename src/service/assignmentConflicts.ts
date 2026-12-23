@@ -1,10 +1,12 @@
-import type { UniqueString, UserShiftData } from "../models";
+import type { Post, UserShiftData } from "../models";
+import { missingRequired } from "./qualifications";
 
 /**
  * Assignment conflicts on one roster: a person placed in two positions in the same shift (for a
  * weekly roster, the same shift of the same day: its hours are the flat 7 x shifts-per-day list, so
- * one hour index is one shift of one day), or a person placed in a shift they are marked unavailable
- * for.
+ * one hour index is one shift of one day), a person placed in a shift they are marked unavailable
+ * for, or a person placed in a position whose required qualification they lack (a preferred one never
+ * counts).
  *
  * What a cell holds follows the day/time cards (WhoCell): a custom display name, when set, wins over
  * the assignment; an empty one ("" or "-") is a cleared cell, any other text is a free-text name that
@@ -14,7 +16,7 @@ import type { UniqueString, UserShiftData } from "../models";
 /** The parts of a roster the checks read (a RosterState fits). */
 export interface ConflictRoster {
   id: string;
-  posts: UniqueString[];
+  posts: Post[];
   assignments: (string | null)[][];
   customCellDisplayNames?: { [slotKey: string]: string };
 }
@@ -24,6 +26,8 @@ export interface SlotConflict {
   otherPosts: string[];
   /** The person is marked unavailable for this position in this shift. */
   unavailable: boolean;
+  /** Ids of the position's required qualifications the person lacks (empty when none). */
+  unqualified: string[];
 }
 
 export interface RosterConflicts {
@@ -33,8 +37,9 @@ export interface RosterConflicts {
   count: number;
 }
 
-/** Why a person is not a clean pick for a slot. "elsewhere" wins when both apply. */
+/** Why a person is not a clean pick for a slot. When several apply: "unqualified", then "elsewhere". */
 export type CandidateNote =
+  | { kind: "unqualified"; unqualified: string[] }
   | { kind: "elsewhere"; postName: string }
   | { kind: "unavailable" }
   | null;
@@ -89,9 +94,11 @@ export function findAssignmentConflicts(roster: ConflictRoster, userShiftData: U
     for (const [id, postIndexes] of byUser) {
       for (const p of postIndexes) {
         const otherPosts = postIndexes.filter((o) => o !== p).map((o) => roster.posts[o]?.value ?? "");
-        const unavailable = isUnavailableFor(users.get(id), roster.id, p, h);
-        if (otherPosts.length === 0 && !unavailable) continue;
-        slots[p][h] = { otherPosts, unavailable };
+        const user = users.get(id);
+        const unavailable = isUnavailableFor(user, roster.id, p, h);
+        const unqualified = user ? missingRequired(user.user, roster.posts[p]) : [];
+        if (otherPosts.length === 0 && !unavailable && unqualified.length === 0) continue;
+        slots[p][h] = { otherPosts, unavailable, unqualified };
         count++;
       }
     }
@@ -109,13 +116,16 @@ export function sameSlotConflict(a: SlotConflict | null | undefined, b: SlotConf
   return (
     a.unavailable === b.unavailable &&
     a.otherPosts.length === b.otherPosts.length &&
-    a.otherPosts.every((name, i) => name === b.otherPosts[i])
+    a.otherPosts.every((name, i) => name === b.otherPosts[i]) &&
+    a.unqualified.length === b.unqualified.length &&
+    a.unqualified.every((id, i) => id === b.unqualified[i])
   );
 }
 
 /**
- * For a person the manager may place in a slot: already working this shift in another position
- * (which one), or marked unavailable for it; null when free. The slot itself is not "elsewhere".
+ * For a person the manager may place in a slot: lacking a qualification the position requires (which
+ * ones), already working this shift in another position (which one), or marked unavailable for it;
+ * null when free. The slot itself is not "elsewhere".
  */
 export function candidateNote(
   roster: ConflictRoster,
@@ -124,21 +134,28 @@ export function candidateNote(
   postIndex: number,
   hourIndex: number
 ): CandidateNote {
+  const user = userShiftData.find((u) => u.user.id === userId);
+  const post = roster.posts[postIndex];
+  const unqualified = user && post ? missingRequired(user.user, post) : [];
+  if (unqualified.length > 0) return { kind: "unqualified", unqualified };
   for (let p = 0; p < roster.posts.length; p++) {
     if (p === postIndex) continue;
     if (assigneeAt(roster, p, hourIndex) === userId) {
       return { kind: "elsewhere", postName: roster.posts[p]?.value ?? "" };
     }
   }
-  const user = userShiftData.find((u) => u.user.id === userId);
   if (isUnavailableFor(user, roster.id, postIndex, hourIndex)) return { kind: "unavailable" };
   return null;
 }
 
-/** Free people first, then the rest; the order within each group is kept. */
+/** Free people first, then people with a note, unqualified people last; the order within each group is kept. */
 export function freeFirst<T>(items: T[], noteOf: (item: T) => CandidateNote): T[] {
   const free: T[] = [];
   const flagged: T[] = [];
-  for (const item of items) (noteOf(item) ? flagged : free).push(item);
-  return [...free, ...flagged];
+  const unqualified: T[] = [];
+  for (const item of items) {
+    const note = noteOf(item);
+    (!note ? free : note.kind === "unqualified" ? unqualified : flagged).push(item);
+  }
+  return [...free, ...flagged, ...unqualified];
 }

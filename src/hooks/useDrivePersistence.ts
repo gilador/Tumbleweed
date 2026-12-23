@@ -191,7 +191,11 @@ export function useDrivePersistence() {
         if (syncedPartChanged(prev, base) || isPersistenceHeld()) return prev;
         // The same path as a local load (hooks/useShiftManagerInitialization).
         const hydrated = hydrateSavedShiftState(next, []);
-        const nextState: ShiftState = { ...prev, ...next, ...hydrated, hasInitialized: true };
+        // An empty team list is absent from saved data, so the old one must be replaced, not merged.
+        const kept: ShiftState = { ...prev };
+        delete kept.qualifications;
+        delete kept.savedRanges;
+        const nextState: ShiftState = { ...kept, ...next, ...hydrated, hasInitialized: true };
         // A pull is not the user's edit (lib/persistentStorage).
         markNonUserWrite(nextState);
         applied = { state: nextState, saved: persistedPart(nextState) };

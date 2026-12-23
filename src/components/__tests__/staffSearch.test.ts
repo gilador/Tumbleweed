@@ -22,15 +22,20 @@ describe("staff search state", () => {
 });
 
 describe("desktop staff header search", () => {
-  it("has a search toggle in the Clear / sort group, only with the sort menu", () => {
+  it("has a search toggle before the \"more\" menu, after Qualifications where that button is shown, only with the sort choices", () => {
     expect(header).toMatch(/const searchEnabled = Boolean\(sortMode && onSortChange\)/);
-    const sort = header.indexOf("<StaffSortMenu value=");
+    const qualifications = header.indexOf('data-testid="staff-manage-qualifications"');
     const toggle = header.indexOf('data-testid="staff-search-toggle"');
-    expect(toggle).toBeGreaterThan(sort);
+    expect(qualifications).toBeGreaterThan(header.indexOf("{sortMode && onSortChange && ("));
+    expect(toggle).toBeGreaterThan(qualifications);
+    // only that button depends on it, not the search
+    expect(header.slice(header.indexOf("{qualificationsButton && ("), toggle)).toMatch(/<\/button>\s*\)\}\s*<button/);
+    expect(header.indexOf("<StaffMoreMenu")).toBeGreaterThan(toggle);
     const button = header.slice(header.lastIndexOf("<button", toggle), header.indexOf("</button>", toggle));
     expect(button).toMatch(/aria-label=\{t\("searchStaff"\)\}\s*title=\{t\("searchStaff"\)\}/);
     expect(button).toMatch(/aria-expanded=\{searchOpen\}/);
-    expect(button).toMatch(/h-\[26px\] w-\[26px\] rounded-control/);
+    expect(button).toContain("className={`${quietTool(searchOpen)} w-7`}");
+    expect(header).toMatch(/const QUIET_TOOL =\s*"[^"]*\bh-7 rounded-control\b/);
     expect(button).toMatch(/<IconSearch /);
   });
 
@@ -58,10 +63,10 @@ describe("desktop staff header search", () => {
     expect(header).toMatch(/onClick=\{\(\) => \(searchOpen \? closeSearch\(\) : setSearchOpen\(true\)\)\}/);
   });
 
-  it("shows matches/total while searching", () => {
-    expect(header).toMatch(/matchCount\?: number/);
-    expect(header).toMatch(/`\$\{matchCount\}\/\$\{staffCount\}`/);
-    expect(header).toMatch(/tabular-nums">\{countText\}</);
+  it("shows no count, also while searching", () => {
+    expect(header).not.toMatch(/matchCount/);
+    expect(header).not.toMatch(/countText/);
+    expect(header).not.toMatch(/\/\$\{staffCount\}/);
   });
 });
 
@@ -76,9 +81,9 @@ describe("ShiftManager filters the displayed staff", () => {
     expect(shiftManager).toMatch(/<WorkerList\s*users=\{displayedStaff\}/);
   });
 
-  it("passes the match count and the no-match text", () => {
-    expect(shiftManager).toMatch(/matchCount=\{isCurrent \? undefined : filterStaffBySearch\(/);
-    expect(shiftManager).toMatch(/noMatchText=\{!isCurrent && staffSearch\.trim\(\) !== "" \? t\("searchStaffNone"\) : undefined\}/);
+  it("passes the no-match text (only when there are staff to search) and no match count", () => {
+    expect(shiftManager).not.toMatch(/matchCount/);
+    expect(shiftManager).toMatch(/noMatchText=\{!isCurrent && storedStaff\.length > 0 && staffSearch\.trim\(\) !== "" \? t\("searchStaffNone"\) : undefined\}/);
   });
 });
 
@@ -105,10 +110,10 @@ describe("phone staff tab search", () => {
     expect(staffTab).toMatch(/aria-label=\{t\("clearSearch"\)\}/);
   });
 
-  it("filters the rows and shows matches/total and a no-match line", () => {
+  it("filters the rows and shows a no-match line, with no count beside the title", () => {
     expect(staffTab).toMatch(/const visibleStaff = filterStaffBySearch\(sortedStaff, search, \(u\) => u\.user\.name\)/);
     expect(staffTab).toMatch(/\{visibleStaff\.map\(\(userData\) =>/);
-    expect(staffTab).toMatch(/`\$\{visibleStaff\.length\}\/\$\{userShiftData\.length\}`/);
+    expect(staffTab).not.toContain("visibleStaff.length}/");
     expect(staffTab).toMatch(/visibleStaff\.length === 0 \? \(\s*<p data-testid="staff-no-match"/);
     expect(staffTab).toMatch(/t\("searchStaffNone"\)/);
   });

@@ -8,18 +8,21 @@
  * Kept in step with handleOptimize by hand (that hook is not refactored to call this yet): if the
  * guard, the failure messages or the mapping change there, change them here too.
  */
-import type { UserShiftData } from "../models";
 import type { ShiftState } from "../stores/shiftStore";
+import { requirementShortfall, solverStaff, type RequirementShortfall } from "./qualifications";
 import { explainStaffingProblem, staffShortfall } from "./shiftLevels";
 import { optimizeAllRosters, type MultiRosterResult, type RosterInput } from "./shiftOptimizedService";
 
 export type AutoAssignResult =
   /** posts x hours, user ids (as the button writes `roster.assignments`). */
   | { ok: true; assignments: (string | null)[][] }
-  /** "optimizationNeedsStaff": `count` more staff needed. */
-  | { ok: false; reason: "needs_staff"; count: number }
+  /**
+   * "optimizationNeedsStaff": `count` more staff needed. `shortfall`, here and below: too few qualified
+   * people, which is what the button names (qualifications.ts `shortfallText`); absent otherwise.
+   */
+  | { ok: false; reason: "needs_staff"; count: number; shortfall?: RequirementShortfall }
   /** "optimizationInfeasible", with the solver's problem slots when it gave them ("problematicTimeSlots"). */
-  | { ok: false; reason: "infeasible"; slots: string[] }
+  | { ok: false; reason: "infeasible"; slots: string[]; shortfall?: RequirementShortfall }
   /** "optimizationEngineUnavailable". */
   | { ok: false; reason: "engine_unavailable" }
   /** "optimizationError". */
@@ -34,13 +37,16 @@ export async function autoAssignRoster(state: ShiftState, rosterId: string, opti
   const staff = state.userShiftData?.length || 0;
   const hours = roster.hours?.length || 0;
 
-  // the button's guard: nothing can be assigned, or too few staff for the roster's own shifts
+  // the button's guard: nothing can be assigned, or too few (qualified) staff for the roster's own shifts
   const shortfall = staffShortfall(posts, staff, hours);
-  if (posts === 0 || staff === 0 || hours === 0 || shortfall > 0) {
-    return shortfall > 0 ? { ok: false, reason: "needs_staff", count: shortfall } : { ok: false, reason: "infeasible", slots: [] };
+  const missing = requirementShortfall(roster.posts ?? [], state.userShiftData ?? [], hours);
+  if (posts === 0 || staff === 0 || hours === 0 || shortfall > 0 || missing) {
+    const named = missing ? { shortfall: missing } : {};
+    return shortfall > 0 ? { ok: false, reason: "needs_staff", count: shortfall, ...named } : { ok: false, reason: "infeasible", slots: [], ...named };
   }
 
-  const userData: UserShiftData[] = (state.userShiftData || []).map((u) => ({ ...u, constraints: u.constraintsByRoster?.[roster.id] || u.constraints }));
+  // required qualifications reach the solver as unavailability
+  const userData = solverStaff(state, roster);
   let run: MultiRosterResult;
   try {
     run = await optimize([{ rosterId: roster.id, userData, posts: roster.posts, hours: roster.hours }]);
@@ -51,7 +57,7 @@ export async function autoAssignRoster(state: ShiftState, rosterId: string, opti
   if (!result) return { ok: false, reason: "infeasible", slots: [] };
   if (result.errorCode === "engine-unavailable") return { ok: false, reason: "engine_unavailable" };
   if (!result.isOptim) {
-    // the headcount is enough (the guard): the staff's availability is the problem
+    // there are enough people, and enough qualified ones (the guard): the staff's availability is the problem
     const problem = explainStaffingProblem(posts, staff, hours);
     if (problem.kind === "needs_staff") return { ok: false, reason: "needs_staff", count: problem.count };
     return { ok: false, reason: "infeasible", slots: (result.infeasiblePositions ?? []).map((p) => p.description) };

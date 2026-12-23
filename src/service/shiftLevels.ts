@@ -1,3 +1,5 @@
+import type { RequirementShortfall } from "./qualifications";
+
 export interface ShiftLevel {
   /** Number of shifts in the day */
   shifts: number;
@@ -164,12 +166,22 @@ export function staffShortfall(posts: number, staff: number, slots?: number): nu
 
 /**
  * Why a find-schedule run cannot (or did not) fill the roster, for the message the user sees:
- * too few people (`count` more needed, by requiredStaff on the roster's real shifts), or, when
- * the headcount is enough, the staff's availability.
+ * too few qualified people (`missing`: `requirementShortfall` of qualifications.ts for the same
+ * roster), too few people (`count` more needed, by requiredStaff on the roster's real shifts), or,
+ * when the headcount is enough, the staff's availability.
  */
-export type StaffingProblem = { kind: "needs_staff"; count: number } | { kind: "availability" };
+export type StaffingProblem =
+  | { kind: "needs_qualified"; shortfall: RequirementShortfall }
+  | { kind: "needs_staff"; count: number }
+  | { kind: "availability" };
 
-export function explainStaffingProblem(posts: number, staff: number, slots: number): StaffingProblem {
+export function explainStaffingProblem(
+  posts: number,
+  staff: number,
+  slots: number,
+  missing: RequirementShortfall | null = null
+): StaffingProblem {
+  if (missing) return { kind: "needs_qualified", shortfall: missing };
   const count = staffShortfall(posts, staff, slots);
   return count > 0 ? { kind: "needs_staff", count } : { kind: "availability" };
 }

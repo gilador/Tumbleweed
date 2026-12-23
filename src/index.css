@@ -460,6 +460,30 @@ input.pos-name[data-inline-rename] {
   padding-block: 0.5rem;
 }
 
+/* The round "add position" button beside the cards. Its box stands where the header line of a card
+   does: the card's 1px border and the header's top padding down (py-3; 0.5rem in the current
+   layouts, as above). The box's height is the line's, so the button is centred on the header. */
+.schedule-add {
+  margin-top: calc(0.75rem + 1px);
+}
+
+[data-layout] .schedule-add {
+  margin-top: calc(0.5rem + 1px);
+}
+
+/* Current layouts: what is inside the roster box starts on the line its tab starts on (the box's own
+   1rem padding), so the toolbar, the totals line, the "+" and the cards share one start line. The
+   "+" then has 1rem on both sides: the box's padding before it, its own me-4 after it. */
+[data-layout] [data-testid="roster-region"] .border-primary-rounded-lg {
+  padding-inline-start: 0 !important;
+}
+
+[data-layout] [data-testid="roster-region"] [data-testid="schedule-section-content"],
+[data-layout] [data-testid="roster-region"] [data-testid="schedule-summary"],
+[data-layout] [data-testid="roster-region"] [data-testid="summary-days-row"] {
+  padding-inline-start: 0;
+}
+
 /* A shift card that is taller than the roster's area scrolls inside itself. Rows settle on a row
    boundary, so the first visible row is never half hidden under the card's time header. */
 [data-layout] .schedule-scroll .m-shift-block > .overflow-y-auto {

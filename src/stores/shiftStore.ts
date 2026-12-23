@@ -1,6 +1,6 @@
 import { atom, selector, AtomEffect, DefaultValue } from "recoil";
 import { UniqueString } from "../models/index";
-import { UserShiftData, RosterState, createEmptyRoster, getActiveRoster } from "../models";
+import { UserShiftData, RosterState, Qualification, SavedRange, createEmptyRoster, getActiveRoster } from "../models";
 import { SyncStatus } from "../components/SyncStatusIcon";
 import {
   saveStateToLocalStorage,
@@ -19,6 +19,12 @@ export interface PersistedShiftData {
   rosters: RosterState[];
   activeRosterId: string;
   userShiftData: UserShiftData[];
+  // The team's qualifications list, shared by all rosters. Absent when empty (never []).
+  // Write it only through service/qualifications.
+  qualifications?: Qualification[];
+  // The team's saved activity ranges, shared by all rosters. Absent when empty (never []).
+  // Read and write it only through service/savedRanges.
+  savedRanges?: SavedRange[];
   hasInitialized: boolean;
   restTime?: number; // legacy, migrated to selectedShiftCount
   zeroRest?: boolean; // legacy, removed

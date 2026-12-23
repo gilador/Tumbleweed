@@ -19,6 +19,7 @@ import { useDrivePersistence } from "./hooks/useDrivePersistence";
 import { DriveConflictDialog } from "./components/DriveConflictDialog";
 import { LocalLoadNotice } from "./components/LocalLoadNotice";
 import { NewerDataScreen } from "./components/NewerDataScreen";
+import { ManageQualificationsDialogHost } from "./components/qualifications/ManageQualificationsDialog";
 import { DriveFileSyncContext } from "./lib/driveSyncContext";
 import { AuthProvider, useAuth, isGoogleAuthAvailable } from "./lib/auth";
 import { useLayoutVariant } from "./components/layout/layoutVariant";
@@ -226,6 +227,7 @@ function AppContent() {
         }}
       />
       <DriveConflictDialog conflicts={conflicts} onResolve={resolveConflict} />
+      <ManageQualificationsDialogHost />
       <LocalLoadNotice />
       <NewerDataScreen />
       <DriveConnectPrompt

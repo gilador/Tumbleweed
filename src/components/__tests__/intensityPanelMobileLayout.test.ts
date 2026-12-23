@@ -43,13 +43,15 @@ describe("IntensityPanel option chips", () => {
   it("chips are accessible buttons with aria state", () => {
     expect(panel).toContain('type="button"');
     expect(panel).toContain("aria-label={ariaLabel}");
-    expect(panel).toContain('aria-disabled={level.feasible ? undefined : "true"}');
+    // blocked: not enough people, or not enough qualified ones
+    expect(panel).toContain('aria-disabled={blocked ? "true" : undefined}');
+    expect(panel).toContain("const isBlocked = (level: ShiftLevel) => !level.feasible || gapOf(level) !== null;");
     expect(panel).toContain("aria-pressed=");
     expect(panel).toContain("cursor-not-allowed");
   });
 
   it("click on a blocked chip toggles the hint on both variants", () => {
-    expect(panel).toContain("} else if (level.staffGap) {");
+    expect(panel).toContain("} else if (level.staffGap || gap) {");
     expect(panel).toContain("hintIndex");
     expect(panel).toContain('role="status"');
   });

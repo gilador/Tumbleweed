@@ -24,7 +24,7 @@ describe("StaffSectionHeader inline bulk-selection layout", () => {
     expect(HEADER_SRC).toMatch(/data-testid="staff-controls-row"/);
   });
 
-  it("places the +Add button and BulkSelectionBar inside the same controls row", () => {
+  it("legacy layout: places the +Add button and BulkSelectionBar inside the same controls row", () => {
     const rowStartIdx = HEADER_SRC.indexOf(
       'data-testid="staff-controls-row"'
     );
@@ -38,8 +38,11 @@ describe("StaffSectionHeader inline bulk-selection layout", () => {
     const endIdx = Math.min(...endCandidates);
     const rowSource = HEADER_SRC.slice(rowStartIdx, endIdx);
 
-    // +Add button
-    expect(rowSource).toMatch(/addUserShort/);
+    // +Add button, only when wired: the current layouts add from the round "+" above the list
+    expect(rowSource).toMatch(/\{onAdd && \(\s*<button[\s\S]*?addUserShort/);
+    expect(readFileSync(resolve(__dirname, "../ShiftManager.tsx"), "utf8")).toContain(
+      "onAdd={isCurrent ? handleAddUser : undefined}"
+    );
     // bulk selection bar mounted inline
     expect(rowSource).toMatch(/<BulkSelectionBar[\s\S]*?inline[\s\S]*?\/>/);
   });

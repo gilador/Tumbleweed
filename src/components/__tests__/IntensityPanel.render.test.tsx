@@ -123,3 +123,58 @@ describe("IntensityPanel chips render", () => {
     expect(html).not.toContain("aria-disabled");
   });
 });
+
+describe("IntensityPanel with missing qualifications", () => {
+  const GAP = { missing: 2, text: "חסרים בעלי הסמכה ״נהג״: 2" };
+  const SHIELD = "tabler-icon-shield-check";
+  const levels = [lvl(1, true), lvl(2, true), lvl(3, false, 4)];
+  const gapFromTwo = (l: ShiftLevel) => (l.shifts > 1 ? GAP : null);
+  const panel = (current: ShiftLevel, qualificationGap?: (l: ShiftLevel) => typeof GAP | null, list = levels) =>
+    renderToStaticMarkup(
+      <IntensityPanel
+        levels={list}
+        selectedLevel={current.feasible ? current : null}
+        currentLevel={current}
+        qualificationGap={qualificationGap}
+        postsCount={2}
+        staffCount={5}
+        onLevelChange={() => {}}
+        variant="desktop"
+      />
+    );
+  const chipsOf = (html: string) => html.match(/<button[^>]*>.*?<\/button>/g)!;
+
+  it("the roster's own shifts lack qualified people: a shield and +N, selected and blocked, and a red line", () => {
+    const html = panel(levels[1], gapFromTwo);
+    const chips = chipsOf(html);
+    expect(chips[1]).toContain(SHIELD);
+    expect(chips[1]).toContain("+2");
+    expect(chips[1]).toContain('aria-pressed="true"');
+    expect(chips[1]).toContain('aria-disabled="true"');
+    expect(chips[1]).toContain(`— ${GAP.text}"`);
+    expect(html).toContain(`<span data-testid="intensity-qualification-gap" class="text-xs text-red-500">${GAP.text}</span>`);
+    expect(html).not.toContain("howItWorks");
+    // the option that works stays open
+    expect(chips[0]).not.toContain("aria-disabled");
+  });
+
+  it("an option that lacks people as well keeps today's chip", () => {
+    const chips = chipsOf(panel(levels[1], gapFromTwo));
+    expect(chips[2]).toContain("+4");
+    expect(chips[2]).not.toContain(SHIELD);
+    const own = panel(levels[2], gapFromTwo);
+    expect(own).toContain('data-testid="intensity-staff-gap"');
+    expect(own).not.toContain("intensity-qualification-gap");
+  });
+
+  it("only another option is blocked: no red line, a quiet note names the qualification", () => {
+    const html = panel(levels[0], gapFromTwo, levels.slice(0, 2));
+    expect(html).not.toContain("intensity-qualification-gap");
+    expect(html).not.toContain("NOTE");
+    expect(html).toContain(`<p class="text-xs text-muted-foreground text-center">${GAP.text}</p>`);
+  });
+
+  it("nothing missing: the same markup as without the prop", () => {
+    for (const current of levels) expect(panel(current, () => null)).toBe(panel(current));
+  });
+});

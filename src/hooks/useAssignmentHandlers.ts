@@ -60,10 +60,12 @@ export function useAssignmentHandlers() {
   const handleAssignmentNameUpdate = (
     postIndex: number,
     hourIndex: number,
-    newUserName: string
+    newUserName: string,
+    /** Set by pickers that choose a real person: two people may share a name. */
+    userId?: string
   ) => {
-    const userToAssign = recoilState.userShiftData?.find(
-      (userData) => userData.user.name === newUserName
+    const userToAssign = recoilState.userShiftData?.find((userData) =>
+      userId ? userData.user.id === userId : userData.user.name === newUserName
     );
     const slotKey = `${postIndex}-${hourIndex}`;
 

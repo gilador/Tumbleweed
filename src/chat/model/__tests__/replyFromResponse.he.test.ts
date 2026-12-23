@@ -47,6 +47,19 @@ describe("Hebrew: cards", () => {
     expect(shown(fromRecorded(name))).toEqual(expected);
   });
 
+  it("a person who lacks a required qualification: names it, and one the team's list does not have", () => {
+    const s = roster7d();
+    const requiring = (ids: string[]): ShiftState => ({
+      ...s,
+      qualifications: [{ id: "q-bar", name: "ברמן" }, { id: "q-car", name: "נהיגה" }],
+      rosters: s.rosters.map((r) => ({ ...r, posts: r.posts.map((p) => (p.id === "post_kitchen" ? { ...p, requirements: ids.map((qualificationId) => ({ qualificationId, level: "required" as const })) } : p)) })),
+    });
+    const blocked = (ids: string[]) => shown(render(card({ changes: [PUT_DAWN] }), requiring(ids)));
+    expect(blocked(["q-bar"])).toEqual(["שיבוץ: Dawn ← kitchen, שלישי, בוקר | אצל Dawn חסרה הסמכה: ברמן."]);
+    expect(blocked(["q-bar", "q-car"])).toEqual(["שיבוץ: Dawn ← kitchen, שלישי, בוקר | אצל Dawn חסרה הסמכה: ברמן, נהיגה."]);
+    expect(blocked(["q-gone"])).toEqual(["שיבוץ: Dawn ← kitchen, שלישי, בוקר | אצל Dawn חסרה הסמכה: הסמכה לא מזוהה."]);
+  });
+
   it("take off, remove post, re-open, post rules, the whole week", () => {
     const state = roster7d();
     const { fixture } = fixtureFromStore(state, SUNDAY_NOON);

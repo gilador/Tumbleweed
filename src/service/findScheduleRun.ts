@@ -15,12 +15,12 @@
  *  - success is announced only from what the final write actually put in the state: the solved
  *    roster holds exactly the solver's result and the signature was saved with it.
  */
-import type { UserShiftData } from "../models";
 import type { ShiftState } from "../stores/shiftStore";
 import { updateRosterById } from "../stores/shiftStore";
 import type { MultiRosterProgress, MultiRosterResult, RosterInput } from "./shiftOptimizedService";
 import { buildOptimizationSignature } from "./optimizationSignature";
 import { DayByDayWrites, keptCellNames } from "./dayByDayWrites";
+import { solverStaff } from "./qualifications";
 
 export type FindScheduleOutcome = "success" | "failed" | "stopped" | "roster-changed" | "error";
 
@@ -42,7 +42,7 @@ export interface FindScheduleRunDeps {
   showSuccess(message: string, duration?: number, highlightText?: string): void;
   showError(message: string, duration?: number): void;
   showInfo(message: string, duration?: number): void;
-  /** Why the solver could not fill the roster (staff missing, or availability). */
+  /** Why the solver could not fill the roster (qualified people or staff missing, or availability). */
   staffingProblemMessage(): string;
   formatDuration(ms: number): string;
 }
@@ -87,10 +87,8 @@ export async function runFindSchedule(deps: FindScheduleRunDeps): Promise<FindSc
     const roster = state.rosters.find((r) => r.id === rosterId);
     if (!roster) return "failed";
     // Only the roster on screen: the button, its progress and its result are about what the user sees.
-    const userData: UserShiftData[] = (state.userShiftData || []).map((u) => ({
-      ...u,
-      constraints: u.constraintsByRoster?.[roster.id] || u.constraints,
-    }));
+    // Required qualifications reach the solver as unavailability (service/qualifications.ts).
+    const userData = solverStaff(state, roster);
     const inputs: RosterInput[] = [{ rosterId, userData, posts: roster.posts, hours: roster.hours }];
     const ids = (state.userShiftData || []).map((u) => u.user.id);
 

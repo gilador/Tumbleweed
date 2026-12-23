@@ -1,0 +1,422 @@
+{
+  "rosters": [
+    {
+      "id": "roster-day",
+      "name": "Day",
+      "posts": [
+        {
+          "id": "post-1",
+          "value": "Gate"
+        },
+        {
+          "id": "post-2",
+          "value": "Desk"
+        }
+      ],
+      "hours": [
+        {
+          "id": "hour-1",
+          "value": "08:00"
+        },
+        {
+          "id": "hour-2",
+          "value": "13:00"
+        }
+      ],
+      "assignments": [
+        [
+          "w1",
+          null
+        ],
+        [
+          "w2",
+          "w1"
+        ]
+      ],
+      "manuallyEditedSlots": {
+        "0-1": {
+          "originalUserId": "w2",
+          "currentUserId": null
+        }
+      },
+      "customCellDisplayNames": {
+        "0-1": ""
+      },
+      "scheduleMode": "24h",
+      "startTime": "08:00",
+      "endTime": "18:00",
+      "startDate": null,
+      "cachedWeeklyState": null
+    },
+    {
+      "id": "roster-week",
+      "name": "Week",
+      "posts": [
+        {
+          "id": "post-1",
+          "value": "Gate"
+        },
+        {
+          "id": "post-2",
+          "value": "Desk"
+        }
+      ],
+      "hours": [
+        {
+          "id": "d0-h0",
+          "value": "0·08:00"
+        },
+        {
+          "id": "d1-h0",
+          "value": "1·08:00"
+        },
+        {
+          "id": "d2-h0",
+          "value": "2·08:00"
+        },
+        {
+          "id": "d3-h0",
+          "value": "3·08:00"
+        },
+        {
+          "id": "d4-h0",
+          "value": "4·08:00"
+        },
+        {
+          "id": "d5-h0",
+          "value": "5·08:00"
+        },
+        {
+          "id": "d6-h0",
+          "value": "6·08:00"
+        }
+      ],
+      "assignments": [
+        [
+          "w1",
+          "w2",
+          "w1",
+          "w2",
+          "w1",
+          "w2",
+          null
+        ],
+        [
+          "w2",
+          "w1",
+          "w2",
+          "w1",
+          "w2",
+          "w1",
+          "w2"
+        ]
+      ],
+      "manuallyEditedSlots": {
+        "0-6": {
+          "originalUserId": "w1",
+          "currentUserId": null
+        }
+      },
+      "customCellDisplayNames": {},
+      "scheduleMode": "7d",
+      "startTime": "08:00",
+      "endTime": "18:00",
+      "startDate": "2026-12-14",
+      "cachedWeeklyState": null
+    }
+  ],
+  "activeRosterId": "roster-day",
+  "userShiftData": [
+    {
+      "user": {
+        "id": "w1",
+        "name": "Worker 1"
+      },
+      "constraints": [
+        [
+          {
+            "postID": "post-1",
+            "hourID": "hour-1",
+            "availability": false
+          },
+          {
+            "postID": "post-1",
+            "hourID": "hour-2",
+            "availability": true
+          }
+        ],
+        [
+          {
+            "postID": "post-2",
+            "hourID": "hour-1",
+            "availability": true
+          },
+          {
+            "postID": "post-2",
+            "hourID": "hour-2",
+            "availability": true
+          }
+        ]
+      ],
+      "constraintsByRoster": {
+        "roster-day": [
+          [
+            {
+              "postID": "post-1",
+              "hourID": "hour-1",
+              "availability": false
+            },
+            {
+              "postID": "post-1",
+              "hourID": "hour-2",
+              "availability": true
+            }
+          ],
+          [
+            {
+              "postID": "post-2",
+              "hourID": "hour-1",
+              "availability": true
+            },
+            {
+              "postID": "post-2",
+              "hourID": "hour-2",
+              "availability": true
+            }
+          ]
+        ],
+        "roster-week": [
+          [
+            {
+              "postID": "post-1",
+              "hourID": "d0-h0",
+              "availability": true
+            },
+            {
+              "postID": "post-1",
+              "hourID": "d1-h0",
+              "availability": true
+            },
+            {
+              "postID": "post-1",
+              "hourID": "d2-h0",
+              "availability": true
+            },
+            {
+              "postID": "post-1",
+              "hourID": "d3-h0",
+              "availability": true
+            },
+            {
+              "postID": "post-1",
+              "hourID": "d4-h0",
+              "availability": true
+            },
+            {
+              "postID": "post-1",
+              "hourID": "d5-h0",
+              "availability": true
+            },
+            {
+              "postID": "post-1",
+              "hourID": "d6-h0",
+              "availability": true
+            }
+          ],
+          [
+            {
+              "postID": "post-2",
+              "hourID": "d0-h0",
+              "availability": true
+            },
+            {
+              "postID": "post-2",
+              "hourID": "d1-h0",
+              "availability": true
+            },
+            {
+              "postID": "post-2",
+              "hourID": "d2-h0",
+              "availability": true
+            },
+            {
+              "postID": "post-2",
+              "hourID": "d3-h0",
+              "availability": true
+            },
+            {
+              "postID": "post-2",
+              "hourID": "d4-h0",
+              "availability": true
+            },
+            {
+              "postID": "post-2",
+              "hourID": "d5-h0",
+              "availability": true
+            },
+            {
+              "postID": "post-2",
+              "hourID": "d6-h0",
+              "availability": true
+            }
+          ]
+        ]
+      },
+      "totalAssignments": 0
+    },
+    {
+      "user": {
+        "id": "w2",
+        "name": "Worker 2"
+      },
+      "constraints": [
+        [
+          {
+            "postID": "post-1",
+            "hourID": "hour-1",
+            "availability": true
+          },
+          {
+            "postID": "post-1",
+            "hourID": "hour-2",
+            "availability": true
+          }
+        ],
+        [
+          {
+            "postID": "post-2",
+            "hourID": "hour-1",
+            "availability": true
+          },
+          {
+            "postID": "post-2",
+            "hourID": "hour-2",
+            "availability": true
+          }
+        ]
+      ],
+      "constraintsByRoster": {
+        "roster-day": [
+          [
+            {
+              "postID": "post-1",
+              "hourID": "hour-1",
+              "availability": true
+            },
+            {
+              "postID": "post-1",
+              "hourID": "hour-2",
+              "availability": true
+            }
+          ],
+          [
+            {
+              "postID": "post-2",
+              "hourID": "hour-1",
+              "availability": true
+            },
+            {
+              "postID": "post-2",
+              "hourID": "hour-2",
+              "availability": true
+            }
+          ]
+        ],
+        "roster-week": [
+          [
+            {
+              "postID": "post-1",
+              "hourID": "d0-h0",
+              "availability": true
+            },
+            {
+              "postID": "post-1",
+              "hourID": "d1-h0",
+              "availability": true
+            },
+            {
+              "postID": "post-1",
+              "hourID": "d2-h0",
+              "availability": true
+            },
+            {
+              "postID": "post-1",
+              "hourID": "d3-h0",
+              "availability": true
+            },
+            {
+              "postID": "post-1",
+              "hourID": "d4-h0",
+              "availability": true
+            },
+            {
+              "postID": "post-1",
+              "hourID": "d5-h0",
+              "availability": true
+            },
+            {
+              "postID": "post-1",
+              "hourID": "d6-h0",
+              "availability": true
+            }
+          ],
+          [
+            {
+              "postID": "post-2",
+              "hourID": "d0-h0",
+              "availability": true
+            },
+            {
+              "postID": "post-2",
+              "hourID": "d1-h0",
+              "availability": true
+            },
+            {
+              "postID": "post-2",
+              "hourID": "d2-h0",
+              "availability": true
+            },
+            {
+              "postID": "post-2",
+              "hourID": "d3-h0",
+              "availability": false
+            },
+            {
+              "postID": "post-2",
+              "hourID": "d4-h0",
+              "availability": true
+            },
+            {
+              "postID": "post-2",
+              "hourID": "d5-h0",
+              "availability": true
+            },
+            {
+              "postID": "post-2",
+              "hourID": "d6-h0",
+              "availability": true
+            }
+          ]
+        ]
+      },
+      "totalAssignments": 0
+    }
+  ],
+  "savedRanges": [
+    {
+      "id": "r-4t0q8zka",
+      "name": "Lunch service",
+      "start": "11:00",
+      "end": "15:30"
+    },
+    {
+      "id": "r-m2c7w1xe",
+      "name": "Brunch",
+      "start": "10:00",
+      "end": "14:00"
+    }
+  ],
+  "hasInitialized": true,
+  "selectedShiftCount": 2,
+  "optimizationSignature": null
+}

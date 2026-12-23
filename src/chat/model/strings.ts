@@ -28,6 +28,9 @@ const modelDownloadSize = formatModelGigabytes(manifestBytes(releaseModule));
 
 export type Language = "he" | "en";
 
+/** Too few qualified people, by display names: `count` more holders of one qualification, or more people who can fill the posts. */
+export type MissingQualified = { qualification: string; count: number } | { posts: string[]; count: number };
+
 /** "a", "a and b", "a, b and c". */
 export const listText = (items: string[]): string =>
   items.length <= 1 ? (items[0] ?? "") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
@@ -104,6 +107,10 @@ export const en = {
     `${person} was unavailable everywhere, so I can't tell which restriction you meant. Only the hours you named are reopened.`,
   noteUnknown: (key: string) => `Note: ${key}.`,
   blockedUnavailable: (person: string, when: string) => `${person} is marked unavailable there (${when}).`,
+  /** The post requires qualifications the person lacks (every shift alike, so no when-text). */
+  blockedUnqualified: (person: string, missing: string[]) => `${person} is not qualified there, missing: ${listText(missing)}.`,
+  /** In place of the name of a qualification the team's list does not have. */
+  unknownQualification: "Unknown qualification",
   blockedNotConfirmable: "This card can't be confirmed as it is.",
 
   // ------------------------------------------------------------ roster settings (contract version 1.2)
@@ -191,9 +198,14 @@ export const en = {
   feelWord: (feel: string) => feel,
   choiceMoreShifts: (what: string) => `More, shorter shifts: ${what}`,
   choiceFewerShifts: (what: string) => `Fewer, longer shifts: ${what}`,
-  /** The auto-assign failed (the app's own messages for the optimise button). */
-  fillFailed: (reason: string, ctx: { count: number; slots: string[] }): string => {
+  /** The auto-assign failed (the app's own messages for the optimise button). `missing`: too few qualified people, named in place of the reason. */
+  fillFailed: (reason: string, ctx: { count: number; slots: string[]; missing?: MissingQualified }): string => {
     const head = (() => {
+      if (ctx.missing) {
+        return "posts" in ctx.missing
+          ? `Not enough qualified staff for: \u2068${ctx.missing.posts.join(", ")}\u2069. Missing: ${ctx.missing.count}.`
+          : `Missing people qualified as "\u2068${ctx.missing.qualification}\u2069": ${ctx.missing.count}.`;
+      }
       switch (reason) {
         case "needs_staff":
           return `Not enough staff to cover all shifts: ${ctx.count} more needed.`;
@@ -352,6 +364,8 @@ export const en = {
 
   // ------------------------------------------------------------ answers
   answerPrefixCard: "If you confirm the card:",
+  /** The answer counts the card's changes, but the app blocked the card (a missing qualification). */
+  answerPrefixCardBlocked: "With the card's changes (it can't be confirmed as it is):",
   answerPrefixRoster: "On the roster as it is now:",
   /** One line of a day: "Monday: morning: Noa (Gate), Dan (Tower); night: Eve". */
   answerDayLine: (day: string | null, parts: string[]) => (day ? `${day}: ${parts.join("; ")}` : parts.join("; ")),
@@ -517,6 +531,8 @@ export const he: Strings = {
   noteAmbiguousRule: (person) => `אצל ${person} הכול היה חסום, אז לא ברור איזו הגבלה הכוונה להסיר. נפתחות מחדש רק השעות שצוינו.`,
   noteUnknown: () => "יש הערה נוספת שאינה מוצגת.",
   blockedUnavailable: (person, when) => `אי־זמינות של ${person} בזמן הזה (${when}).`,
+  blockedUnqualified: (person, missing) => `אצל ${person} חסרה הסמכה: ${heList(missing)}.`,
+  unknownQualification: "הסמכה לא מזוהה",
   blockedNotConfirmable: "אי אפשר לאשר את הכרטיס כמו שהוא.",
 
   duration: heDuration,
@@ -592,6 +608,11 @@ export const he: Strings = {
   choiceFewerShifts: (what) => `פחות משמרות, ארוכות יותר: ${what}`,
   fillFailed: (reason, ctx) => {
     const head = (() => {
+      if (ctx.missing) {
+        return "posts" in ctx.missing
+          ? `אין מספיק אנשי צוות מוסמכים לעמדות: \u2068${ctx.missing.posts.join(", ")}\u2069. חסרים: ${ctx.missing.count}.`
+          : `חסרים בעלי הסמכה ״\u2068${ctx.missing.qualification}\u2069״: ${ctx.missing.count}.`;
+      }
       switch (reason) {
         case "needs_staff":
           return `אין מספיק אנשי צוות לכיסוי כל המשמרות: חסרים עוד ${ctx.count}.`;
@@ -744,6 +765,7 @@ export const he: Strings = {
   choiceSlot: (when) => when,
 
   answerPrefixCard: "אם הכרטיס יאושר:",
+  answerPrefixCardBlocked: "עם השינויים שבכרטיס (אי אפשר לאשר אותו כמו שהוא):",
   answerPrefixRoster: "לפי הסגל כרגע:",
   answerDayLine: (day, parts) => (day ? `${day}: ${parts.join("; ")}` : parts.join("; ")),
   answerShiftPart: (shift, entries) => `${shift}: ${entries.join(", ")}`,

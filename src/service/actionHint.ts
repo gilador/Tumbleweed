@@ -1,3 +1,4 @@
+import type { RequirementShortfall } from "./qualifications";
 import { computeLevels } from "./shiftLevels";
 
 export type HintKey =
@@ -6,6 +7,8 @@ export type HintKey =
   | { key: "hintOptimized" }
   | { key: "hintNotOptimized" }
   | { key: "hintOverCapacity"; capacity: string; needed: string }
+  /** Shown with qualifications.ts `shortfallText`, which picks the locale key. */
+  | { key: "needQualified"; shortfall: RequirementShortfall }
   | { key: "hintRunOptimizer" }
   | { key: "hintConflicts"; count: number }
   | null;
@@ -28,6 +31,8 @@ export function getActionHint(params: {
   conflictCount?: number;
   /** Days the shifts repeat over (7 for a weekly roster; default 1). */
   days?: number;
+  /** The qualified people the roster's own shifts are missing (what find schedule would report). */
+  shortfall?: RequirementShortfall | null;
 }): { hint: HintKey; variant: HintVariant } {
   const { posts, staff, opHours, hasAssignments, isOptimized, optimizationFailed, days = 1 } = params;
 
@@ -39,7 +44,12 @@ export function getActionHint(params: {
     return { hint: { key: "hintAddPosts" }, variant: "info" };
   }
 
-  // 2. Check feasibility via levels
+  // 2. Too few qualified people: named before a general shortage, as find schedule does
+  if (params.shortfall) {
+    return { hint: { key: "needQualified", shortfall: params.shortfall }, variant: "warning" };
+  }
+
+  // Check feasibility via levels
   const levels = computeLevels(opHours, posts, staff, { days });
   const feasibleLevels = levels.filter((l) => l.feasible);
   const hasFeasibleLevels = feasibleLevels.length > 0;

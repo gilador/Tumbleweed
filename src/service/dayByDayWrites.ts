@@ -7,9 +7,9 @@
  *  - `writeDays` puts a solved day's people into its cells (people by their ids as the solver saw
  *    them when the run started). It writes only while nothing the run depends on has changed since
  *    the run started or since its own last write: the staff (who, in which order, and each person's
- *    availability for this roster), the roster's posts and shifts, its assignments and its cell
- *    names. These are compared by value (a reference check first, so an unchanged roster costs
- *    little): a state replaced by an equal one (loading, another roster's edit, a status update) is
+ *    availability for this roster and qualifications), the roster's posts (with their requirements)
+ *    and shifts, its assignments and its cell names. These are compared by value (a reference check
+ *    first, so an unchanged roster costs little): a state replaced by an equal one (loading, another roster's edit, a status update) is
  *    not a change. A real change (the user assigned or cleared a cell, edited availability, changed
  *    the shifts) makes the run stale: nothing more is written, and the run stops (`stale`).
  *  - `restore` takes the run's writes back: each cell goes back to how it was before the run,
@@ -19,7 +19,7 @@
  *
  * The functions take and return a whole ShiftState, for use inside a Recoil updater.
  */
-import type { Constraint, RosterState, UniqueString, UserShiftData } from "../models";
+import type { Constraint, Post, RosterState, UniqueString, UserShiftData } from "../models";
 import { updateRosterById, type ShiftState } from "../stores/shiftStore";
 
 interface Written {
@@ -36,6 +36,23 @@ function sameList(a: UniqueString[] | undefined, b: UniqueString[] | undefined):
   if (a === b) return true;
   if (!a || !b || a.length !== b.length) return false;
   return a.every((x, i) => x === b[i] || (x?.id === b[i]?.id && x?.value === b[i]?.value));
+}
+
+/**
+ * The same requirements on each post. Kept apart from sameList: `restore` asks only whether the
+ * cells still line up, and a requirement moves no cell.
+ */
+function sameRequirements(a: Post[], b: Post[]): boolean {
+  if (a === b) return true;
+  return a.every((post, i) => {
+    const x = post?.requirements ?? [];
+    const y = b[i]?.requirements ?? [];
+    return x === y || (x.length === y.length && x.every((r, k) => r.qualificationId === y[k].qualificationId && r.level === y[k].level));
+  });
+}
+
+function sameIds(a: string[] = [], b: string[] = []): boolean {
+  return a === b || (a.length === b.length && a.every((id, i) => id === b[i]));
 }
 
 function sameCells(a: (string | null)[][] | undefined, b: (string | null)[][] | undefined): boolean {
@@ -62,14 +79,18 @@ function sameAvailability(a: Constraint[][] | undefined, b: Constraint[][] | und
   return a.every((row, p) => row === b[p] || (row?.length === b[p]?.length && row.every((c, h) => !!c?.availability === !!b[p][h]?.availability)));
 }
 
-/** The same people, in the same order, with the same availability for this roster. */
+/** The same people, in the same order, with the same availability for this roster and the same qualifications. */
 function sameStaff(a: UserShiftData[] | undefined, b: UserShiftData[] | undefined, rosterId: string): boolean {
   if (a === b) return true;
   if (!a || !b || a.length !== b.length) return false;
   return a.every((u, i) => {
     const v = b[i];
     if (u === v) return true;
-    return u?.user?.id === v?.user?.id && sameAvailability(availabilityOf(u, rosterId), availabilityOf(v, rosterId));
+    return (
+      u?.user?.id === v?.user?.id &&
+      sameIds(u?.user?.qualificationIds, v?.user?.qualificationIds) &&
+      sameAvailability(availabilityOf(u, rosterId), availabilityOf(v, rosterId))
+    );
   });
 }
 
@@ -84,12 +105,13 @@ export class DayByDayWrites {
     return this.start.rosters.find((r) => r.id === rosterId);
   }
 
-  /** The solver's inputs for this roster changed (staff, availability, posts, shifts), or the roster is gone. */
+  /** The solver's inputs for this roster changed (staff, availability, qualifications, posts, requirements, shifts), or the roster is gone. */
   private inputsChanged(state: ShiftState, rosterId: string): boolean {
     const now = state.rosters.find((r) => r.id === rosterId);
     const then = this.startRoster(rosterId);
     if (!now || !then) return true;
     if (!sameList(now.posts, then.posts) || !sameList(now.hours, then.hours)) return true;
+    if (!sameRequirements(now.posts, then.posts)) return true;
     return !sameStaff(state.userShiftData, this.start.userShiftData, rosterId);
   }
 

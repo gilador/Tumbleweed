@@ -1,6 +1,6 @@
 /**
  * The desktop page arrangement (C): the roster with, under it, the staff list next to the
- * availability view; the chat column at the row's end (right in English, left in Hebrew). `compact` is the short-viewport
+ * availability view and the qualifications pane; the chat column at the row's end (right in English, left in Hebrew). `compact` is the short-viewport
  * shape (phone held sideways). The legacy "current" layout is rendered by ShiftManager itself.
  *
  * Spacing: 16px between regions (gap-4), 16px inside regions (p-4). Widths step down below 1280px
@@ -13,6 +13,7 @@ import { AssistantResizeHandle } from "./AssistantResizeHandle";
 import { readAssistantWidth, writeAssistantWidth } from "./assistantWidth";
 import { StaffRowResizeHandle } from "./StaffRowResizeHandle";
 import { readStaffRowHeight, writeStaffRowHeight } from "./staffRowHeight";
+import { qualificationsPaneFits } from "./qualificationsPane";
 import {
   SLIDE_CLOSED,
   SLIDE_MS,
@@ -35,6 +36,11 @@ interface VariantLayoutProps {
   roster: ReactNode;
   /** The availability view; only rendered when someone is selected. */
   availability: ReactNode;
+  /**
+   * C only: the pane at the staff row's end, after the availability view. It brings its own width.
+   * `fits`: the row has room for it open (null until measured); `hidden`: the row is off screen.
+   */
+  qualifications?: (row: { fits: boolean | null; hidden: boolean }) => ReactNode;
   hasSelection: boolean;
   /** Where the (persistent) chat panel is mounted. */
   chatSlotRef: Ref<HTMLDivElement>;
@@ -76,6 +82,7 @@ export function VariantLayout({
   staff,
   roster,
   availability,
+  qualifications,
   hasSelection,
   chatSlotRef,
   compact = false,
@@ -128,6 +135,22 @@ export function VariantLayout({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slide]);
   const look = slideLook(slide);
+
+  // Room for the open qualifications pane: the row's width follows the window and the assistant
+  // column. Not measured while the borders slide or the row is hidden: that width is not the user's.
+  const [paneFits, setPaneFits] = useState<boolean | null>(null);
+  const measureRow = !compact && slide.phase === "open";
+  useLayoutEffect(() => {
+    if (compact) setPaneFits(null);
+    const row = staffRowRef.current;
+    if (!measureRow || !row) return;
+    const measure = () => setPaneFits(qualificationsPaneFits(row.getBoundingClientRect().width));
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(row);
+    return () => observer.disconnect();
+  }, [measureRow, compact]);
 
   if (compact) {
     return (
@@ -205,6 +228,11 @@ export function VariantLayout({
             <div className="flex min-h-0 min-w-0 flex-1 flex-col" style={look.staffChildStyle}>
               {hasSelection ? availability : <AvailabilityPlaceholder />}
             </div>
+            {qualifications && (
+              <div className="min-h-0 flex-none" style={look.staffChildStyle}>
+                {qualifications({ fits: paneFits, hidden: maximized })}
+              </div>
+            )}
           </div>
         </div>
       </div>

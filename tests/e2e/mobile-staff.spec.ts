@@ -32,9 +32,8 @@ test.describe("Mobile Staff Tab", () => {
     await navigateToStaff(page);
   });
 
-  test("shows staff list with member count", async ({ page }) => {
-    // Default-seeded state has 8 members.
-    await expect(page.getByText(/\d+ members/)).toBeVisible();
+  test("shows staff list, with no member count beside the title", async ({ page }) => {
+    await expect(page.getByText(/\d+ members/)).toHaveCount(0);
     const rows = page.locator(".rounded-lg.border");
     expect(await rows.count()).toBeGreaterThan(0);
   });

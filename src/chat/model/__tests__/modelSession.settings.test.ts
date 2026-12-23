@@ -3,6 +3,10 @@
  * app's own feel_direction question rewrites the feeling as a direction, and a fill_roster card runs
  * the auto-assign before anything is written.
  */
+// the solver's loader cannot be loaded here; the app's own auto-assign stops before it when people are missing
+jest.mock("../../../lib/analytics", () => ({ trackEvent: jest.fn() }));
+jest.mock("../../../service/highsLoader", () => ({ getHighs: jest.fn(), resetHighs: jest.fn() }));
+
 import { applyChanges } from "../../applyCard";
 import { optimizationSignatureOf } from "../../layoutWarning";
 import { SUNDAY_NOON } from "../../__fixtures__/state";
@@ -25,7 +29,7 @@ function nineToFive(): ShiftState {
   return applyChanges(cut, [{ kind: "set_cell", rosterId: r.id, postId: "post_gate", hourId: r.hours[0].id, userId: "u_noa" }]);
 }
 
-function setup(parse: Record<string, FormsDoc>, plan: (forms: FormsDoc, answers: PlannerAnswer[]) => PlannerResponse, autoAssign?: ModelChatDeps["autoAssign"]) {
+function setup(parse: Record<string, FormsDoc>, plan: (forms: FormsDoc, answers: PlannerAnswer[]) => PlannerResponse, autoAssign?: ModelChatDeps["autoAssign"], language: "he" | "en" = "en") {
   const box = { state: nineToFive() };
   let n = 0;
   const engine = fakeEngine({ parse: (text) => parse[text] ?? null, plan });
@@ -37,6 +41,7 @@ function setup(parse: Record<string, FormsDoc>, plan: (forms: FormsDoc, answers:
     engine,
     now: () => SUNDAY_NOON,
     newId: () => `id${++n}`,
+    language: () => language,
     ...(autoAssign ? { autoAssign } : {}),
   });
   return { box, engine, session };
@@ -121,6 +126,58 @@ describe("fill_roster", () => {
     const c = cardOf(await session.send("redo it"));
     expect(noticeTexts(await session.decide(c.id, true))).toEqual(["Not enough staff to cover all shifts: 2 more needed. Nothing was changed."]);
     expect(box.state).toBe(before);
+  });
+
+  describe("too few qualified people", () => {
+    /** The notice after Yes, for a result of the auto-assign (or the app's own auto-assign when none is given). */
+    const failed = async (language: "he" | "en", result?: AutoAssignResult, change: (s: ShiftState) => ShiftState = (s) => s) => {
+      const { box, session } = setup({ "redo it": REDO }, plan, result && (async () => result), language);
+      const s = box.state;
+      box.state = change({ ...s, qualifications: [{ id: "q-bar", name: "barman" }] });
+      const before = box.state;
+      const c = cardOf(await session.send("redo it"));
+      const texts = noticeTexts(await session.decide(c.id, true));
+      expect(box.state).toBe(before);
+      return texts;
+    };
+    const holders = (qualificationId: string) => ({ kind: "qualification" as const, qualificationId, missing: 2 });
+
+    it("names the qualification and how many are missing, whichever the reason", async () => {
+      const infeasible: AutoAssignResult = { ok: false, reason: "infeasible", slots: [], shortfall: holders("q-bar") };
+      expect(await failed("en", infeasible)).toEqual(['Missing people qualified as "\u2068barman\u2069": 2. Nothing was changed.']);
+      expect(await failed("he", infeasible)).toEqual(["חסרים בעלי הסמכה ״\u2068barman\u2069״: 2. דבר לא השתנה."]);
+      expect(await failed("en", { ok: false, reason: "needs_staff", count: 1, shortfall: holders("q-bar") })).toEqual(['Missing people qualified as "\u2068barman\u2069": 2. Nothing was changed.']);
+    });
+
+    it("a qualification the team's list does not have", async () => {
+      const result: AutoAssignResult = { ok: false, reason: "infeasible", slots: [], shortfall: holders("q-gone") };
+      expect(await failed("en", result)).toEqual(['Missing people qualified as "\u2068Unknown qualification\u2069": 2. Nothing was changed.']);
+      expect(await failed("he", result)).toEqual(["חסרים בעלי הסמכה ״\u2068הסמכה לא מזוהה\u2069״: 2. דבר לא השתנה."]);
+    });
+
+    it("names the posts when no single qualification explains it", async () => {
+      const result: AutoAssignResult = { ok: false, reason: "infeasible", slots: [], shortfall: { kind: "posts", postIds: ["post_gate", "post_kitchen"], missing: 1 } };
+      expect(await failed("en", result)).toEqual(["Not enough qualified staff for: \u2068gate, kitchen\u2069. Missing: 1. Nothing was changed."]);
+      expect(await failed("he", result)).toEqual(["אין מספיק אנשי צוות מוסמכים לעמדות: \u2068gate, kitchen\u2069. חסרים: 1. דבר לא השתנה."]);
+    });
+
+    it("from the app's own auto-assign, on a roster whose post nobody is qualified for", async () => {
+      const requiring = (s: ShiftState): ShiftState => ({
+        ...s,
+        rosters: s.rosters.map((r) => ({ ...r, posts: r.posts.map((p) => (p.id === "post_gate" ? { ...p, requirements: [{ qualificationId: "q-bar", level: "required" as const }] } : p)) })),
+      });
+      expect(await failed("en", undefined, requiring)).toEqual(['Missing people qualified as "\u2068barman\u2069": 2. Nothing was changed.']);
+    });
+
+    it("no shortfall: the texts are the ones without the feature", async () => {
+      const slots: AutoAssignResult = { ok: false, reason: "infeasible", slots: ["gate 09:00"] };
+      expect(await failed("en", slots)).toEqual([
+        "Not enough staff to cover all shifts. Try adding more staff, reducing posts, or adjusting availability. Problem time slots: gate 09:00. Nothing was changed.",
+      ]);
+      expect(await failed("he", slots)).toEqual(["אין מספיק אנשי צוות לכיסוי כל המשמרות. נסה להוסיף צוות, להפחית עמדות, או לעדכן זמינות. משבצות זמן בעייתיות: gate 09:00. דבר לא השתנה."]);
+      expect(await failed("he", { ok: false, reason: "needs_staff", count: 2 })).toEqual(["אין מספיק אנשי צוות לכיסוי כל המשמרות: חסרים עוד 2. דבר לא השתנה."]);
+      expect(await failed("en", { ok: false, reason: "error" })).toEqual(["An unexpected error occurred during optimization. Please try again. Nothing was changed."]);
+    });
   });
 
   it("the roster changing during the auto-assign makes the card stale, nothing written", async () => {

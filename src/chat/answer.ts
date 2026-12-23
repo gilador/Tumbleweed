@@ -3,8 +3,10 @@
  * Never writes. Returns null when the question cannot be answered here.
  */
 import type { QuerySpec } from "../harness/command";
+import { isEligible } from "../service/qualifications";
 import type { ShiftState } from "../stores/shiftStore";
 import { hourIdsFor, weekdayOf, weekdayOfHour, WEEKDAY_NAMES } from "./cells";
+import { missingQualifications } from "./missingQualifications";
 import { gridOf, type StoreViewResult } from "./storeView";
 
 export function answerQuery(q: QuerySpec, state: ShiftState, view: StoreViewResult): string | null {
@@ -72,7 +74,7 @@ function assignmentsAnswer(q: QuerySpec, view: StoreViewResult): string | null {
 
 /**
  * Who is free in the scope: not assigned anywhere in that hour, and available (on the named post, or
- * on at least one post). About one person: a yes / no line per hour.
+ * on at least one post) with the qualifications that post requires. About one person: a yes / no line per hour.
  */
 function freeAnswer(q: QuerySpec, state: ShiftState, view: StoreViewResult): string | null {
   const hourIds = scopeHours(q, view);
@@ -82,10 +84,12 @@ function freeAnswer(q: QuerySpec, state: ShiftState, view: StoreViewResult): str
   if (q.postId && postIndex < 0) return null;
   const person = q.personId ? state.userShiftData.find((u) => u.user.id === q.personId) : undefined;
   if (q.personId && !person) return null;
-  const available = (u: (typeof state.userShiftData)[number], h: number) => {
+  /** The posts asked about that the person is available for in that hour. */
+  const openPosts = (u: (typeof state.userShiftData)[number], h: number) => {
     const grid = gridOf(u, roster);
-    return postIndex >= 0 ? grid[postIndex][h].availability : roster.posts.some((_, p) => grid[p][h].availability);
+    return roster.posts.filter((_, p) => (postIndex < 0 || p === postIndex) && grid[p][h].availability);
   };
+  const canTake = (u: (typeof state.userShiftData)[number], h: number) => openPosts(u, h).some((p) => isEligible(u.user, p));
   const lines: string[] = [];
   roster.hours.forEach((hour, h) => {
     if (!hourIds.includes(hour.id)) return;
@@ -94,12 +98,20 @@ function freeAnswer(q: QuerySpec, state: ShiftState, view: StoreViewResult): str
       const name = nameOf(view, person.user.id);
       const on = roster.posts.find((_, p) => roster.assignments[p]?.[h] === person.user.id);
       if (on) lines.push(`No, ${name} is on ${on.value} ${when}.`);
-      else if (!available(person, h)) lines.push(`No, ${name} is unavailable ${when}.`);
+      else if (!openPosts(person, h).length) lines.push(`No, ${name} is unavailable ${when}.`);
+      else if (!canTake(person, h)) {
+        const missing = q.postId ? missingQualifications(state, roster, person.user.id, q.postId, "Unknown qualification") : [];
+        lines.push(
+          q.postId
+            ? `No, ${name} is not qualified for ${roster.posts[postIndex].value} ${when}, missing: ${missing.join(", ")}.`
+            : `No, ${name} is not qualified for any available post ${when}.`,
+        );
+      }
       else lines.push(`Yes, ${name} is free ${when}.`);
       return;
     }
     const busy = new Set(roster.assignments.map((row) => row?.[h]).filter(Boolean));
-    const free = state.userShiftData.filter((u) => !busy.has(u.user.id) && available(u, h));
+    const free = state.userShiftData.filter((u) => !busy.has(u.user.id) && canTake(u, h));
     if (free.length) lines.push(`${when}: ${free.map((u) => nameOf(view, u.user.id)).join(", ")}`);
   });
   if (lines.length) return lines.join("\n");

@@ -2,16 +2,20 @@ import { IconCheck, IconPencil } from "@tabler/icons-react";
 import { memo, useEffect, useRef, useState } from "react";
 import { useRecoilValue } from "recoil";
 import { useTranslation } from "react-i18next";
-import { User } from "../../models";
+import type { PostRequirement, User } from "../../models";
 import { useMultiSelect } from "../../stores/selectionStore";
 import { useOpenContextMenu, renameTargetState } from "../../stores/contextMenuStore";
 import { useTouchLongPress } from "../../hooks/useTouchLongPress";
 import { sameSlotConflict, type SlotConflict } from "../../service/assignmentConflicts";
+import { RequirementMarker } from "../qualifications/RequirementChip";
+import { RequirementsButton } from "../qualifications/RequirementsButton";
 import { WhoCell } from "./WhoCell";
 
 interface TimeViewPostRowProps {
   postId: string;
   postName: string;
+  /** The post's own array, never a rebuilt copy (compared by identity). */
+  requirements?: PostRequirement[];
   postIndex: number;
   shiftIndex: number;
   assignedUser: User | null;
@@ -56,6 +60,7 @@ export const TimeViewPostRow = memo(TimeViewPostRowView, sameTimeViewPostRowProp
 function TimeViewPostRowView({
   postId,
   postName,
+  requirements,
   postIndex,
   shiftIndex,
   assignedUser,
@@ -246,6 +251,17 @@ function TimeViewPostRowView({
             >
               {postName}
             </span>
+            {renamePencil && !inPostsMulti ? (
+              <RequirementsButton
+                postId={postId}
+                name={postName}
+                requirements={requirements}
+                source="time-row"
+                className="-ms-2.5"
+              />
+            ) : (
+              <RequirementMarker requirements={requirements} className="-ms-2" />
+            )}
             {renamePencil && !inPostsMulti && (
               <button
                 type="button"

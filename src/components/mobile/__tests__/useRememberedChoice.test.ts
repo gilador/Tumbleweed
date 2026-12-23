@@ -33,7 +33,7 @@ describe("readChoice", () => {
 
 describe("roster view switches are remembered", () => {
   it("time/position and day/week use the remembered-choice hook with their own keys", () => {
-    expect(TAB).toContain('useRememberedChoice<GroupBy>("tw-roster-group-by", GROUP_BY_CHOICES, "time")');
+    expect(TAB).toContain('useRememberedChoice<GroupBy>("tw-roster-group-by", GROUP_BY_CHOICES, "post")');
     expect(TAB).toContain('useRememberedChoice<PeriodView>("tw-roster-period-view", PERIOD_VIEW_CHOICES, "week")');
   });
 

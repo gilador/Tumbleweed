@@ -1,7 +1,7 @@
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useRecoilValue } from "recoil";
-import { User, UniqueString } from "../../models";
+import { Post, User } from "../../models";
 import { activeRosterConflictsSelector } from "../../stores/assignmentConflictsStore";
 import { formatTimeRange } from "../../lib/formatTimeRange";
 import { useScrollMore } from "../../hooks/useScrollMore";
@@ -13,7 +13,7 @@ interface ShiftCardProps {
   startTime: string;
   endTime: string;
   duration?: string;
-  posts: UniqueString[];
+  posts: Post[];
   assignments: (string | null)[][];
   users: User[];
   selectedUserId: string | null;
@@ -103,6 +103,7 @@ export function ShiftCard({
               key={post.id}
               postId={post.id}
               postName={post.value}
+              requirements={post.requirements}
               postIndex={postIndex}
               shiftIndex={shiftIndex}
               assignedUser={assignedUser}

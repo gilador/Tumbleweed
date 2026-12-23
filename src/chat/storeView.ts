@@ -87,7 +87,8 @@ const cells = (grid: Constraint[][] | undefined) => (grid ?? []).map((row) => ro
 /**
  * Changes with people, the active roster, any roster's posts, hours, assignments, availability,
  * schedule mode, start date or operating hours, and the selected shift count and optimisation
- * signature (which decide a re-cut). Ignores sync state.
+ * signature (which decide a re-cut). Also with people's qualifications and posts' requirements,
+ * added only where there are any. Ignores sync state.
  */
 export function fingerprint(state: ShiftState): string {
   return JSON.stringify([
@@ -100,7 +101,7 @@ export function fingerprint(state: ShiftState): string {
       r.startDate ?? null,
       r.startTime ?? null,
       r.endTime ?? null,
-      r.posts.map((p) => [p.id, p.value]),
+      r.posts.map((p) => [p.id, p.value, ...(p.requirements ?? []).map((q) => [q.qualificationId, q.level])]),
       r.hours.map((h) => [h.id, h.value]),
       r.assignments,
     ]),
@@ -109,6 +110,7 @@ export function fingerprint(state: ShiftState): string {
       u.user.name,
       cells(u.constraints),
       Object.entries(u.constraintsByRoster ?? {}).map(([rid, g]) => [rid, cells(g)]),
+      ...(u.user.qualificationIds ?? []),
     ]),
   ]);
 }

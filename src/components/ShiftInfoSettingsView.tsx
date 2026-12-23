@@ -1,13 +1,17 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRecoilValue } from "recoil";
 import { useTranslation } from "react-i18next";
-import { UniqueString } from "../models/index";
+import { IconTrash } from "@tabler/icons-react";
+import { SavedRange, UniqueString } from "../models/index";
 import { shiftState, getActiveRosterFromState } from "../stores/shiftStore";
 import { useScheduleMode } from "../hooks/useScheduleMode";
 import { TimeInput } from "./TimeInput";
 import { useLevels } from "../hooks/useLevels";
+import { useQualificationGap } from "../hooks/useQualificationGap";
 import { useIntensityChange } from "../hooks/useIntensityChange";
+import { useSavedRanges } from "../hooks/useSavedRanges";
 import { IntensityPanel } from "./IntensityPanel";
+import { NewRangeForm } from "./NewRangeForm";
 import {
   Dialog,
   DialogContent,
@@ -20,6 +24,13 @@ import { Button } from "./elements/button";
 import { useRecoilState } from "recoil";
 import { updateActiveRoster } from "../stores/shiftStore";
 import { generateDynamicHours, generateWeeklyDynamicHours } from "../service/shiftManagerUtils";
+import { isolated } from "../service/qualifications";
+import { findByHours, SAVED_RANGES_MAX } from "../service/savedRanges";
+
+// The menu's values besides the built-in keys.
+const NOT_SAVED = "not-saved";
+const NEW_RANGE = "new-range";
+const savedValue = (id: string) => `saved:${id}`;
 
 export interface ShiftInfoSettingsViewProps {
   startHour: string;
@@ -53,31 +64,21 @@ export function ShiftInfoSettingsView({
   const [, setShiftData] = useRecoilState(shiftState);
   const activeRoster = getActiveRosterFromState(shiftData);
   const { levels, selectedLevel, currentLevel, setLevel, opHours } = useLevels();
+  const { levelGap } = useQualificationGap();
   const { scheduleMode, startDate, switchTo7D, switchTo24H, updateStartDate } = useScheduleMode();
 
   const localStartTime = activeRoster.startTime || startHour;
   const localEndTime = activeRoster.endTime || endHour;
   const staffCount = shiftData.userShiftData?.length || 0;
 
-  // --- Presets ---
-  type PresetKey = "9to5" | "morning" | "noon" | "evening" | "24h" | "custom";
-  const presets: Record<Exclude<PresetKey, "custom">, { start: string; end: string }> = {
-    "9to5":    { start: "09:00", end: "17:00" },
-    "morning": { start: "06:00", end: "14:00" },
-    "noon":    { start: "12:00", end: "20:00" },
-    "evening": { start: "16:00", end: "00:00" },
-    "24h":     { start: "00:00", end: "00:00" },
-  };
-
-  const detectPreset = (start: string, end: string): PresetKey => {
-    for (const [key, val] of Object.entries(presets)) {
-      if (val.start === start && val.end === end) return key as PresetKey;
-    }
-    return "custom";
-  };
-
-  const [activePreset, setActivePreset] = useState<PresetKey>(() => detectPreset(localStartTime, localEndTime));
-  const [customTimes, setCustomTimes] = useState<{ start: string; end: string }>({ start: localStartTime, end: localEndTime });
+  // --- Activity ranges: the menu follows the hours ---
+  const { builtIns, ranges, remove: removeRange } = useSavedRanges();
+  const [namingRange, setNamingRange] = useState(false);
+  const rangeSelectRef = useRef<HTMLSelectElement>(null);
+  const hours = { start: localStartTime, end: localEndTime };
+  const builtIn = findByHours(builtIns, hours);
+  const savedRange = builtIn ? undefined : findByHours(ranges, hours);
+  const rangesFull = ranges.length >= SAVED_RANGES_MAX;
 
   // --- Intensity change (confirm + undo) ---
   const intensity = useIntensityChange({
@@ -136,26 +137,34 @@ export function ShiftInfoSettingsView({
     });
   };
 
-  const handlePresetChange = (preset: PresetKey) => {
-    setActivePreset(preset);
-    if (preset === "custom") {
-      applyTimeChange(customTimes.start, customTimes.end);
-    } else {
-      const { start, end } = presets[preset];
-      applyTimeChange(start, end);
-      onStartTimeChange?.(start);
-      onEndTimeChange?.(end);
+  const handleRangeChange = (value: string) => {
+    if (value === NEW_RANGE) {
+      setNamingRange(true);
+      return;
     }
+    const range = builtIns.find((r) => r.key === value) ?? ranges.find((r) => savedValue(r.id) === value);
+    if (!range) return;
+    applyTimeChange(range.start, range.end);
+    onStartTimeChange?.(range.start);
+    onEndTimeChange?.(range.end);
+  };
+
+  const closeNaming = () => {
+    setNamingRange(false);
+    rangeSelectRef.current?.focus();
+  };
+
+  const deleteRange = ({ id, name }: SavedRange) => {
+    const undo = removeRange(id);
+    rangeSelectRef.current?.focus(); // the trash button is gone
+    if (undo) showToastWithAction(t("rangeDeleted", { name: isolated(name) }), t("undo"), undo);
   };
 
   const handleManualTimeChange = (type: "start" | "end", time: string) => {
-    setActivePreset("custom");
     if (type === "start") {
-      setCustomTimes((prev) => ({ ...prev, start: time }));
       applyTimeChange(time, localEndTime);
       onStartTimeChange?.(time);
     } else {
-      setCustomTimes((prev) => ({ ...prev, end: time }));
       applyTimeChange(localStartTime, time);
       onEndTimeChange?.(time);
     }
@@ -201,17 +210,41 @@ export function ShiftInfoSettingsView({
         <div className="border border-border rounded-lg px-2 py-1.5">
           <div className="flex items-center gap-2">
             <select
-              value={activePreset}
-              onChange={(e) => handlePresetChange(e.target.value as PresetKey)}
-              className="px-1.5 py-0.5 border border-border rounded text-sm bg-background text-foreground cursor-pointer"
+              ref={rangeSelectRef}
+              data-testid="activity-range-select"
+              aria-label={t("activityRange")}
+              value={builtIn?.key ?? (savedRange ? savedValue(savedRange.id) : NOT_SAVED)}
+              onChange={(e) => handleRangeChange(e.target.value)}
+              className="min-w-0 max-w-[10rem] text-ellipsis px-1.5 py-0.5 border border-border rounded text-sm bg-background text-foreground cursor-pointer"
             >
-              <option value="9to5">{t("preset9to5", { defaultValue: "9-to-5" })}</option>
-              <option value="morning">{t("presetMorning", { defaultValue: "Morning" })}</option>
-              <option value="noon">{t("presetNoon", { defaultValue: "Noon" })}</option>
-              <option value="evening">{t("presetEvening", { defaultValue: "Evening" })}</option>
-              <option value="24h">{t("preset24h", { defaultValue: "24H" })}</option>
-              <option value="custom">{t("presetCustom", { defaultValue: "Custom" })}</option>
+              {/* the closed menu's text for hours without a name; never a choice */}
+              {!builtIn && !savedRange && (
+                <option value={NOT_SAVED} hidden disabled>
+                  {t("rangeNotSaved")}
+                </option>
+              )}
+              {builtIns.map((r) => (
+                <option key={r.key} value={r.key}>{r.name}</option>
+              ))}
+              {ranges.map((r) => (
+                <option key={r.id} value={savedValue(r.id)}>{r.name}</option>
+              ))}
+              <option value={NEW_RANGE} disabled={rangesFull}>
+                {rangesFull ? t("rangesFull", { max: SAVED_RANGES_MAX }) : t("rangeNew")}
+              </option>
             </select>
+            {savedRange && (
+              <button
+                type="button"
+                data-testid="delete-range"
+                aria-label={t("rangeDelete", { name: savedRange.name })}
+                title={t("rangeDelete", { name: savedRange.name })}
+                onClick={() => deleteRange(savedRange)}
+                className="-ms-1 grid h-6 w-6 flex-none place-items-center rounded-control text-muted-foreground transition-colors hover:bg-destructive hover:text-white"
+              >
+                <IconTrash size={14} />
+              </button>
+            )}
             <TimeInput
               value={localStartTime}
               onChange={(time) => handleManualTimeChange("start", time)}
@@ -227,6 +260,7 @@ export function ShiftInfoSettingsView({
               {opHours}hr
             </span>
           </div>
+          {namingRange && <NewRangeForm start={localStartTime} end={localEndTime} onDone={closeNaming} />}
           {/* Capacity indicator */}
           {selectedLevel && (
             <div className={`flex items-center gap-2 text-[10px] mt-1 ${selectedLevel.feasible ? "text-muted-foreground" : "text-red-500"}`}>
@@ -246,6 +280,7 @@ export function ShiftInfoSettingsView({
             levels={levels}
             selectedLevel={selectedLevel}
             currentLevel={currentLevel}
+            qualificationGap={levelGap}
             postsCount={posts.length}
             staffCount={staffCount}
             onLevelChange={intensity.requestLevelChange}

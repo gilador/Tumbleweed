@@ -20,6 +20,7 @@ import { StaffAvailability } from "./StaffAvailability";
 import { AssignmentsTab } from "./AssignmentsTab";
 import { BulkSelectionBar } from "../BulkSelectionBar";
 import { useLevels } from "../../hooks/useLevels";
+import { useQualificationGap } from "../../hooks/useQualificationGap";
 import { progressForRoster } from "../../service/dayMarks";
 import { needsMoreStaffToCover, canCoverRoster, computeOpHours, rosterDays } from "../../service/shiftLevels";
 import { useSetupDone } from "./useSetupDone";
@@ -46,6 +47,7 @@ export function MobileShell() {
   const activeRoster = getActiveRosterFromState(recoilState);
   // Keep shifts in step with posts/staff on every tab (its auto-apply effect regenerates hours).
   useLevels();
+  const { gapFor } = useQualificationGap();
   // Amber dot = still needs setup: no posts -> Posts tab ("settings"), no staff -> Staff tab.
   // Red dot = needs attention: Staff tab when the roster cannot be covered or the last optimisation failed.
   const highlightTabs: TabId[] = [];
@@ -68,11 +70,15 @@ export function MobileShell() {
   }, [setupDone, setupComplete, markSetupDone]);
   if (!setupDone && postCount === 0) highlightTabs.push("settings");
   if (!setupDone && staffCount === 0) highlightTabs.push("staff");
-  // The red "needs more staff" dot is not part of the setup flow: it stays after setup.
+  // The red "needs more staff" dot is not part of the setup flow: it stays after setup. Too few
+  // qualified people count too: for the lightest arrangement (one shift a day) like the headcount,
+  // and for the roster's own shifts, which is what keeps the find schedule button grey.
   if (
     staffCount > 0 &&
     postCount > 0 &&
     (needsMoreStaffToCover(activeRoster.startTime, activeRoster.endTime, postCount, staffCount, days) ||
+      gapFor(days) !== null ||
+      gapFor(activeRoster.hours?.length ?? 0) !== null ||
       recoilState.optimizationFailed === true)
   ) warningTabs.push("staff");
 

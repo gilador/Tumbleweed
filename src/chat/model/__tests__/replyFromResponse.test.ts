@@ -1,4 +1,4 @@
-import { applyCard } from "../../applyCard";
+import { applyCard, BlockedCardError } from "../../applyCard";
 import { SUNDAY_NOON } from "../../__fixtures__/state";
 import type { ShiftState } from "../../../stores/shiftStore";
 import type { Card, ChatReply, StoreChange } from "../../types";
@@ -6,7 +6,7 @@ import type { Change, Note, PlannerResponse } from "../contractTypes";
 import { fixtureFromStore } from "../fixtureFromStore";
 import { replyFromResponse, UnrepresentableChangeError, type ModelReply } from "../replyFromResponse";
 import { recorded, roster24, roster7d } from "../__fixtures__/session-helpers";
-import { createEmptyRoster } from "../../../models";
+import { createEmptyRoster, type PostRequirement } from "../../../models";
 
 beforeEach(() => jest.spyOn(console, "log").mockImplementation(() => {}));
 afterEach(() => jest.restoreAllMocks());
@@ -38,6 +38,106 @@ const holder = (s: ShiftState, post: string, hourId: string) => {
   const r = s.rosters[0];
   return r.assignments[r.posts.findIndex((p) => p.id === post)][r.hours.findIndex((h) => h.id === hourId)];
 };
+
+/** The 7-day roster with the team's list, one post's requirements and people's qualifications. */
+function qualified(postId: string, requirements: PostRequirement[], held: Record<string, string[]> = {}): ShiftState {
+  const s = roster7d();
+  return {
+    ...s,
+    qualifications: [{ id: "q-bar", name: "barman" }, { id: "q-car", name: "driver" }],
+    rosters: s.rosters.map((r) => ({ ...r, posts: r.posts.map((p) => (p.id === postId ? { ...p, requirements } : p)) })),
+    userShiftData: s.userShiftData.map((u) => (held[u.user.id] ? { ...u, user: { ...u.user, qualificationIds: held[u.user.id] } } : u)),
+  };
+}
+const BAR: PostRequirement[] = [{ qualificationId: "q-bar", level: "required" }];
+const cell = (post: string, day: string, shift: string, person: string | null): Change => ({ op: "set_cell", post, day, shift, person });
+const blockedOf = (out: ModelReply) => out.card!.rows.map((r) => [r.text, r.blocked]);
+
+describe("replyFromResponse: a post that requires a qualification", () => {
+  it("blocks an assign, though the planner calls the card confirmable", () => {
+    const state = qualified("post_kitchen", BAR);
+    const out = render(card({ changes: [cell("post_kitchen", "thursday", "22:00", "u_eve")] }), state);
+    expect(blockedOf(out)).toEqual([["Put Eve on kitchen: Thursday night", "Eve is not qualified there, missing: barman."]]);
+    expect(out.card!.rows[0].changes.map((c) => c.kind)).toEqual(["set_cell"]);
+    expect(() => applyCard(state, out.card!)).toThrow(BlockedCardError);
+  });
+
+  it("does not block a person who holds it, or taking someone off", () => {
+    const state = qualified("post_gate", BAR, { u_noa: ["q-bar"] });
+    const out = render(card({ changes: [cell("post_gate", "sunday", "06:00", "u_noa"), cell("post_gate", "monday", "06:00", null)] }), state);
+    expect(out.card!.rows.map((r) => r.blocked)).toEqual([undefined, undefined]);
+  });
+
+  it("blocks a replace", () => {
+    const r = recorded("reply-replace");
+    expect(blockedOf(render(r.response, qualified("post_gate", BAR, { u_daniel: ["q-bar"] })))).toEqual([["Eve replaces Daniel on gate: Monday morning", "Eve is not qualified there, missing: barman."]]);
+  });
+
+  it("blocks a swap whichever of the two would land on the post", () => {
+    const { response } = recorded("reply-swap");
+    expect(blockedOf(render(response, qualified("post_gate", BAR, { u_daniel: ["q-bar"] })))).toEqual([
+      ["Noa replaces Daniel on gate: Monday morning", "Noa is not qualified there, missing: barman."],
+      ["Daniel replaces Noa on tower: Monday morning", undefined],
+    ]);
+    expect(blockedOf(render(response, qualified("post_tower", BAR, { u_noa: ["q-bar"] })))).toEqual([
+      ["Noa replaces Daniel on gate: Monday morning", undefined],
+      ["Daniel replaces Noa on tower: Monday morning", "Daniel is not qualified there, missing: barman."],
+    ]);
+  });
+
+  it("names every missing qualification, and one the team's list does not have", () => {
+    const all: PostRequirement[] = [...BAR, { qualificationId: "q-car", level: "required" }, { qualificationId: "q-gone", level: "required" }];
+    const out = render(card({ changes: [cell("post_kitchen", "thursday", "22:00", "u_eve")] }), qualified("post_kitchen", all));
+    expect(out.card!.rows[0].blocked).toBe("Eve is not qualified there, missing: barman, driver and Unknown qualification.");
+  });
+
+  it("cells blocked for both reasons group apart from cells blocked for one", () => {
+    const changes = [cell("post_kitchen", "thursday", "22:00", "u_eve"), cell("post_kitchen", "friday", "22:00", "u_eve")];
+    const blocked = [{ post: "post_kitchen", day: "friday", shift: "22:00", person: "u_eve" }];
+    expect(blockedOf(render(card({ changes, blocked, confirmable: false }), qualified("post_kitchen", BAR)))).toEqual([
+      ["Put Eve on kitchen: Thursday night", "Eve is not qualified there, missing: barman."],
+      ["Put Eve on kitchen: Friday night", "Eve is marked unavailable there (Friday night). Eve is not qualified there, missing: barman."],
+    ]);
+  });
+
+  it("a person the same card adds holds no qualification", () => {
+    const { response } = recorded("reply-offer-add-answered");
+    expect(blockedOf(render(response, qualified("post_kitchen", BAR)))).toEqual([
+      ["Add person: Ami", undefined],
+      ["Put Ami on kitchen: Monday afternoon", "Ami is not qualified there, missing: barman."],
+    ]);
+  });
+
+  it("an answer beside the blocked card does not promise it can be confirmed", () => {
+    const out = (state: ShiftState) =>
+      render(
+        card({
+          changes: [cell("post_kitchen", "tuesday", "06:00", "u_dawn")],
+          answers: [{ query: "who_is_on", on: "card", rows: [{ post: "post_kitchen", day: "tuesday", shift: "06:00", person: "u_dawn" }] }],
+        }),
+        state,
+      ).replies.flatMap((r) => (r.type === "answer" ? [r.text] : []));
+    expect(out(qualified("post_kitchen", BAR))).toEqual(["With the card's changes (it can't be confirmed as it is):\nTuesday: morning: Dawn (kitchen)"]);
+    expect(out(qualified("post_kitchen", BAR, { u_dawn: ["q-bar"] }))).toEqual(["If you confirm the card:\nTuesday: morning: Dawn (kitchen)"]);
+    expect(out(roster7d())).toEqual(["If you confirm the card:\nTuesday: morning: Dawn (kitchen)"]);
+  });
+
+  it("the planner is not told: no cell becomes unavailable", () => {
+    expect(fixtureFromStore(qualified("post_kitchen", BAR), SUNDAY_NOON).fixture).toEqual(fixtureFromStore(roster7d(), SUNDAY_NOON).fixture);
+  });
+
+  it.each([
+    ["no requirements", []],
+    ["a preferred one", [{ qualificationId: "q-bar", level: "preferred" }]],
+  ] as [string, PostRequirement[]][])("%s: the same rows as without the feature", (_, requirements) => {
+    const state = qualified("post_kitchen", requirements, { u_noa: ["q-bar"] });
+    for (const name of ["reply-assign-range", "reply-blocked", "reply-swap", "reply-replace", "reply-offer-add-answered"]) {
+      const { response } = recorded(name);
+      expect(render(response, state).card!.rows).toEqual(render(response).card!.rows);
+    }
+    expect(blockedOf(render(recorded("reply-blocked").response, state))).toEqual([["Put Eve on kitchen: Friday night", "Eve is marked unavailable there (Friday night)."]]);
+  });
+});
 
 describe("replyFromResponse: cards", () => {
   it("groups an assignment over a day range into one row, and splits off the replacement", () => {
