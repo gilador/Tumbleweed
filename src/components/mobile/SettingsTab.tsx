@@ -162,7 +162,7 @@ export function SettingsTab({
         aria-label={t("addPost")}
         title={t("addPost")}
         data-testid="posts-add-fab"
-        className="fixed bottom-20 end-4 w-14 h-14 bg-primary text-primary-foreground rounded-full shadow-lg flex items-center justify-center active:scale-95 transition-transform z-10"
+        className="fixed bottom-[calc(120px+env(safe-area-inset-bottom,0px))] end-4 w-14 h-14 bg-primary text-primary-foreground rounded-full shadow-lg flex items-center justify-center active:scale-95 transition-transform z-10"
       >
         <IconPlus size={24} />
       </button>

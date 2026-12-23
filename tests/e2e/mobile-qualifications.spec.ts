@@ -73,12 +73,16 @@ function seed(scheduleMode: "24h" | "7d") {
   };
 }
 
-async function open(page: Page, language: string, tab: "staff" | "posts", scheduleMode: "24h" | "7d" = "24h") {
+/** The places in the phone's bar, after the assignments (0). */
+const TAB = { posts: 1, staff: 2, qualifications: 3 };
+const barItem = (page: Page, tab: keyof typeof TAB) => page.getByRole("navigation").getByRole("button").nth(TAB[tab]);
+
+async function open(page: Page, language: string, tab: keyof typeof TAB, scheduleMode: "24h" | "7d" = "24h") {
   await installInitScript(page);
   await page.addInitScript((lang) => localStorage.setItem("tumbleweed-lang", lang), language);
   await seedShiftState(page, seed(scheduleMode));
   await page.goto("/");
-  await page.getByRole("navigation").getByRole("button").nth(tab === "posts" ? 1 : 2).click();
+  await barItem(page, tab).click();
 }
 
 const viewport = (page: Page) => page.viewportSize()!;
@@ -112,9 +116,13 @@ async function expectThumbSized(target: Locator) {
 
 const dialog = (page: Page) => page.getByTestId("manage-qualifications");
 
-/** Opens the team's list in the dialog (from the staff tab's button, or `door`) and waits for its entrance to end. */
-async function openTeamList(page: Page, door = "staff-manage-qualifications") {
+/** Opens the team's list in the dialog and waits for its entrance to end. `door`: a button that opens it, or a post's
+ * requirements, where "manage qualifications" does. */
+async function openTeamList(page: Page, door: string) {
   await page.getByTestId(door).click();
+  if (door.startsWith("post-requirements-")) {
+    await page.getByRole("button", { name: /^(ניהול הסמכות|Manage qualifications)$/ }).click();
+  }
   await expect(dialog(page)).toBeVisible();
   await dialog(page).evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
 }
@@ -333,9 +341,11 @@ for (const language of ["he", "en"]) {
         await open(page, language, "staff");
         await expect(page.getByTestId("qualification-tags")).toHaveCount(4);
         await expectInWindow(page, page.locator('[data-testid="qualification-tag"], [data-testid="staff-row-more"]'));
-        const door = page.getByTestId("staff-manage-qualifications");
-        await expectThumbSized(door);
-        await expectInWindow(page, door);
+        await expect(page.getByTestId("staff-manage-qualifications")).toHaveCount(0); // it is a tab
+        for (const tool of [page.getByTestId("staff-sort"), page.getByTestId("staff-clear")]) {
+          await expectThumbSized(tool);
+          await expectInWindow(page, tool);
+        }
         await expectNoSidewaysScroll(page);
         const height = async (id: string) => (await page.locator(`[data-staff-row-id="${id}"]`).boundingBox())!.height;
         expect(await height("u3")).toBe(54); // no qualifications: the row's 52px and its border, as before
@@ -365,10 +375,11 @@ for (const language of ["he", "en"]) {
         await expect(locked).toHaveCount(1); // the bar opened; still on the person's screen
       });
 
-      test("the team's list: a page per qualification, ticks, and the back button", async ({ page }) => {
-        await open(page, language, "staff");
+      test("the team's list in the dialog, from a post's requirements: a page per qualification, ticks, and the back button", async ({ page }) => {
+        await open(page, language, "posts");
+        const door = "post-requirements-p3";
         const before = await page.evaluate(() => history.length);
-        await openTeamList(page);
+        await openTeamList(page, door);
         const top = await topOf(dialog(page));
         const rows = page.locator('[data-testid^="qualification-row-"]');
         await expect(rows).toHaveCount(6);
@@ -406,16 +417,16 @@ for (const language of ["he", "en"]) {
         await expect(page.getByTestId("qualification-row-q-long-en")).toContainText("2");
         await page.goBack();
         await expect(dialog(page)).toHaveCount(0);
-        await expect(page.getByTestId("staff-manage-qualifications")).toBeVisible();
+        await expect(page.getByTestId(door)).toBeVisible();
 
         // closed from a page with the X: both history entries are gone, and it opens on the list again
-        await openTeamList(page);
+        await openTeamList(page, door);
         await page.getByTestId("qualification-row-q-driver").click();
         await dialog(page).locator("> button").click();
         await expect(dialog(page)).toHaveCount(0);
         await expect.poll(() => page.evaluate(() => history.state?.__backToClose ?? null)).toBeNull();
         expect(await page.evaluate(() => history.length)).toBeLessThanOrEqual(before + 2);
-        await openTeamList(page);
+        await openTeamList(page, door);
         await expect(rows).toHaveCount(6);
       });
 
@@ -446,4 +457,108 @@ for (const language of ["he", "en"]) {
       });
     });
   }
+}
+
+for (const language of ["he", "en"]) {
+  const he = language === "he";
+
+  test.describe(`${language}, the qualifications tab`, () => {
+    test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    const rows = (page: Page) => page.locator('[data-testid^="qualification-row-"]');
+    const historyMark = (page: Page) => page.evaluate(() => history.state?.__backToClose ?? null);
+
+    test("last of the four in the bar, without the assistant; add, open a page, tick a person, and back to the list", async ({ page }) => {
+      await open(page, language, "staff");
+      const items = page.getByRole("navigation").getByRole("button");
+      await expect(items).toHaveCount(4);
+      await expect(page.getByRole("navigation").getByTestId("tab-assistant")).toHaveCount(0);
+      await expect(page.getByTestId("tab-assistant")).toBeVisible(); // the strip above the bar
+      await expect(items.nth(3)).toHaveText(he ? "הסמכות" : "Qualifications");
+      await expect(page.getByTestId("staff-manage-qualifications")).toHaveCount(0);
+
+      const before = await page.evaluate(() => history.length);
+      await items.nth(3).tap();
+      await expect(page.getByRole("heading", { level: 1, name: he ? "הסמכות" : "Qualifications" })).toBeVisible();
+      await expect(dialog(page)).toHaveCount(0);
+      expect(await page.evaluate(() => history.length)).toBe(before);
+      expect(await page.evaluate(() => document.activeElement?.tagName)).not.toBe("INPUT"); // so no keyboard
+      await expect(rows(page)).toHaveCount(6);
+      await expectThumbSized(rows(page));
+      await expectThumbSized(page.getByTestId("qualification-new-form").locator("input, button"));
+      await expectInWindow(page, rows(page));
+      await expectNoSidewaysScroll(page);
+
+      await page.getByTestId("qualification-new-form").locator("input").fill("Barista");
+      await page.getByTestId("qualification-new-form").locator("button").tap();
+      await expect(rows(page)).toHaveCount(7);
+      await rows(page).filter({ hasText: "Barista" }).tap();
+
+      await expect(page.getByRole("heading", { level: 1, name: "Barista" })).toBeVisible();
+      await expect(page.getByTestId("qualification-new-form")).toHaveCount(0);
+      const shown = page.getByTestId("qualifications-tab");
+      await expectThumbSized(shown.locator("button"));
+      await expectInWindow(page, shown.locator("button, input"));
+      await expectNoSidewaysScroll(page);
+      const maya = page.getByTestId("qualification-staff-u3");
+      await maya.tap();
+      await expect(maya).toHaveAttribute("aria-checked", "true");
+
+      await page.goBack();
+      await expect(rows(page)).toHaveCount(7);
+      await expect(rows(page).filter({ hasText: "Barista" })).toContainText(he ? "אנשי צוות: 1" : "Staff:\u00a01");
+      await expect(items).toHaveCount(4);
+      expect(await historyMark(page)).toBeNull();
+    });
+
+    test("another tab leaves the page: no history entry stays, and the tab opens on the list again", async ({ page }) => {
+      await open(page, language, "qualifications");
+      await page.getByTestId("qualification-row-q-driver").tap();
+      await expect(page.getByTestId("qualification-page-q-driver")).toBeVisible();
+      expect(await historyMark(page)).not.toBeNull();
+      await barItem(page, "staff").tap();
+      await expect(page.getByTestId("staff-search-input")).toBeVisible();
+      await expect.poll(() => historyMark(page)).toBeNull();
+      await barItem(page, "qualifications").tap();
+      await expect(rows(page)).toHaveCount(6);
+    });
+
+    test("a long list scrolls under the title and the add field", async ({ page }) => {
+      await installInitScript(page);
+      await page.addInitScript((lang) => localStorage.setItem("tumbleweed-lang", lang), language);
+      const many = Array.from({ length: 40 }, (_, i) => ({ id: `q${i + 1}`, name: `Skill ${i + 1}` }));
+      await seedShiftState(page, { ...seed("24h"), qualifications: many });
+      await page.goto("/");
+      await barItem(page, "qualifications").tap();
+      await page.getByTestId("qualification-row-q40").scrollIntoViewIfNeeded();
+      await expect(page.getByTestId("qualification-row-q40")).toBeInViewport({ ratio: 1 });
+      await expect(page.getByTestId("qualification-new-form")).toBeInViewport({ ratio: 1 });
+      await expect(page.getByRole("heading", { level: 1 })).toBeInViewport({ ratio: 1 });
+    });
+
+    for (const width of [320, 360]) {
+      test(`the four labels are whole and apart at ${width}px, whichever tab is active`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 740 });
+        await open(page, language, "staff");
+        for (const active of [0, 1, 2, 3]) {
+          const items = page.getByRole("navigation").getByRole("button");
+          await items.nth(active).tap();
+          const labels = await items.evaluateAll((els) =>
+            els.map((el) => {
+              const label = el.querySelector<HTMLElement>(".truncate")!;
+              const range = document.createRange();
+              range.selectNodeContents(label);
+              const { left, right, height } = range.getBoundingClientRect();
+              return { left, right, height, cut: label.scrollWidth > label.clientWidth };
+            })
+          );
+          expect(labels.map((l) => l.cut)).toEqual([false, false, false, false]);
+          for (const l of labels) expect(l.height).toBeLessThan(20); // one line
+          const across = [...labels].sort((a, b) => a.left - b.left);
+          expect(across[0].left).toBeGreaterThanOrEqual(0);
+          expect(across[3].right).toBeLessThanOrEqual(width);
+          across.slice(1).forEach((l, i) => expect(l.left - across[i].right).toBeGreaterThanOrEqual(4));
+        }
+      });
+    }
+  });
 }

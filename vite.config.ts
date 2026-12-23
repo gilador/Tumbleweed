@@ -5,6 +5,7 @@ import path from "path";
 import fs from "fs";
 import pkg from "./package.json" with { type: "json" };
 import { readBuildId } from "./buildId";
+import { noUnderscoreFiles, safeFileName } from "./buildFileNames";
 
 // Pyodide finds its runtime files by name next to each other: the build keeps their names in one
 // folder (src/chat/model/engineAssetUrls.ts imports them with ?url).
@@ -232,6 +233,7 @@ export default defineConfig(({ command, mode }) => {
             : {}),
         },
       }),
+      noUnderscoreFiles(),
     ],
     resolve: {
       alias: {
@@ -244,6 +246,7 @@ export default defineConfig(({ command, mode }) => {
       emptyOutDir: true,
       rollupOptions: {
         output: {
+          sanitizeFileName: safeFileName,
           assetFileNames: (info: { name?: string; names?: string[] }) => {
             const name = info.names?.[0] ?? info.name ?? "";
             return PYODIDE_FILES.has(name) ? `${PYODIDE_DIR}/[name][extname]` : "assets/[name]-[hash][extname]";
@@ -254,6 +257,7 @@ export default defineConfig(({ command, mode }) => {
     worker: {
       // the planner worker loads Pyodide, which refuses classic workers
       format: "es" as const,
+      rollupOptions: { output: { sanitizeFileName: safeFileName } },
     },
     optimizeDeps: {
       // served as they are: Pyodide finds its files relative to itself; wllama has no dependencies, and

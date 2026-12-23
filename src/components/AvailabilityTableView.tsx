@@ -573,13 +573,14 @@ export function AvailabilityTableView({
                   </div>
                 ))}
           </div>
+            {/* beside the cards, not on them: placed in index.css, see .schedule-arrow-start */}
             {canScrollStart && (
               <button
                 type="button"
                 data-testid="schedule-scroll-start"
                 aria-label={t("scrollScheduleToStart")}
                 onClick={() => scrollByDirection("start")}
-                className="absolute top-1/2 -translate-y-1/2 start-1 z-10 p-1 bg-secondary text-secondary-foreground hover:bg-secondary/80 rounded-control shadow-sm transition-colors border border-input inline-flex items-center justify-center"
+                className="schedule-arrow-start absolute top-1/2 -translate-y-1/2 start-1 z-10 p-1 bg-secondary text-secondary-foreground hover:bg-secondary/80 rounded-control shadow-sm transition-colors border border-input inline-flex items-center justify-center"
               >
                 <StartChevron size={20} strokeWidth={2.5} />
               </button>
@@ -590,7 +591,7 @@ export function AvailabilityTableView({
                 data-testid="schedule-scroll-end"
                 aria-label={t("scrollScheduleToEnd")}
                 onClick={() => scrollByDirection("end")}
-                className="absolute top-1/2 -translate-y-1/2 end-1 z-10 p-1 bg-secondary text-secondary-foreground hover:bg-secondary/80 rounded-control shadow-sm transition-colors border border-input inline-flex items-center justify-center"
+                className="schedule-arrow-end absolute top-1/2 -translate-y-1/2 end-1 z-10 p-1 bg-secondary text-secondary-foreground hover:bg-secondary/80 rounded-control shadow-sm transition-colors border border-input inline-flex items-center justify-center"
               >
                 <EndChevron size={20} strokeWidth={2.5} />
               </button>

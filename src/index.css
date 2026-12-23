@@ -471,6 +471,35 @@ input.pos-name[data-inline-rename] {
   margin-top: calc(0.5rem + 1px);
 }
 
+/* The row's scroll arrows (30px) stand beside the cards, not on them.
+   End: in the roster box's own padding, 4px from the box's edge. What does not fit there covers the
+   cards: 5px, or 17px in the compact layout, whose padding is narrower. At the row's middle, but
+   never closer than 8px above "find a schedule" (32px, at the row's bottom). */
+[data-layout] .schedule-arrow-end {
+  inset-inline-end: -25px;
+  top: min(50%, 100% - 55px);
+}
+
+[data-layout="a"] .schedule-arrow-end {
+  inset-inline-end: -13px;
+}
+
+/* Start: in the "+" column, on the "+" button's axis (the column's 1rem margin, then its 32px), at
+   the row's middle but never closer than 8px under the "+". */
+[data-layout] .schedule-add + * > .schedule-arrow-start {
+  inset-inline-start: -47px;
+  top: max(50%, 62px);
+}
+
+/* Start, without the "+" column: 4px from the box's edge, like the end one. */
+[data-layout] .schedule-arrow-start {
+  inset-inline-start: -13px;
+}
+
+[data-layout="a"] .schedule-arrow-start {
+  inset-inline-start: -9px;
+}
+
 /* Current layouts: what is inside the roster box starts on the line its tab starts on (the box's own
    1rem padding), so the toolbar, the totals line, the "+" and the cards share one start line. The
    "+" then has 1rem on both sides: the box's padding before it, its own me-4 after it. */
@@ -485,10 +514,12 @@ input.pos-name[data-inline-rename] {
 }
 
 /* A shift card that is taller than the roster's area scrolls inside itself. Rows settle on a row
-   boundary, so the first visible row is never half hidden under the card's time header. */
+   boundary, so the first visible row is never half hidden under the card's time header.
+   Only the vertical scroll stays inside the card: a sideways scroll over a card's rows must reach
+   the row of cards, so the horizontal axis is left to chain. */
 [data-layout] .schedule-scroll .m-shift-block > .overflow-y-auto {
   scroll-snap-type: y proximity;
-  overscroll-behavior: contain;
+  overscroll-behavior-y: contain;
 }
 
 [data-layout] .schedule-scroll .m-shift-block .row {

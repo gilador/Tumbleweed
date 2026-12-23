@@ -4,7 +4,7 @@ import { join } from "path";
 const read = (...p: string[]) => readFileSync(join(__dirname, "..", "..", ...p), "utf8");
 const component = read("chat", "TwinkleSparkles.tsx");
 const chatPanel = read("chat", "ChatPanel.tsx");
-const tabBar = read("components", "mobile", "MobileTabBar.tsx");
+const peek = read("components", "mobile", "AssistantPeek.tsx");
 const css = read("index.css");
 
 describe("TwinkleSparkles", () => {
@@ -17,14 +17,14 @@ describe("TwinkleSparkles", () => {
     expect(icon).toContain("twinkle-star-${i + 1}");
   });
 
-  it("is used by the chat header icon and the phone tab bar", () => {
+  it("is used by the chat header icon and the phone's assistant strip", () => {
     expect(chatPanel).toContain("<TwinkleSparkles");
     expect(chatPanel).toContain('data-testid="chat-model-icon-plain"');
-    expect(tabBar).toMatch(/<IconAi\s+size=\{22\}\s+stroke=\{2\}/);
+    expect(peek).toMatch(/<IconAi\s+size=\{22\}\s+stroke=\{2\}/);
     // the glow sits on the letters, not on the wrapper that also holds the twinkling stars
-    expect(tabBar).toContain('<span className="relative inline-flex" data-testid="tab-assistant-icon">');
-    expect(tabBar).toContain("<TwinkleExtraStars size={22} />");
-    expect(tabBar).not.toContain("<TwinkleSparkles");
+    expect(peek).toContain('<span className="relative inline-flex flex-none text-foreground" data-testid="tab-assistant-icon">');
+    expect(peek).toContain("<TwinkleExtraStars size={22} />");
+    expect(peek).not.toContain("<TwinkleSparkles");
   });
 
   it("TwinkleExtraStars draws two separate svgs with their own classes", () => {
@@ -68,6 +68,6 @@ describe("TwinkleSparkles", () => {
   });
 
   it("no longer uses the old whole-icon class", () => {
-    for (const src of [chatPanel, tabBar, css]) expect(src).not.toContain("twinkle-icon");
+    for (const src of [chatPanel, peek, css]) expect(src).not.toContain("twinkle-icon");
   });
 });

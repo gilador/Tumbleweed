@@ -1,6 +1,6 @@
 import { IconAlertTriangle, IconLoader2 } from "@tabler/icons-react";
 import { Check } from "lucide-react";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/elements/button";
 import { Input } from "@/components/elements/input";
@@ -375,6 +375,7 @@ export default function ChatPanel({
   variant = "drawer",
   framed = true,
   showTitle = true,
+  belowTitle,
 }: {
   open?: boolean;
   onClose?: () => void;
@@ -383,6 +384,8 @@ export default function ChatPanel({
   framed?: boolean;
   /** column only: false drops the panel's own heading when the host (e.g. the phone drawer) shows it. */
   showTitle?: boolean;
+  /** column only: the host's own block between the heading and the messages. */
+  belowTitle?: ReactNode;
 }) {
   const { t, i18n } = useTranslation();
   const drawer = variant === "drawer";
@@ -474,6 +477,7 @@ export default function ChatPanel({
             )}
           </div>
         )}
+        {belowTitle}
         {columnStatus}
         {diagView}
         {thread}

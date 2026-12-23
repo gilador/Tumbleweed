@@ -18,13 +18,14 @@ const ICON_BUTTON =
 
 /**
  * One qualification, in place of the list: rename, delete, and who holds it. Shown by the "manage
- * qualifications" dialog and by the pane on the main screen. They keep `action`, because Esc (which they
- * handle) leaves the action first.
+ * qualifications" dialog, by the pane on the main screen and by the phone's tab. They keep `action`,
+ * because Esc (which they handle) leaves the action first.
  *
  * - `left`: the action just left with the keyboard; its button takes the focus back
  * - `onFinish(action, focusBack)`: the action is over
  * - `onBack`: to the list
  * - `narrow`: in the pane: no dialog around it, and everything under the name scrolls as one
+ * - `tab`: in the phone's tab: no dialog around it, so the name is the screen's title and no "done" button
  */
 export function QualificationPage({
   qualification,
@@ -34,6 +35,7 @@ export function QualificationPage({
   onFinish,
   onBack,
   narrow = false,
+  tab = false,
 }: {
   qualification: Qualification;
   action: PageAction | null;
@@ -42,6 +44,7 @@ export function QualificationPage({
   onFinish: (action: PageAction, focusBack: boolean) => void;
   onBack: () => void;
   narrow?: boolean;
+  tab?: boolean;
 }) {
   const { t } = useTranslation();
   const { usageOf, remove } = useQualifications();
@@ -49,7 +52,8 @@ export function QualificationPage({
   const { people, requiredBy, preferredBy } = usageOf(id);
   const posts = requiredBy + preferredBy;
   const questionId = useId();
-  const Title = narrow ? PaneTitle : DialogTitle;
+  const Title = narrow ? PaneTitle : tab ? TabTitle : DialogTitle;
+  const iconButton = cn(ICON_BUTTON, tab && "h-11 w-11");
 
   // The trash stays in place while it asks, so autoFocus (which the pencil uses) would not run again.
   const trashRef = useRef<HTMLButtonElement>(null);
@@ -95,7 +99,9 @@ export function QualificationPage({
     <div
       className={cn(
         "flex min-h-[32px] items-start gap-1",
-        narrow ? "flex-none gap-0" : "-mt-4 [@media(hover:none)]:-mt-[22px] [@media(hover:none)]:min-h-[44px]"
+        narrow && "flex-none gap-0",
+        tab && "min-h-[44px]",
+        !narrow && !tab && "-mt-4 [@media(hover:none)]:-mt-[22px] [@media(hover:none)]:min-h-[44px]"
       )}
     >
       <button
@@ -105,7 +111,7 @@ export function QualificationPage({
         aria-label={t("qualificationsBackToList")}
         title={t("qualificationsBackToList")}
         onClick={onBack}
-        className={cn(ICON_BUTTON, "-ms-1.5 text-foreground [@media(hover:none)]:-ms-3")}
+        className={cn(iconButton, "-ms-1.5 text-foreground [@media(hover:none)]:-ms-3", tab && "-ms-3")}
       >
         <IconArrowLeft size={narrow ? 18 : 20} aria-hidden="true" className="icon-flip" />
       </button>
@@ -125,7 +131,7 @@ export function QualificationPage({
             aria-label={t("qualificationRename", { name })}
             title={t("qualificationRename", { name })}
             onClick={() => onStart("rename")}
-            className={ICON_BUTTON}
+            className={iconButton}
           >
             <IconPencil size={16} aria-hidden="true" />
           </button>
@@ -138,7 +144,13 @@ export function QualificationPage({
         title={t("qualificationDelete", { name })}
         onClick={() => onStart("delete")}
         // the margin keeps it clear of the dialog's X
-        className={cn(ICON_BUTTON, "ms-auto", narrow ? "-me-1.5" : "me-7 [@media(hover:none)]:me-6")}
+        className={cn(
+          iconButton,
+          "ms-auto",
+          narrow && "-me-1.5",
+          tab && "-me-3",
+          !narrow && !tab && "me-7 [@media(hover:none)]:me-6"
+        )}
       >
         <IconTrash size={16} aria-hidden="true" />
       </button>
@@ -164,19 +176,29 @@ export function QualificationPage({
   return (
     <div
       data-testid={`qualification-page-${id}`}
-      className="flex min-h-0 flex-col gap-4 animate-fade-in motion-reduce:animate-none"
+      className={cn(
+        "flex min-h-0 flex-col gap-4 animate-fade-in motion-reduce:animate-none",
+        // a phone on its side: the tab scrolls before the checklist gets too short to use
+        tab && "min-h-[18rem] flex-1"
+      )}
     >
       <div className="flex-none">
         {header}
-        <DialogDescription className="mt-1.5" {...usage} />
+        {tab ? (
+          <p className="text-sm text-muted-foreground" {...usage} />
+        ) : (
+          <DialogDescription className="mt-1.5" {...usage} />
+        )}
       </div>
       {question}
       <StaffChecklist qualification={qualification} />
-      <div className="flex flex-none justify-start">
-        <Button variant="outline" size="sm" onClick={onBack}>
-          {t("qualificationDone")}
-        </Button>
-      </div>
+      {!tab && (
+        <div className="flex flex-none justify-start">
+          <Button variant="outline" size="sm" onClick={onBack}>
+            {t("qualificationDone")}
+          </Button>
+        </div>
+      )}
     </div>
   );
 }
@@ -184,6 +206,11 @@ export function QualificationPage({
 /** The name as a heading where there is no dialog to be the title of. */
 function PaneTitle({ className, ...props }: React.HTMLAttributes<HTMLHeadingElement>) {
   return <h3 className={cn("text-sm font-semibold", className)} {...props} />;
+}
+
+/** The same on the phone's tab, where the page is the screen: the size of the other tabs' titles. */
+function TabTitle({ className, ...props }: React.HTMLAttributes<HTMLHeadingElement>) {
+  return <h1 className={cn("text-lg font-bold", className)} {...props} />;
 }
 
 /** Enter saves (or says what is wrong); leaving the field saves a good name and drops a bad one. Esc: the host. */

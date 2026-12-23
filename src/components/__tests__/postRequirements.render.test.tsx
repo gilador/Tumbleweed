@@ -77,9 +77,9 @@ beforeAll(() => {
 afterAll(() => jest.restoreAllMocks());
 
 describe("position view", () => {
-  it("chips after the name and its buttons, required first", () => {
+  it("chips right after the name, required first, and the rename pencil after them", () => {
     const html = position(deliveries);
-    const at = ["משלוחים</span>", `rename-post-${deliveries.id}`, `requirements-post-${deliveries.id}`, ">נהג<", ">עזרה ראשונה<"].map(
+    const at = ["משלוחים</span>", `requirements-post-${deliveries.id}`, ">נהג<", ">עזרה ראשונה<", `rename-post-${deliveries.id}`].map(
       (part) => html.indexOf(part)
     );
     expect(at).not.toContain(-1);

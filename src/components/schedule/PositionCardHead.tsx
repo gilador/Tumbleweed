@@ -194,6 +194,19 @@ export function PositionCardHead({
           >
             {name}
           </span>
+          </div>
+          {renamePencil && !inPostsMulti ? (
+            <RequirementsButton
+              postId={postId}
+              name={name}
+              requirements={requirements}
+              source="position-card"
+              className={showChips ? undefined : "-ms-2.5"}
+            />
+          ) : (
+            <RequirementChips requirements={requirements} className="flex-wrap" />
+          )}
+          {/* after the requirements, so they sit right next to the name; the pencil shows on hover */}
           {renamePencil && !inPostsMulti && (
             <button
               type="button"
@@ -209,18 +222,6 @@ export function PositionCardHead({
             >
               <IconPencil size={14} />
             </button>
-          )}
-          </div>
-          {renamePencil && !inPostsMulti ? (
-            <RequirementsButton
-              postId={postId}
-              name={name}
-              requirements={requirements}
-              source="position-card"
-              className={showChips ? undefined : "-ms-2.5"}
-            />
-          ) : (
-            <RequirementChips requirements={requirements} className="flex-wrap" />
           )}
         </div>
       )}

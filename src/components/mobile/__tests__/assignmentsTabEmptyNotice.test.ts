@@ -25,7 +25,7 @@ describe("AssignmentsTab setup checklist", () => {
   it("renders the checklist under !setupDone && !hasAnyAssignments", () => {
     const i = src.indexOf("{!setupDone && !hasAnyAssignments && (");
     expect(i).toBeGreaterThan(-1);
-    const block = src.slice(i, i + 4500);
+    const block = src.slice(i, src.indexOf("</section>", i));
     expect(block).toContain('data-testid="setup-checklist"');
     expect(block).toContain('aria-labelledby="setup-title"');
     expect(block).toContain("rounded-lg bg-muted");
@@ -37,22 +37,24 @@ describe("AssignmentsTab setup checklist", () => {
     expect(block).toContain('t("emptyAssignmentsHint")');
   });
 
-  it("steps are list items (not buttons); exactly one setup-next button", () => {
+  it("steps are list items (not buttons); one setup-next button and one setup-skip", () => {
     const i = src.indexOf('data-testid="setup-checklist"');
     const block = src.slice(i, src.indexOf("</section>", i));
     expect(block).toMatch(/<li[^>]*\n?[^>]*data-testid=\{`setup-step-\$\{step\.id\}`\}/);
     expect(block).not.toMatch(/<button[^>]*setup-step-/);
-    expect((block.match(/<button/g) ?? []).length).toBe(1);
+    expect((block.match(/<button/g) ?? []).length).toBe(2);
     expect((block.match(/data-testid="setup-next"/g) ?? []).length).toBe(1);
+    expect((block.match(/data-testid="setup-skip"/g) ?? []).length).toBe(1);
     expect(block).toContain("rounded-control");
   });
 
-  it("defines the three steps and the button's targets", () => {
-    for (const id of ["posts", "staff", "assign"]) {
+  it("defines the four steps and the button's targets", () => {
+    for (const id of ["posts", "staff", "qualifications", "assign"]) {
       expect(src).toContain(`id: "${id}"`);
     }
     expect(src).toContain('onGoToTab?.("settings")');
     expect(src).toContain('onGoToTab?.("staff")');
+    expect(src).toContain('onGoToTab?.("qualifications")');
     expect(src).toContain('t("setupAddPosts")');
     expect(src).toContain('t("setupAddStaff")');
     // last step: no card button (the floating button carries the action)
@@ -63,10 +65,10 @@ describe("AssignmentsTab setup checklist", () => {
     // the pill's label follows its one state (findScheduleButtonState)
     expect(src).toContain("state={findScheduleButtonState(runView, isOptimizeDisabled, isAlreadyOptimized)}");
     expect(src).not.toContain("IconWand");
-    expect(src).toContain('onGoToTab?: (tab: "settings" | "staff") => void');
+    expect(src).toContain('onGoToTab?: (tab: "settings" | "staff" | "qualifications") => void');
   });
 
-  it("step 3 is offered only when the roster can be covered", () => {
+  it("the assign step is offered only when the roster can be covered", () => {
     expect(src).toContain("const canCover = canCoverRoster(");
     // covered: enough people, and enough qualified ones for the same (lightest) arrangement
     expect(src).toContain("const qualificationGap = gapFor(days);");
@@ -91,7 +93,7 @@ describe("AssignmentsTab setup checklist", () => {
     const he = loadLocale("he");
     const en = loadLocale("en");
     for (const l of [he, en]) {
-      for (const k of ["setupTitle", "setupAddPosts", "setupAddStaff", "setupStepDone", "setupProgress", "setupAssignShort", "emptyAssignmentsHint", "findSchedule", "tabNeedsSetup"]) {
+      for (const k of ["setupTitle", "setupAddPosts", "setupAddStaff", "setupStepDone", "setupProgress", "setupAssignShort", "setupOptional", "setupSkip", "setupStepSkipped", "setupAddQualifications", "setupQualificationsHint", "emptyAssignmentsHint", "findSchedule", "tabNeedsSetup"]) {
         expect(typeof l[k]).toBe("string");
       }
       for (const k of [

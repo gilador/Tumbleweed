@@ -8,12 +8,12 @@ const staff = readFileSync(resolve(__dirname, "../StaffTab.tsx"), "utf-8");
 const en = JSON.parse(readFileSync(resolve(__dirname, "../../../locales/en.json"), "utf-8"));
 const he = JSON.parse(readFileSync(resolve(__dirname, "../../../locales/he.json"), "utf-8"));
 
-const FAB_CLASS = /className="(fixed bottom-20 end-4 [^"]*)"/;
+const FAB_CLASS = /className="(fixed bottom-\[calc\(120px\+env\(safe-area-inset-bottom,0px\)\)\] end-4 [^"]*)"/;
 
 describe("SettingsTab add-post FAB", () => {
   it("renders the FAB wired to onAddPost with an accessible name", () => {
     expect(settings).toContain('data-testid="posts-add-fab"');
-    expect(settings).toContain("fixed bottom-20 end-4 w-14 h-14");
+    expect(settings).toContain("fixed bottom-[calc(120px+env(safe-area-inset-bottom,0px))] end-4 w-14 h-14");
     expect(settings).toContain("onClick={onAddPost}");
     expect(settings).toContain('aria-label={t("addPost")}');
   });

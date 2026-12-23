@@ -69,7 +69,7 @@ export type CoreEventMap = {
     kind: "staff" | "posts";
     action: "select" | "assign-worker" | "rename" | "delete" | "copy-name" | "qualifications" | "requirements";
   };
-  "qualifications-manage-open": { source: "staff-header" | "picker" | "requirements" | "strip" };
+  "qualifications-manage-open": { source: "staff-header" | "picker" | "requirements" | "strip" | "setup" };
   "qualification-add": { totalAfter: number };
   "qualification-rename": Record<string, never>;
   /** How many people held it, and how many posts (of all rosters) required or preferred it. */

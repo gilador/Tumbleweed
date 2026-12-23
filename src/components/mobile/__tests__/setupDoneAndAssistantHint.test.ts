@@ -50,8 +50,9 @@ describe("assistant hint", () => {
     expect(block).toContain('t("assistantHint")');
   });
 
-  it("the shell passes the same open handler as the tab bar", () => {
+  it("the shell passes the same open handler as to the strip above the tab bar", () => {
     expect(shell).toContain("onOpenAssistant={handleOpenAssistant}");
+    expect(shell).toContain("onOpen={handleOpenAssistant}");
     expect(shell).toContain("setupDone={setupDone}");
   });
 

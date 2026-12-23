@@ -16,7 +16,6 @@ jest.mock("../../../hooks/useBackToClose", () => ({ useBackToClose: jest.fn() })
 
 import type { Constraint } from "../../../models";
 import { useBackToClose } from "../../../hooks/useBackToClose";
-import { trackEvent } from "../../../lib/analytics";
 import { manageQualificationsOpenState } from "../../../hooks/useManageQualificationsDialog";
 import { shiftState, type ShiftState } from "../../../stores/shiftStore";
 import { getAtom, mount, setAtoms, textOf, type Node } from "../../qualifications/__fixtures__/mount";
@@ -67,7 +66,7 @@ describe("staff tab", () => {
     expect(nameOf("u3").props.className).toContain("flex-col");
   });
 
-  it.each([0, 4])("with %i staff, the header's button opens the team's list", (count) => {
+  it.each([0, 4])("with %i staff, the header has no button for the team's list: it is a tab of its own", (count) => {
     setAtoms((set) => set(shiftState, team()));
     const ui = mount(
       <StaffTab
@@ -79,12 +78,8 @@ describe("staff tab", () => {
       />
     );
     expect(ui.has("staff-sort")).toBe(count > 0);
-    const door = ui.get("staff-manage-qualifications");
-    expect(door.props).toMatchObject({ "aria-label": "ניהול הסמכות", title: "ניהול הסמכות" });
-    expect(door.props.className).toContain("min-h-[44px] min-w-[44px]");
-    ui.click(door);
-    expect(getAtom(manageQualificationsOpenState)).toBe(true);
-    expect(trackEvent).toHaveBeenLastCalledWith("qualifications-manage-open", { source: "staff-header" });
+    expect(ui.has("staff-manage-qualifications")).toBe(false);
+    expect(ui.all((n) => n.props["aria-label"] === "ניהול הסמכות")).toEqual([]);
   });
 
   it("a row without qualifications is exactly as before", () => {

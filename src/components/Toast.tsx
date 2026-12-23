@@ -226,11 +226,11 @@ export function ToastManager({ toasts, onRemoveToast, anchor, aboveFab, pinned }
   // Container (phone) mode sits above the tab bar and stops 8px short of the round "+" button on the
   // other tabs (16px inset + 56px button + 8px gap = end-20). On the tab with the floating pill, the stack is lifted
   // instead so it never depends on the pill's width: its bottom edge is 8px above the pill's top edge
-  // (pill: bottom 80px + height 48px = 128px; + 8px = bottom-[136px]) and it uses the full width.
+  // (pill: bottom 120px + height 48px = 168px; + 8px = 176px, above the safe area) and it uses the full width.
   const position =
     anchor === "container"
       ? aboveFab
-        ? "fixed start-4 end-4 bottom-[136px]"
+        ? "fixed start-4 end-4 bottom-[calc(176px+env(safe-area-inset-bottom,0px))]"
         : "absolute start-4 end-20 bottom-4"
       : "fixed bottom-4 left-1/2 -translate-x-1/2";
   // One wrapper stacks all toasts: newest last (closest to the anchor), older ones above with an 8px gap.

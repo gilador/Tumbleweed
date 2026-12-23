@@ -11,6 +11,7 @@ describe("Toast above the mobile tab bar", () => {
   it("MobileShell renders ToastManager with anchor=container before the tab bar", () => {
     const toastIdx = shell.indexOf('<ToastManager toasts={toasts} onRemoveToast={removeToast} anchor="container"');
     expect(toastIdx).toBeGreaterThan(-1);
+    expect(toastIdx).toBeLessThan(shell.indexOf("<AssistantPeek"));
     expect(toastIdx).toBeLessThan(shell.indexOf("<MobileTabBar"));
   });
 
@@ -20,8 +21,8 @@ describe("Toast above the mobile tab bar", () => {
   });
 
   it("on the assignments tab the toast is lifted 8px above the find-schedule pill, full width", () => {
-    // pill: bottom-20 (80px) + h-12 (48px) = 128px; + 8px gap = 136px. Independent of the pill's width.
-    expect(toast).toContain('"fixed start-4 end-4 bottom-[136px]"');
+    // pill: 120px + h-12 (48px) = 168px; + 8px gap = 176px. Independent of the pill's width.
+    expect(toast).toContain('"fixed start-4 end-4 bottom-[calc(176px+env(safe-area-inset-bottom,0px))]"');
     expect(toast).toContain("aboveFab");
     expect(shell).toContain('aboveFab={route.screen === "assignments"}');
   });
