@@ -116,7 +116,7 @@
   .hero { position: relative; overflow: clip; padding-block: clamp(1.5rem, 3.4vw, 3rem) 0; }
   .intro { display: grid; grid-template-columns: minmax(0, 8fr) minmax(0, 5fr); column-gap: clamp(1.5rem, 3vw, 3rem); align-items: end; }
   .tag { display: inline-flex; padding: .45rem 1rem; border-radius: 99rem; background: #eeecff; color: var(--indigo-deep); font-weight: 500; font-size: 1rem; line-height: 1.4; }
-  h1 { font-size: clamp(2.6rem, 5.5vw, 5rem); margin-block: 1.2rem 0; line-height: 1.04; }
+  h1 { font-size: clamp(2.6rem, 4.5vw, 4.05rem); margin-block: 1.2rem 0; line-height: 1.04; }
   .press {
     display: inline-block; padding: .06em .34em .1em; margin-block-start: .1em; margin-inline-start: -.06em;
     border-radius: 99rem; background: var(--green); color: var(--white);
@@ -250,25 +250,6 @@
   .hooks li:nth-child(2) a { background: var(--mint); }
   .hooks li:nth-child(3) a { background: var(--lavender); }
 
-  /* By hand, or one sentence */
-  .band { padding-block-start: clamp(5rem, 9vw, 8rem); }
-  .band h2 { margin-block-end: clamp(1.75rem, 3.4vw, 3rem); }
-  .ways { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: clamp(1.5rem, 4vw, 4rem); align-items: stretch; }
-  .ways h3 { font-size: 1.5rem; line-height: 1.2; letter-spacing: -.02em; }
-  .hand { display: flex; flex-direction: column; padding-block: clamp(.5rem, 2vw, 2rem); }
-  .hand ol { flex: 1; display: flex; flex-direction: column; margin-block-start: 1rem; }
-  .hand li { flex: 1; display: flex; align-items: center; gap: 1rem; min-block-size: 3.5rem; border-block-start: 1px solid var(--line); font: 500 1.2rem/1.3 var(--head); }
-  .hand .num { flex: none; }
-  .hand .hit .num { background: var(--pink); }
-  .say { display: flex; flex-direction: column; align-items: flex-start; gap: 1.5rem; padding: clamp(1.5rem, 3.6vw, 3.25rem); border-radius: var(--radius); background: var(--pink); }
-  .quote { margin-block: auto; padding: 1.1rem 1.6rem 1.2rem; border-radius: 2rem; border-end-start-radius: .4rem; background: var(--ink); color: var(--white); font: 700 clamp(1.7rem, 3.5vw, 3.1rem)/1.16 var(--head); letter-spacing: -.025em; text-wrap: balance; }
-  [lang="he"] .quote { letter-spacing: 0; line-height: 1.25; }
-  .covers { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; font-weight: 500; }
-  .covers ul { display: flex; flex-wrap: wrap; gap: .5rem; }
-  .covers li { display: flex; align-items: center; gap: .5rem; padding: .45rem 1rem .45rem .8rem; border-radius: 99rem; background: var(--white); line-height: 1.35; }
-  .covers .icon { color: var(--green); stroke-width: 3; }
-  .say .note { margin: 0; }
-
   /* Why */
   .why { padding-block: clamp(5rem, 9vw, 8.5rem) clamp(4.5rem, 8vw, 8rem); }
   .why h2 { max-width: 16ch; margin-block-end: clamp(2rem, 4vw, 3.5rem); }
@@ -305,8 +286,8 @@
   .talk { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 1.25rem; align-items: center; padding-block: 2.5rem; padding-inline-end: var(--pad); }
   .talk .phone { --bezel: 10px; grid-column: 2; grid-row: 1 / span 2; inline-size: 18.5rem; }
   .said { justify-self: end; padding: .85rem 1.25rem; font: 600 1.2rem/1.3 var(--head); border-radius: 1.5rem; box-shadow: 0 14px 30px -10px rgb(11 16 51 / .45); }
-  .said-en { align-self: end; background: var(--indigo); color: var(--white); }
-  .said-he { align-self: start; margin-block-start: .9rem; background: var(--white); color: var(--ink); }
+  .said-first { align-self: end; background: var(--indigo); color: var(--white); }
+  .said-second { align-self: start; margin-block-start: .9rem; background: var(--white); color: var(--ink); }
   .caret { display: inline-block; inline-size: 3px; block-size: 1.05em; margin-inline-start: 3px; vertical-align: -.16em; background: currentColor; animation: blink 1.1s steps(2, jump-none) infinite; }
   @keyframes blink { to { opacity: 0; } }
 
@@ -424,15 +405,13 @@
   @media (max-width: 1040px) {
     .links { display: none; }
     .intro { grid-template-columns: minmax(0, 1fr); row-gap: 1.25rem; }
-    .hero h1 { font-size: clamp(2.6rem, 8vw, 5rem); }
+    .hero h1 { font-size: clamp(2.6rem, 7.6vw, 5rem); }
     .story li:not([aria-current]) { padding: .4rem; }
     .story li:not([aria-current]) b { display: none; }
     .hooks .down { display: none; }
     .privacy { grid-template-columns: minmax(0, 1fr); }
     .privacy .copy { padding-inline-end: var(--pad); padding-block-end: 0; }
     .vault { padding-block-start: 3.25rem; }
-    .ways { grid-template-columns: minmax(0, 1fr); }
-    .hand { padding-block: 0; }
     .ai { grid-template-columns: minmax(0, 1fr); }
     .ai .copy { padding-block-end: 0; }
     .talk { justify-content: center; grid-template-columns: auto auto; padding-inline: var(--pad); }
@@ -452,7 +431,7 @@
     .brand { font-size: 1.2rem; }
     .nav:not(.scrolled) .pill, .nav.scrolled .brand span, .nav-alpha { display: none; }
     .tag { font-size: .9375rem; }
-    .hero h1 { margin-block: 1.1rem 0; font-size: clamp(2.1rem, 9.5vw, 4rem); }
+    .hero h1 { margin-block: 1.1rem 0; font-size: clamp(1.5rem, 7.7vw, 4rem); }
     .press { min-block-size: 2.75rem; }
     .actions { margin-block-start: 1.6rem; }
     .actions .pill { inline-size: 100%; }
@@ -478,7 +457,7 @@
     .seal.offline { inset-inline-end: 1rem; font-size: .95rem; }
     .talk { justify-content: stretch; grid-template-columns: minmax(0, 1fr); padding: 1.75rem var(--pad) var(--pad); }
     .talk .phone { --bezel: 9px; grid-column: 1; grid-row: auto; justify-self: center; inline-size: min(18rem, 100%); margin-block-start: 1.5rem; }
-    .said-en { justify-self: start; }
+    .said-first { justify-self: start; }
     .week { margin-inline: 1rem; }
     .week .app { border-radius: 10px; }
     .took { grid-template-columns: minmax(0, 1fr); margin-inline: .5rem; }
@@ -540,7 +519,7 @@
       <div class="intro">
         <div>
         <p class="tag" data-i18n="hero_label">AI roster maker · in your browser · no sign-up</p>
-        <h1 data-i18n="hero_title">Your weekly roster. <button type="button" class="press">In your own words</button></h1>
+        <h1 data-i18n="hero_title">Stop losing hours to the weekly roster <button type="button" class="press">Just say what you need</button></h1>
         </div>
         <div>
         <p class="sub" data-i18n="hero_sub">Type it the way you'd say it, in English or Hebrew, and the assistant sets it up. Then touch up by hand if you like. It all happens inside your browser, with 100% privacy.</p>
@@ -641,35 +620,6 @@
     </div>
   </section>
 
-  <section class="band wrap" id="ways">
-    <h2 data-i18n="b_title">Five steps. Or one sentence</h2>
-    <div class="ways">
-      <div class="hand">
-        <h3 data-i18n="b_hand">By hand</h3>
-        <ol>
-          <li class="hit"><span class="num">1</span><span data-i18n="f1_t">Add a post</span></li>
-          <li class="hit"><span class="num">2</span><span data-i18n="f2_t">Add a teammate</span></li>
-          <li><span class="num">3</span><span data-i18n="f3_t">Say what a post needs</span></li>
-          <li class="hit"><span class="num">4</span><span data-i18n="f4_t">Press Find a schedule</span></li>
-          <li><span class="num">5</span><span data-i18n="f5_t">Share it on WhatsApp</span></li>
-        </ol>
-      </div>
-      <div class="say">
-        <h3 data-i18n="b_say">Or just say it</h3>
-        <p class="quote"><span data-i18n="b_quote">Add a Bar post, add Emma and fill the roster</span><i class="caret"></i></p>
-        <div class="covers">
-          <p data-i18n="b_covers">That covers</p>
-          <ul>
-            <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span data-i18n="b_s1">Add a post</span></li>
-            <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span data-i18n="b_s2">Add a teammate</span></li>
-            <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span data-i18n="b_s4">Find a schedule</span></li>
-          </ul>
-        </div>
-        <p class="note" data-i18n="b_note">Qualifications and sharing stay by hand, a few clicks each</p>
-      </div>
-    </div>
-  </section>
-
   <section class="why wrap" id="why">
     <h2 data-i18n="why_title">Built differently, on purpose</h2>
     <div class="panels">
@@ -686,8 +636,8 @@
           <p class="note" data-i18n="a_note">The model is downloaded once, about 1.1&nbsp;GB</p>
         </div>
         <div class="talk">
-          <p class="said said-en" lang="en" dir="ltr">Emma can't work tomorrow<i class="caret"></i></p>
-          <p class="said said-he" lang="he" dir="rtl">אמה לא יכולה מחר</p>
+          <p class="said said-first" lang="en" dir="ltr"><span data-i18n="a_say1">Emma can't work tomorrow</span><i class="caret"></i></p>
+          <p class="said said-second" lang="he" dir="rtl" data-i18n="a_say2">נועה לא יכולה מחר</p>
           <div class="phone" dir="ltr"><img src="shots/phone-assistant.png" data-file="phone-assistant.png" width="1236" height="2517" loading="lazy" data-i18n-alt="alt_assistant" alt="The assistant open in the app on a phone"></div>
         </div>
       </article>
@@ -750,7 +700,7 @@
   <section class="numbers wrap" id="numbers">
     <h2 data-i18n="n_title">Measured, not promised</h2>
     <div class="figures">
-      <div><strong data-i18n="n1_big">87%</strong><p data-i18n="n1_t">of 1,314 test commands understood exactly, in Hebrew and English</p><small data-i18n="n1_d">Our own tests of the model the app ships. Hebrew 92%, English 85%</small></div>
+      <div><strong data-i18n="n1_big">87%</strong><p data-i18n="n1_t">of commands understood exactly. Tested on 1,314 commands, in Hebrew and English</p><small data-i18n="n1_d">Our own tests of the model the app ships. Hebrew 92%, English 85%</small></div>
       <div><strong data-i18n="n2_big">~2 s</strong><p data-i18n="n2_t">to schedule a week for 40 people and 15 posts, the first time</p><small data-i18n="n2_d">About half a second on later visits and after changes. Timed from the click to the filled roster. A phone or an older laptop will take longer</small></div>
     </div>
   </section>
@@ -981,7 +931,7 @@
       nav_film: "Step by step",
       nav_cta: "Open the app",
       hero_label: "AI roster maker · in your browser · no sign-up",
-      hero_title: "Your weekly roster. {In your own words}",
+      hero_title: "Stop losing hours to the weekly roster {Just say what you need}",
       hero_sub: "Type it the way you'd say it, in English or Hebrew, and the assistant sets it up. Then touch up by hand if you like. It all happens inside your browser, with 100% privacy.",
       hero_cta: "Make my roster",
       hero_cta2: "See it step by step",
@@ -994,18 +944,9 @@
       h2_t: "Touch up by hand",
       h3_t: "Ask again",
       h4_t: "Share it on WhatsApp",
-      b_title: "Five steps. Or one sentence",
-      b_hand: "By hand",
-      b_say: "Or just say it",
-      b_quote: "Add a Bar post, add Emma and fill the roster",
-      b_covers: "That covers",
-      b_s1: "Add a post",
-      b_s2: "Add a teammate",
-      b_s4: "Find a schedule",
-      b_note: "Qualifications and sharing stay by hand, a few clicks each",
       n_title: "Measured, not promised",
       n1_big: "87%",
-      n1_t: "of 1,314 test commands understood exactly, in Hebrew and English",
+      n1_t: "of commands understood exactly. Tested on 1,314 commands, in Hebrew and English",
       n1_d: "Our own tests of the model the app ships. Hebrew 92%, English 85%",
       n2_big: "~2 s",
       n2_t: "to schedule a week for 40 people and 15 posts, the first time",
@@ -1039,6 +980,8 @@
       a_text: "It has one job: turning a sentence like \"Emma can't work tomorrow\" into a roster change. It was trained for rosters, in Hebrew and English. It runs inside your browser, so what you type is not sent to any server.",
       a_f1: "English + Hebrew",
       a_f2: "No cloud AI",
+      a_say1: "Emma can't work tomorrow",
+      a_say2: "נועה לא יכולה מחר",
       a_note: "The model is downloaded once, about 1.1\u00a0GB",
       s_eyebrow: "03 · Speed",
       s_title: "A schedule in seconds",
@@ -1085,7 +1028,7 @@
       nav_film: "צעד אחר צעד",
       nav_cta: "פתיחת האפליקציה",
       hero_label: "סידור עבודה עם AI · רץ בדפדפן · בלי הרשמה",
-      hero_title: "סידור העבודה השבועי. {בשפה חופשית}",
+      hero_title: "מספיק לבזבז שעות על סידור העבודה {פשוט כותבים מה צריך}",
       hero_sub: "כותבים כמו שמדברים, בעברית או באנגלית, והעוזר מסדר. אחר כך אפשר לדייק ביד. וכל זה קורה בתוך הדפדפן תוך 100% שמירה על הפרטיות.",
       hero_cta: "ליצירת סידור",
       hero_cta2: "לראות צעד אחר צעד",
@@ -1098,18 +1041,9 @@
       h2_t: "מדייקים ביד",
       h3_t: "מבקשים שוב",
       h4_t: "משתפים בווטסאפ",
-      b_title: "חמישה צעדים. או משפט אחד",
-      b_hand: "ביד",
-      b_say: "או פשוט כותבים",
-      b_quote: "תוסיף עמדת בר ואת אמה לצוות ותמצא סידור",
-      b_covers: "זה כולל",
-      b_s1: "הוספת עמדה",
-      b_s2: "הוספת איש צוות",
-      b_s4: "מציאת סידור",
-      b_note: "הסמכות ושיתוף עושים ביד, בכמה לחיצות",
       n_title: "מדדנו, לא ניחשנו",
       n1_big: "87%",
-      n1_t: "מתוך 1,314 פקודות בדיקה הובנו במדויק, בעברית ובאנגלית",
+      n1_t: "מהפקודות מובנות במדויק. נבדק על 1,314 פקודות, בעברית ובאנגלית",
       n1_d: "הבדיקות שלנו, על המודל שמגיע עם האפליקציה. עברית 92%, אנגלית 85%",
       n2_big: "כ-2 שנ׳",
       n2_t: "למציאת סידור של שבוע ל-40 אנשים ו-15 עמדות, בפעם הראשונה",
@@ -1121,13 +1055,13 @@
       g_msg: "סידור: Corner Bistro",
       g_ok: "קיבלתי",
       s_big: "15 עמדות, 40 אנשים, שבוע שלם",
-      s_took: "486 אלפיות שנייה",
+      s_took: "519 אלפיות שנייה",
       s_note: "הזמן שהאפליקציה עצמה דיווחה, אחרי שהפותר כבר נטען פעם אחת. בפעם הראשונה ממש זה לוקח כ-2 שניות",
       g_p1: "איתן",
       g_p2: "אווה",
-      g_p3: "אמה",
+      g_p3: "נועה",
       g_p4: "בן",
-      g_all: "אווה, בן, קלואי, אמה, איתן",
+      g_all: "אווה, בן, קלואי, נועה, איתן",
       chats: [["אווה", "נתראה מחר", "17:40"], ["מטבח", "ההזמנה הגיעה", "16:05"], ["בן", "תודה", "15:20"], ["ספקים", "משלוח ביום ראשון", "12:11"], ["קלואי", "אני בדרך", "11:48"], ["נוח", "סבבה", "09:30"]],
       why_title: "בנוי אחרת, ובכוונה",
       p_eyebrow: "02 · פרטיות",
@@ -1140,9 +1074,11 @@
       p_f3: "הסידור עובד גם בלי אינטרנט",
       a_eyebrow: "01 · העוזר",
       a_title: "מודל חכם ופשוט",
-      a_text: "יש לו תפקיד אחד: להפוך משפט כמו ״אמה לא יכולה מחר״ לשינוי בסידור. הוא אומן במיוחד לסידורי עבודה, בעברית ובאנגלית. הוא רץ בתוך הדפדפן, ולכן מה שכתבתם לא נשלח לשום שרת.",
+      a_text: "יש לו תפקיד אחד: להפוך משפט כמו ״נועה לא יכולה מחר״ לשינוי בסידור. הוא אומן במיוחד לסידורי עבודה, בעברית ובאנגלית. הוא רץ בתוך הדפדפן, ולכן מה שכתבתם לא נשלח לשום שרת.",
       a_f1: "עברית + אנגלית",
       a_f2: "בלי AI בענן",
+      a_say1: "נועה לא יכולה מחר",
+      a_say2: "Noa can't work tomorrow",
       a_note: "המודל יורד פעם אחת, כ-1.1GB",
       s_eyebrow: "03 · מהירות",
       s_title: "מציאת סידור תוך שניות",
@@ -1176,17 +1112,17 @@
       legal_en_note: "המסמך זמין באנגלית בלבד",
       play: "הפעלה",
       pause: "השהיה",
-      alt_hero: "המסך המלא של Tumbleweed במחשב: סידור שבועי עם שם בכל משמרת במטבח, בשירות, באירוח ובבר, כפתור שמציין שהסידור אופטימלי, רשימת הצוות, ההסמכות של אמה, וצ׳אט העוזר עם שלושת המשפטים שבנו את הסידור",
+      alt_hero: "המסך המלא של Tumbleweed במחשב: סידור שבועי עם שם בכל משמרת במטבח, בשירות, באירוח ובבר, כפתור שמציין שהסידור אופטימלי, רשימת הצוות, ההסמכות של נועה, וצ׳אט העוזר עם שלושת המשפטים שבנו את הסידור",
       alt_phone: "צ׳אט קבוצתי בטלפון: הודעה עם קישור לסידור ושתי תגובות",
       alt_dark: "המסך המלא של האפליקציה בערכת הצבעים הכהה, שמור בדפדפן: מטבח, בר ושירות עם שם בכל משמרת, כרטיסי הצוות, הזמינות וההסמכות מתחת, וצ׳אט העוזר בצד",
       alt_assistant: "העוזר פתוח באפליקציה בטלפון",
-      alt_week: "סידור שבועי במסך מלא עם 15 עמדות ושם בכל משמרת, והודעת האפליקציה שהשיבוצים אופטמו בהצלחה (486ms)",
-      alt_film: "מסכים מהאפליקציה, אחד לכל שלב: הוספת עמדת הבר, הוספת אמה כברמנית, דרישת הסמכת ברמן בבר, סידור מלא וחלון השיתוף, ואחריהם איור של הקישור שמגיע לקבוצה במחשב"
+      alt_week: "סידור שבועי במסך מלא עם 15 עמדות ושם בכל משמרת, והודעת האפליקציה שהשיבוצים אופטמו בהצלחה (519ms)",
+      alt_film: "מסכים מהאפליקציה, אחד לכל שלב: הוספת עמדת הבר, הוספת נועה כברמנית, דרישת הסמכת ברמן בבר, סידור מלא וחלון השיתוף, ואחריהם איור של הקישור שמגיע לקבוצה במחשב"
     }
   };
 
   /* How long the runs in the speed panel took, as the app reported */
-  var SOLVE_MS = { en: 477, he: 486 };
+  var SOLVE_MS = { en: 477, he: 519 };
 
   var STORE_KEY = "tumbleweed-landing-lang";
   var lang = "en";
@@ -1214,6 +1150,11 @@
     all("[data-i18n-alt]").forEach(function (el) { el.alt = copy[el.getAttribute("data-i18n-alt")]; });
     all("[data-i18n-label]").forEach(function (el) { el.setAttribute("aria-label", copy[el.getAttribute("data-i18n-label")]); });
     all(".chat, .deskchat").forEach(function (el) { el.dir = document.documentElement.dir; });
+    /* The assistant's two bubbles: the page's language first, the other one second */
+    all(".said").forEach(function (el, i) {
+      el.lang = (lang === "he") === (i === 0) ? "he" : "en";
+      el.dir = el.lang === "he" ? "rtl" : "ltr";
+    });
     listChats();
     all("[data-lang]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-lang") === lang)); });
     updateToggleLabel();
@@ -1221,10 +1162,16 @@
     loadPictures();
   }
 
+  function hashLang() {
+    var id = location.hash.slice(1);
+    return COPY.hasOwnProperty(id) ? id : "";
+  }
+
   all("[data-lang]").forEach(function (b) {
     b.addEventListener("click", function () {
       setLang(b.getAttribute("data-lang"));
       try { localStorage.setItem(STORE_KEY, lang); } catch (e) { /* storage blocked */ }
+      try { history.replaceState(null, "", "#" + lang); } catch (e) { /* history blocked */ }
     });
   });
 
@@ -1391,7 +1338,7 @@
     },
     he: {
       film: {
-        addPost: [1543, 193], addStaff: [1432, 548], rename: [1334, 870], emma: [1432, 656], addQualification: [1108, 550],
+        addPost: [1543, 193], addStaff: [1432, 548], rename: [1334, 870], emma: [1432, 812], addQualification: [1108, 550],
         bartender: [1090, 664], barNeeds: [1450, 193], required: [1244, 273], find: [608, 430],
         share: [600, 57], whatsApp: [950, 612], link: [780, 507]
       },
@@ -1409,8 +1356,8 @@
         ask: [334, 765], send: [40, 809], yesAdd: [361, 319], yesAway: [361, 397], yesFill: [361, 487],
         staffTab: [154, 810], addQualification: [279, 103], bartender: [350, 647], bar: [258, 348], required: [46, 568]
       },
-      say: ["תוסיף עמדת בר ואת אמה לצוות", "אמה לא יכולה מחר", "תמצא סידור"],
-      solve: {"find": [45, 773, 110.2, 32], "toast": [558.8, 846, 322.5, 38]}
+      say: ["תוסיף עמדת בר ואת נועה לצוות", "נועה לא יכולה מחר", "תמצא סידור"],
+      solve: {"find": [45, 773, 110.2, 32], "toast": [560.2, 846, 319.6, 38]}
     }
   };
 
@@ -1769,7 +1716,7 @@
 
   var stored = "en";
   try { stored = localStorage.getItem(STORE_KEY); } catch (e) { /* storage blocked */ }
-  setLang(stored === "he" ? "he" : "en");
+  setLang(hashLang() || (stored === "he" ? "he" : "en"));
   onScroll();
 
   /* ---------- Privacy policy and terms ---------- */
@@ -1801,7 +1748,10 @@
     });
   });
 
-  window.addEventListener("hashchange", function () { openLegal(location.hash.slice(1)); });
+  window.addEventListener("hashchange", function () {
+    if (hashLang()) setLang(hashLang());
+    else openLegal(location.hash.slice(1));
+  });
   openLegal(location.hash.slice(1));
 })();
 </script>
