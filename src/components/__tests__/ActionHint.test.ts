@@ -77,10 +77,15 @@ describe("getActionHint — optimized state", () => {
     expect(r.hint).toEqual({ key: "hintRunOptimizer" });
   });
 
-  it("optimization explicitly failed → hintOverCapacity", () => {
+  it("optimization explicitly failed with enough staff → hintAvailability", () => {
     const r = hint({ isOptimized: false, hasAssignments: false, optimizationFailed: true });
-    expect(r.hint!.key).toBe("hintOverCapacity");
+    expect(r.hint).toEqual({ key: "hintAvailability" });
     expect(r.variant).toBe("warning");
+  });
+
+  it("optimization explicitly failed with too few staff → still hintOverCapacity", () => {
+    const r = hint({ staff: 2, posts: 5, optimizationFailed: true });
+    expect(r.hint!.key).toBe("hintOverCapacity");
   });
 });
 

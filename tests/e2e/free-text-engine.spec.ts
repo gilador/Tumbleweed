@@ -82,11 +82,11 @@ test.describe("free-text engine in the browser", () => {
     // the Vite HMR socket is answered here and never reaches the server, so an edit elsewhere in the
     // tree does not reload the page in the middle of the run
     await page.routeWebSocket(/./, () => undefined);
-    await page.goto(`${BASE}/tumbleweed/`);
+    await page.goto(`${BASE}/app/`);
     // nothing the engine does before this point: the requests that follow are the engine's
     foreign.length = 0;
     const load = await page.evaluate(async () => {
-      await import(/* @vite-ignore */ "/tumbleweed/src/chat/model/engineDevHook.ts");
+      await import(/* @vite-ignore */ "/app/src/chat/model/engineDevHook.ts");
       const ft = (window as any).__freeText;
       if (!ft?.engine) throw new Error("no engine: is VITE_FREE_TEXT_MODEL_URL set?");
       const t0 = performance.now();

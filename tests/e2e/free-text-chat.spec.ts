@@ -319,7 +319,7 @@ test.describe("free-text chat in Model mode on a 7-day roster", () => {
     await page.routeWebSocket(/./, () => undefined);
     await installInitScript(page);
     await seedShiftState(page, seedState());
-    await page.goto(`${BASE}/tumbleweed/`);
+    await page.goto(`${BASE}/app/`);
     await expect(page.getByRole("main")).toBeVisible({ timeout: 15_000 });
     await page.getByRole("button", { name: "Weekly", exact: true }).click();
     await expect(page.getByTestId("weekly-roster-grid")).toBeVisible();

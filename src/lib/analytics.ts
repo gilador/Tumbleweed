@@ -18,7 +18,7 @@ export type CoreEventMap = {
   "live-link-stopped": Record<string, never>;
   "live-link-failed": {
     action: "create" | "publish" | "stop";
-    code: "DRIVE_TOKEN_EXPIRED" | "SHEETS_API_DISABLED" | "NOT_FOUND" | "FAILED";
+    code: "DRIVE_TOKEN_EXPIRED" | "SHEETS_API_DISABLED" | "NOT_FOUND" | "WRONG_ACCOUNT" | "FAILED";
   };
   "schedule-view-mode-changed": { from: "24h" | "7d"; to: "24h" | "7d" };
   "multi-select-start": {

@@ -241,18 +241,22 @@ function DesktopSyncIcon({ size, sync, animating, current, saved }: {
 }) {
   const { t } = useTranslation();
   const { isAuthenticated } = useAuth();
+  const cloudSyncStatus = useContext(CloudSyncContext);
   const triggerSync = useContext(TriggerSyncContext);
   const showDrivePrompt = useContext(ShowDrivePromptContext);
   const recoil = useRecoilValue(shiftState);
   const isOptimized = !!recoil.optimizationSignature;
   const [open, setOpen] = useState(false);
   const now = useNowWhileOpen(open);
+  // The connect prompt has something to say only in these cases; any other failure is retried.
+  const needsConnect =
+    isGoogleAuthAvailable && (!isAuthenticated || cloudSyncStatus === "token-expired" || cloudSyncStatus === "permission-error");
 
   return (
     <Tooltip open={open} onOpenChange={setOpen}>
       <TooltipTrigger asChild>
         <button
-          onClick={() => (isGoogleAuthAvailable && (!isAuthenticated || sync === "drive-error")) ? showDrivePrompt?.() : triggerSync?.()}
+          onClick={() => needsConnect ? showDrivePrompt?.() : triggerSync?.()}
           className="cursor-pointer"
           disabled={animating}
           aria-label={t("syncStatus")}
@@ -265,8 +269,8 @@ function DesktopSyncIcon({ size, sync, animating, current, saved }: {
           <p className="text-xs font-medium mb-1">{t("hintOptimized")}</p>
         )}
         <SyncTimestamps currentChecksum={current} localChecksum={saved} now={now} />
-        {isGoogleAuthAvailable && (!isAuthenticated || sync === "drive-error") && (
-          <p className="text-xs text-primary mt-1">{t("drivePromptConnect")}</p>
+        {(needsConnect || sync === "drive-error") && (
+          <p className="text-xs text-primary mt-1">{t(needsConnect ? "drivePromptConnect" : "syncNow")}</p>
         )}
       </TooltipContent>
     </Tooltip>
@@ -311,7 +315,7 @@ function MobileSyncPopover({ size, sync, animating, current, saved }: {
 
   return (
     <div className="relative" ref={popoverRef}>
-      <button onClick={() => setOpen(!open)} className="p-1">
+      <button onClick={() => setOpen(!open)} aria-label={t("syncStatus")} className="p-1">
         <SyncCircleIcon size={size} sync={sync} animating={animating} />
       </button>
       {open && (

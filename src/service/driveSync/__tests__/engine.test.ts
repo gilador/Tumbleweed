@@ -334,6 +334,100 @@ describe("roster names live only in team.json", () => {
     await d2.sync();
     expect(d2.conflicts).toEqual([{ key: "roster:rb", kind: "roster", name: "Front desk", reason: "deleted-locally" }]);
   });
+
+  describe("a roster removed here but changed on Drive", () => {
+    /** d2 removed a roster, d1 changed it; d2 is asked. */
+    async function asked(removedId = "rb") {
+      const dr = new FakeDrive();
+      const d1 = await new Device(dr, teamState()).sync();
+      const d2 = await new Device(dr, teamState()).sync();
+      d1.edit(setCell(removedId, 0, 0, "u2"));
+      d2.edit((s) => removeRosterState(s, removedId));
+      await d1.sync();
+      const team = dr.byName("team.json")!.text;
+      await d2.sync();
+      expect(d2.conflicts.map((c) => c.key)).toEqual([`roster:${removedId}`]);
+      return { dr, d1, d2, team };
+    }
+    const names = (d: Device) => Object.fromEntries(d.state.rosters.map((r) => [r.id, r.name]));
+    const NAMES = { ra: "Kitchen", rb: "Front desk" };
+
+    it("team.json is not written without it while the question is open, also with staff edits here", async () => {
+      const { dr, d2, team } = await asked();
+      expect(d2.pushed).toEqual([]);
+      d2.edit(renamePerson("u1", "Alicia"));
+      await d2.sync();
+      expect(d2.conflicts.map((c) => c.key)).toEqual(["roster:rb"]);
+      expect(dr.byName("team.json")!.text).toBe(team);
+    });
+
+    it.each(["ra", "rb"])("Drive chosen: %s comes back with its name, on both devices, and staff edits here are sent", async (id) => {
+      const { dr, d1, d2 } = await asked(id);
+      d2.edit(renamePerson("u1", "Alicia"));
+      await d2.sync({ [`roster:${id}`]: "drive" });
+      expect(d2.conflicts).toEqual([]);
+      expect(names(d2)).toEqual(NAMES);
+      expect(Object.fromEntries(dr.json("team.json").rosters.map((r: { id: string; name: string }) => [r.id, r.name]))).toEqual(NAMES);
+      expect(dr.json("team.json").userShiftData[0].user.name).toBe("Alicia");
+      await d1.sync();
+      expect(d1.conflicts).toEqual([]);
+      expect(names(d1)).toEqual(NAMES);
+      await d2.sync();
+      expect(d2.pushed).toEqual([]);
+    });
+
+    it("Drive chosen but the result is not applied: Drive still has the name for the next time", async () => {
+      const { dr, d2, team } = await asked();
+      const input = { io: dr.io(), sha256, openRecords: d2.openRecords, local: persisted(d2.state) };
+      const result = await runSyncPass({ ...input, resolutions: { "roster:rb": "drive" } });
+      expect(result.next!.rosters.find((r) => r.id === "rb")!.name).toBe("Front desk");
+      expect(dr.byName("team.json")!.text).toBe(team);
+      await d2.sync();
+      await d2.sync({ "roster:rb": "drive" });
+      expect(names(d2)).toEqual(NAMES);
+    });
+
+    it("this device chosen: it is removed on Drive and team.json follows", async () => {
+      const { dr, d2 } = await asked();
+      await d2.sync({ "roster:rb": "local" });
+      expect(d2.conflicts).toEqual([]);
+      expect(dr.names()).toEqual(["roster-ra.json", "team.json"]);
+      expect(dr.json("team.json").rosters).toEqual([{ id: "ra", name: "Kitchen" }]);
+    });
+
+    it("two removed here, one of them changed on Drive: after confirming, the changed one still comes back with its name", async () => {
+      const dr = new FakeDrive();
+      const three = addRosterState(teamState(), seedRosterFrom(teamState().rosters[0], "Patio", "rc"));
+      const d1 = await new Device(dr, three).sync();
+      const d2 = await new Device(dr, three).sync();
+      d1.edit(setCell("rb", 0, 0, "u2"));
+      d2.edit((s) => removeRosterState(removeRosterState(s, "rb"), "rc"));
+      await d1.sync();
+      await d2.sync();
+      await d2.sync({ "removed-here": "local" });
+      expect(d2.conflicts.map((c) => c.key)).toEqual(["roster:rb"]);
+      await d2.sync({ "roster:rb": "drive" });
+      expect(names(d2)).toEqual(NAMES);
+      expect(dr.names()).toEqual(["roster-ra.json", "roster-rb.json", "team.json"]);
+      expect(dr.json("team.json").rosters.map((r: { name: string }) => r.name)).toEqual(["Kitchen", "Front desk"]);
+      await d1.sync();
+      expect(names(d1)).toEqual(NAMES);
+    });
+
+    it("the staff list changed on both sides too: each question is asked once, the roster keeps its name", async () => {
+      const { dr, d1, d2 } = await asked();
+      d1.edit(renamePerson("u2", "Bobby"));
+      d2.edit(renamePerson("u1", "Alicia"));
+      await d1.sync();
+      await d2.sync();
+      expect(d2.conflicts.map((c) => c.key).sort()).toEqual(["roster:rb", "team"]);
+      await d2.sync({ "roster:rb": "drive", team: "local" });
+      expect(d2.conflicts).toEqual([]);
+      expect(names(d2)).toEqual(NAMES);
+      expect(dr.json("team.json").rosters.map((r: { name: string }) => r.name)).toEqual(["Kitchen", "Front desk"]);
+      expect(dr.json("team.json").userShiftData[0].user.name).toBe("Alicia");
+    });
+  });
 });
 
 function drive(d: Device): FakeDrive {

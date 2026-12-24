@@ -12,15 +12,7 @@ import { IconDots, IconPlus } from "@tabler/icons-react";
 import { MAX_ROSTERS } from "../models";
 import { useRosterActions } from "../hooks/useRosterActions";
 import { RosterDot } from "./RosterSwitcher";
-import { Button } from "@/components/elements/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/elements/dialog";
+import { DeleteRosterDialog } from "./DeleteRosterDialog";
 
 // No `rounded-control` here: index.css restyles bordered `rounded-control` buttons in the current layouts.
 const TAB_BASE =
@@ -369,35 +361,11 @@ export function RosterTabs({ status, end }: { status?: ReactNode; end?: ReactNod
         </div>
       )}
 
-      <Dialog
-        open={pendingRemoveRoster !== null}
-        onOpenChange={(open) => !open && setPendingRemoveRosterId(null)}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>
-              {t("deleteRosterTitle", { name: pendingRemoveRoster?.name || t("roster") })}
-            </DialogTitle>
-            <DialogDescription>{t("deleteRosterDescription")}</DialogDescription>
-          </DialogHeader>
-          <DialogFooter className="gap-2 sm:space-x-0">
-            <Button variant="outline" onClick={() => setPendingRemoveRosterId(null)} size="sm">
-              {t("cancel")}
-            </Button>
-            <Button
-              variant="destructive"
-              data-testid="roster-delete-confirm"
-              onClick={() => {
-                if (pendingRemoveRoster) removeRoster(pendingRemoveRoster.id);
-                setPendingRemoveRosterId(null);
-              }}
-              size="sm"
-            >
-              {t("deleteRosterConfirm")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <DeleteRosterDialog
+        roster={pendingRemoveRoster}
+        onClose={() => setPendingRemoveRosterId(null)}
+        onDelete={removeRoster}
+      />
     </div>
   );
 }

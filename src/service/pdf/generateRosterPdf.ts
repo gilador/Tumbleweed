@@ -52,7 +52,7 @@ function resolveUserName(
 }
 
 function getDateRangeLabel(startDate: string, separator = "-"): string {
-  const start = new Date(startDate);
+  const start = new Date(startDate + "T00:00:00");
   const end = new Date(start);
   end.setDate(end.getDate() + 6);
   const fmt = (d: Date) => {

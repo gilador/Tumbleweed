@@ -70,12 +70,14 @@ export function SettingsTab({
                   />
                   <button
                     onClick={savePostEdit}
+                    aria-label={t("saveName")}
                     className="p-2 rounded-control hover:bg-accent min-h-[44px] min-w-[44px] flex items-center justify-center"
                   >
                     <IconCheck size={18} className="text-primary" />
                   </button>
                   <button
                     onClick={() => setEditingPostId(null)}
+                    aria-label={t("cancel")}
                     className="p-2 rounded-control hover:bg-accent min-h-[44px] min-w-[44px] flex items-center justify-center"
                   >
                     <IconX size={18} />
@@ -120,12 +122,14 @@ export function SettingsTab({
                           onRemovePost(post.id);
                           setDeleteConfirmPostId(null);
                         }}
+                        aria-label={t("deletePostConfirm")}
                         className="p-2 rounded-control bg-destructive/10 hover:bg-destructive/20 min-h-[44px] min-w-[44px] flex items-center justify-center"
                       >
                         <IconCheck size={16} className="text-destructive" />
                       </button>
                       <button
                         onClick={() => setDeleteConfirmPostId(null)}
+                        aria-label={t("deletePostCancel")}
                         className="p-2 rounded-control hover:bg-accent min-h-[44px] min-w-[44px] flex items-center justify-center"
                       >
                         <IconX size={16} />

@@ -108,3 +108,27 @@ function solveStatus(input: OptimizeStatusInput): OptimizeStatus {
     effect: input.hasInitialized ? "clear-signature" : null,
   };
 }
+
+/**
+ * What decides whether the open roster can be filled, as one string: a failed run's warning holds
+ * only while it stays the same. Names and hand-made assignments do not count.
+ */
+export function failedRunInputs(
+  input: Pick<OptimizeStatusInput, "activeRosterId" | "userShiftData" | "selectedShiftCount" | "roster">
+): string {
+  const { roster, activeRosterId } = input;
+  const inputs = signatureInputsPart(
+    buildOptimizationSignature({
+      userShiftData: (input.userShiftData ?? []).map((u) => ({ ...u, user: { ...u.user, name: "" } })),
+      posts: (roster.posts ?? []).map((p) => ({ ...p, value: "" })),
+      hours: roster.hours,
+      startTime: roster.startTime,
+      endTime: roster.endTime,
+      selectedShiftCount: input.selectedShiftCount,
+      assignments: [],
+      customCellDisplayNames: {},
+      rosterId: activeRosterId,
+    })
+  );
+  return `${activeRosterId} ${inputs}`;
+}

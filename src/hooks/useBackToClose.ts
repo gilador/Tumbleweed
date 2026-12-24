@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
  * Lets the phone's back button (Android back, the browser back gesture) close the top overlay instead of
  * leaving the app.
  *
- * When an overlay opens, one history entry is pushed (same URL, so the /tumbleweed/ base path, the query
+ * When an overlay opens, one history entry is pushed (same URL, so the /app/ base path, the query
  * and the hash are untouched; only `history.state` carries a marker). Pressing back pops that entry and the
  * overlay's `close` runs. When the overlay is closed by its own button instead, its entry is removed again
  * with a programmatic `history.go(-n)`, and the popstate that follows is ignored, so nothing else closes.

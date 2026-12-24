@@ -91,13 +91,7 @@ export function useUserHandlers() {
 
   const removeSingleUser = (userId: string) => {
     trackEvent("user-delete-single", {});
-    setRecoilState((prev) => ({
-      ...prev,
-      userShiftData: (prev.userShiftData || []).filter(
-        (userData) => userData.user.id !== userId
-      ),
-    }));
-    if (selectedUserId === userId) setSelectedUserId(null);
+    removeUsers([userId]);
   };
 
   const handleUserSelect = (userId: string | null) => {

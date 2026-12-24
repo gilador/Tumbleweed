@@ -278,6 +278,19 @@ export function useDrivePersistence() {
     }
   }, [isAuthenticated, applyNext, syncPreferences]);
 
+  // --- Sign-out: the next sign-in, maybe with another account, starts with its own initial sync ---
+  useEffect(() => {
+    if (isAuthenticated) return;
+    clearTimeout(retryTimerRef.current);
+    folderIdRef.current = null;
+    resolutionsRef.current = {};
+    declinedUploadRef.current = false;
+    setConflicts([]);
+    setProblems([]);
+    setCloudSyncStatus("idle");
+    setSyncReady(false);
+  }, [isAuthenticated]);
+
   // --- Initial sync ---
   useEffect(() => {
     if (!isAuthenticated || !hasGoogleDriveAccess() || syncReady) return;
@@ -295,9 +308,10 @@ export function useDrivePersistence() {
     };
   }, [isAuthenticated, syncReady, state.hasInitialized, loadState, runPass]);
 
-  // --- Check on tab focus / visibility (one handler, removed exactly as added) ---
+  // --- Check on tab focus / visibility, and once reconnected (one handler, removed exactly as added) ---
+  // Added also while the session is expired (runPass checks the access): Reconnect re-runs no effect.
   useEffect(() => {
-    if (!syncReady || !isAuthenticated || !hasGoogleDriveAccess()) return;
+    if (!syncReady || !isAuthenticated) return;
     const handleFocus = () => {
       if (conflictsRef.current.length > 0) return;
       void runPass();
@@ -307,9 +321,11 @@ export function useDrivePersistence() {
     };
     document.addEventListener("visibilitychange", handleVisibility);
     window.addEventListener("focus", handleFocus);
+    window.addEventListener("storage-token-renewed", handleFocus);
     return () => {
       document.removeEventListener("visibilitychange", handleVisibility);
       window.removeEventListener("focus", handleFocus);
+      window.removeEventListener("storage-token-renewed", handleFocus);
     };
   }, [syncReady, isAuthenticated, runPass]);
 
@@ -374,7 +390,7 @@ export function useDrivePersistence() {
   }, [syncReady, isAuthenticated, conflicts.length]);
 
   useEffect(() => {
-    if (!syncReady || !isAuthenticated || !hasGoogleDriveAccess()) return;
+    if (!syncReady || !isAuthenticated) return;
 
     const handler = () => pushPreferences();
     window.addEventListener("preferences-changed", handler);

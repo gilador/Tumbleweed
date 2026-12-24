@@ -8,9 +8,11 @@
 import { clearGoogleAccessToken, getAppFolderId } from "./googleDrive";
 import type { LiveSheetModel } from "@/service/liveShare/liveSheetModel";
 import { buildSheetRequests } from "@/service/liveShare/sheetRequests";
+import { clearLiveLink, getLiveLink, type LiveLinkRecord } from "@/service/liveShare/liveLinkStore";
 
 const DRIVE_API = "https://www.googleapis.com/drive/v3";
 const SHEETS_API = "https://sheets.googleapis.com/v4/spreadsheets";
+const USERINFO_API = "https://www.googleapis.com/oauth2/v3/userinfo";
 const LIVE_LINKS_FOLDER = "Live links";
 const SPREADSHEET_MIME = "application/vnd.google-apps.spreadsheet";
 const FOLDER_MIME = "application/vnd.google-apps.folder";
@@ -22,6 +24,8 @@ export type LiveShareErrorCode =
   | "SHEETS_API_DISABLED"
   /** The stored file is gone (deleted or in the trash). */
   | "NOT_FOUND"
+  /** The link was created with another Google account than the signed-in one. */
+  | "WRONG_ACCOUNT"
   /** Anything else, including network failure. */
   | "FAILED";
 
@@ -249,4 +253,33 @@ export async function stopSharing(fileId: string): Promise<void> {
   } catch {
     // Access is already closed; a sheet left in the Drive is harmless.
   }
+}
+
+/**
+ * The email of the account the stored token belongs to. Asked from Google, because useAuth().user is
+ * updated only some time after a new token is already in use.
+ */
+export async function getTokenEmail(): Promise<string> {
+  const { email } = await json<{ email?: string }>(await googleRequest(USERINFO_API));
+  if (!email) throw new LiveShareError("FAILED");
+  return email;
+}
+
+/**
+ * Throws WRONG_ACCOUNT when the record belongs to another account. Under the drive.file scope another
+ * account's file answers 404, which would otherwise read as "already deleted".
+ */
+export function assertLiveLinkOwner(record: LiveLinkRecord, email: string): void {
+  if (record.ownerEmail && record.ownerEmail.toLowerCase() !== email.toLowerCase()) {
+    throw new LiveShareError("WRONG_ACCOUNT");
+  }
+}
+
+/** Ends the roster's live link, if it has one, and forgets it. The record stays when stopping fails. */
+export async function stopLiveLink(rosterId: string): Promise<void> {
+  const record = getLiveLink(rosterId);
+  if (!record) return;
+  if (record.ownerEmail) assertLiveLinkOwner(record, await getTokenEmail());
+  await stopSharing(record.fileId);
+  clearLiveLink(rosterId);
 }

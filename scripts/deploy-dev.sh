@@ -25,9 +25,12 @@ rm -rf dist-dev
 # Empty values exported here win over .env / .env.local (Vite never overrides existing process.env).
 export VITE_BASE_PATH="$DEV_BASE" TW_OUT_DIR=dist-dev VITE_FREE_TEXT_MODEL_URL="$MODEL_URL"
 export VITE_API_URL="" VITE_POSTHOG_KEY=""
-# Cross-origin isolation through the service worker (multi-threaded model on the processor path);
-# dev preview only: it cuts the Google sign-in popup off (vite.config.ts, coiShim).
-export VITE_COI=1
+export VITE_DEV_SITE=1
+# The dev site's own Google OAuth client (origin https://gilador.github.io); a client id is public.
+export VITE_GOOGLE_CLIENT_ID="${VITE_GOOGLE_CLIENT_ID:-338618277676-a89jmphubk162oegj13fnpeu58qtdqbo.apps.googleusercontent.com}"
+# Cross-origin isolation (multi-threaded model on the processor path) cuts the Google sign-in popup
+# off, so it is off unless VITE_COI=1.
+export VITE_COI="${VITE_COI:-0}"
 pnpm exec tsc
 pnpm exec vite build
 

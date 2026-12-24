@@ -109,7 +109,7 @@ async function standaloneScript(file: string, globalName: string, call: string):
 }
 
 /**
- * VITE_COI=1 builds only (the dev-preview site): cross-origin isolation on static hosting. Emits
+ * VITE_COI=1 builds only: cross-origin isolation on static hosting. Emits
  * coi-sw.js (src/coi/coiServiceWorker.ts), which the workbox service worker imports to add COOP /
  * COEP to its responses, and inlines the reload-once bootstrap (src/coi/coiBootstrap.ts) into
  * index.html ahead of the app. Without the flag this plugin is not added at all.
@@ -133,7 +133,7 @@ function coiShim(): Plugin {
 const DEV_ICON_DIR = path.resolve(__dirname, "scripts/dev-site/icons");
 
 /**
- * VITE_COI=1 builds only (the dev-preview site): swaps the PWA icons for the "DEV"-stickered ones in
+ * VITE_DEV_SITE=1 builds only (the dev-preview site): swaps the PWA icons for the "DEV"-stickered ones in
  * scripts/dev-site/icons (regenerate with make-dev-icons.swift) and adds " Dev" to the page title.
  * writeBundle runs after Vite copied public/ and before vite-plugin-pwa's closeBundle builds the
  * service worker, so the precache revisions are those of the stickered files.
@@ -159,14 +159,16 @@ function devSiteBranding(): Plugin {
 export default defineConfig(({ command, mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
   // The dev-preview site is built with VITE_BASE_PATH / TW_OUT_DIR; the defaults are the production values.
-  const base = `/${(process.env.VITE_BASE_PATH || env.VITE_BASE_PATH || "/tumbleweed/").replace(/^\/+|\/+$/g, "")}/`;
-  const outDir = process.env.TW_OUT_DIR || "dist/tumbleweed";
+  const base = `/${(process.env.VITE_BASE_PATH || env.VITE_BASE_PATH || "/app/").replace(/^\/+|\/+$/g, "")}/`;
+  const outDir = process.env.TW_OUT_DIR || "dist/app";
   // Cross-origin isolation (multi-threaded WASM for the free-text model) is opt-in in dev: COOP
   // same-origin cuts the Google sign-in popup off from the page. FREE_TEXT_ISOLATE=1 turns it on.
   const isolate = command === "serve" && env.FREE_TEXT_ISOLATE === "1";
-  // The built counterpart, through the service worker (coiShim): VITE_COI=1, set by scripts/deploy-dev.sh
-  // for the dev-preview site only. Never in the production build, for the same sign-in reason.
+  // The built counterpart, through the service worker (coiShim): VITE_COI=1, opt-in for the dev-preview
+  // site (scripts/deploy-dev.sh). Never in the production build, for the same sign-in reason.
   const coi = command === "build" && (process.env.VITE_COI || env.VITE_COI) === "1";
+  // VITE_DEV_SITE=1: the header's "Dev" sticker, in builds also the title, name and icons; set by scripts/deploy-dev.sh.
+  const devSite = (process.env.VITE_DEV_SITE || env.VITE_DEV_SITE) === "1";
   const buildId = readBuildId();
   return {
     define: {
@@ -174,20 +176,22 @@ export default defineConfig(({ command, mode }) => {
       __APP_VERSION__: JSON.stringify(pkg.version),
       __BUILD_ID__: JSON.stringify(buildId),
       __COI_BUILD__: JSON.stringify(coi),
+      __DEV_SITE_BUILD__: JSON.stringify(devSite),
     },
     plugins: [
       react(),
       ...(command === "serve" ? [freeTextModelDir(env.FREE_TEXT_MODEL_DIR || undefined, base)] : []),
-      ...(coi ? [coiShim(), devSiteBranding()] : []),
+      ...(coi ? [coiShim()] : []),
+      ...(devSite ? [devSiteBranding()] : []),
       VitePWA({
         registerType: "prompt",
         // The app registers from virtual:pwa-register. Do not also inject registerSW.js.
         injectRegister: false,
         // dev site: the icons are precached by the glob below (after the swap), not hashed from public/
-        ...(coi ? { includeManifestIcons: false } : {}),
+        ...(devSite ? { includeManifestIcons: false } : {}),
         manifest: {
-          name: coi ? "Tumbleweed Dev" : "Tumbleweed",
-          short_name: coi ? "Tumbleweed Dev" : "Tumbleweed",
+          name: devSite ? "Tumbleweed Dev" : "Tumbleweed",
+          short_name: devSite ? "Tumbleweed Dev" : "Tumbleweed",
           description: "Shift scheduling manager",
           theme_color: "#1e293b",
           background_color: "#ffffff",

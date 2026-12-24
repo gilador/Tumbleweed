@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useRecoilValue } from "recoil";
 import { shiftState } from "../../stores/shiftStore";
 import { RosterSwitcher } from "../RosterSwitcher";
+import { DevChip } from "../DevChip";
 import { SyncStatusIcon } from "../SyncStatusIcon";
 import { IconUser, IconLogin, IconLogout, IconBrandGithub, IconSettings } from "@tabler/icons-react";
 import { useAuth } from "../../lib/auth";
@@ -38,7 +39,9 @@ export function MobileTopBar() {
 
   return (
     <div className="flex flex-none items-center gap-2 h-14 px-4 bg-background relative z-20">
-      <img src={tumbleweedIcon} alt="Tumbleweed" className="w-7 h-7 dark-invert flex-none" />
+      <DevChip>
+        <img src={tumbleweedIcon} alt="Tumbleweed" className="w-7 h-7 dark-invert flex-none" />
+      </DevChip>
       <p className="text-base font-bold hidden min-[360px]:block">{t("tumbleweed")}</p>
 
       <div className="min-w-0 flex-1">
@@ -50,6 +53,7 @@ export function MobileTopBar() {
       <div className="relative flex-none">
         <button
           onClick={() => setShowUserMenu((v) => !v)}
+          aria-label={t("userMenu")}
           className="rounded-full hover:opacity-80 transition-opacity block"
         >
           {isAuthenticated && user?.picture ? (

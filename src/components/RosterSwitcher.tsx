@@ -5,15 +5,7 @@ import { MAX_ROSTERS } from "../models";
 import { useRosterActions } from "../hooks/useRosterActions";
 import { useIsMobile } from "../hooks/useIsMobile";
 import { useBackToClose } from "../hooks/useBackToClose";
-import { Button } from "@/components/elements/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/elements/dialog";
+import { DeleteRosterDialog } from "./DeleteRosterDialog";
 
 const ROSTER_COLORS = [
   "#6366f1", // indigo
@@ -90,7 +82,8 @@ export function RosterSwitcher({ showCount = true }: { showCount?: boolean } = {
   };
 
   const renameRoster = (rosterId: string, newName: string) => {
-    actions.renameRoster(rosterId, newName);
+    const trimmed = newName.trim();
+    if (trimmed) actions.renameRoster(rosterId, trimmed);
     setEditingId(null);
   };
 
@@ -136,12 +129,14 @@ export function RosterSwitcher({ showCount = true }: { showCount?: boolean } = {
                   />
                   <button
                     onClick={() => renameRoster(roster.id, editingName)}
+                    aria-label={t("saveName")}
                     className="inline-flex items-center justify-center p-0.5 hover:bg-accent rounded-control"
                   >
                     <IconCheck size={14} />
                   </button>
                   <button
                     onClick={() => setEditingId(null)}
+                    aria-label={t("cancel")}
                     className="inline-flex items-center justify-center p-0.5 hover:bg-accent rounded-control"
                   >
                     <IconX size={14} />
@@ -161,6 +156,7 @@ export function RosterSwitcher({ showCount = true }: { showCount?: boolean } = {
                       setEditingId(roster.id);
                       setEditingName(roster.name);
                     }}
+                    aria-label={t("rosterRename", { name: roster.name || t("roster") })}
                     className="inline-flex items-center justify-center p-0.5 hover:bg-accent rounded-control opacity-0 group-hover:opacity-100"
                     style={{ opacity: 1 }}
                   >
@@ -173,6 +169,7 @@ export function RosterSwitcher({ showCount = true }: { showCount?: boolean } = {
                         setIsOpen(false);
                         setPendingRemoveRosterId(roster.id);
                       }}
+                      aria-label={t("rosterDelete", { name: roster.name || t("roster") })}
                       className="inline-flex items-center justify-center p-0.5 hover:bg-red-100 rounded-control"
                     >
                       <IconTrash size={12} className="text-red-400" />
@@ -198,35 +195,11 @@ export function RosterSwitcher({ showCount = true }: { showCount?: boolean } = {
         </div>
       )}
 
-      <Dialog
-        open={pendingRemoveRoster !== null}
-        onOpenChange={(open) => !open && setPendingRemoveRosterId(null)}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>
-              {t("deleteRosterTitle", { name: pendingRemoveRoster?.name || t("roster") })}
-            </DialogTitle>
-            <DialogDescription>{t("deleteRosterDescription")}</DialogDescription>
-          </DialogHeader>
-          <DialogFooter className="gap-2 sm:space-x-0">
-            <Button variant="outline" onClick={() => setPendingRemoveRosterId(null)} size="sm">
-              {t("cancel")}
-            </Button>
-            <Button
-              variant="destructive"
-              data-testid="roster-delete-confirm"
-              onClick={() => {
-                if (pendingRemoveRoster) removeRoster(pendingRemoveRoster.id);
-                setPendingRemoveRosterId(null);
-              }}
-              size="sm"
-            >
-              {t("deleteRosterConfirm")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <DeleteRosterDialog
+        roster={pendingRemoveRoster}
+        onClose={() => setPendingRemoveRosterId(null)}
+        onDelete={removeRoster}
+      />
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { IconPlus, IconChevronUp, IconChevronDown, IconCheck, IconPencil } from "@tabler/icons-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useRecoilValue } from "recoil";
+import { useRecoilState } from "recoil";
 import { useTranslation } from "react-i18next";
 import { User } from "../models";
 import { RoundAddButton } from "./RoundAddButton";
@@ -89,7 +89,7 @@ export function WorkerList({
 }: WorkerListProps) {
   const { t } = useTranslation();
   const { open: openContextMenu } = useContextMenu();
-  const renameTarget = useRecoilValue(renameTargetState);
+  const [renameTarget, setRenameTarget] = useRecoilState(renameTargetState);
   const scrollRef = useRef<HTMLDivElement>(null);
   const [canScrollUp, setCanScrollUp] = useState(false);
   const [canScrollDown, setCanScrollDown] = useState(false);
@@ -144,7 +144,8 @@ export function WorkerList({
       setEditingTempValue(u.name);
       setEditingUserId(u.id);
     }
-  }, [renameTarget, users]);
+    setRenameTarget(null);
+  }, [renameTarget, users, setRenameTarget]);
 
   const hasAnyAssignments = () => {
     if (!assignments) return false;

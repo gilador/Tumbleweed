@@ -278,7 +278,7 @@ export function SharePopup({ disabled }: SharePopupProps) {
         <div className="space-y-4">
           {/* Roster selector (only show if multiple rosters) */}
           {allRosters.length > 1 && (
-            <div className="space-y-2">
+            <div data-testid="share-rosters" className="space-y-2">
               <label className="text-sm font-medium">{t("rosters")}</label>
               <div className="space-y-1.5">
                 {allRosters.map((roster) => (
@@ -300,7 +300,7 @@ export function SharePopup({ disabled }: SharePopupProps) {
           )}
 
           {/* View mode toggle */}
-          <div className="flex rounded-control border border-border overflow-hidden">
+          <div data-testid="share-view-mode" className="flex rounded-control border border-border overflow-hidden">
             <button
               onClick={() => setViewMode("full")}
               className={`flex-1 px-3 py-2 text-sm font-medium transition-colors ${
@@ -325,7 +325,7 @@ export function SharePopup({ disabled }: SharePopupProps) {
 
           {/* Staff selector */}
           {viewMode === "staff" && (
-            <div className="rounded-md border border-border bg-background max-h-[160px] overflow-y-auto">
+            <div data-testid="share-staff" className="rounded-md border border-border bg-background max-h-[160px] overflow-y-auto">
               {assignedStaff.length === 0 ? (
                 <div className="px-3 py-2 text-sm text-muted-foreground">
                   {t("noAssignmentsToShare")}
@@ -349,7 +349,7 @@ export function SharePopup({ disabled }: SharePopupProps) {
           )}
 
           {/* Actions */}
-          <div className="space-y-1">
+          <div data-testid="share-actions" className="space-y-1">
             {/* Live link: shown whenever the build has Google sign-in, signed in or not (the
                 section itself asks to sign in). It is for ONE roster: the first selected one,
                 named in the section when there are several rosters. */}

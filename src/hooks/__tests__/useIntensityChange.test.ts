@@ -193,6 +193,15 @@ describe("useIntensityChange — pure helpers", () => {
     });
   });
 
+  it("undo of new operating hours brings the former hours back", () => {
+    const hours = generateDynamicHours(startTime, endTime, posts.length, 4, 2);
+    const before = buildMockState({ selectedShiftCount: 2, hours, withAssignments: true });
+    const after = buildLevelApplyState(before, { shifts: 1 }, "09:00", "18:15", posts.length, 4, "24h");
+    expect(getActiveRosterFromState(after)).toMatchObject({ startTime: "09:00", endTime: "18:15" });
+    const { startTime: start, endTime: end } = getActiveRosterFromState(before);
+    expect(getActiveRosterFromState(restoreSnapshot(after, captureSnapshot(before)))).toMatchObject({ startTime: start, endTime: end });
+  });
+
   describe("rapid double-change last-write-wins", () => {
     it("after two consecutive changes, restoring the FIRST snapshot would be stale; only the SECOND snapshot is valid", () => {
       // Start: 2 shifts, with assignments

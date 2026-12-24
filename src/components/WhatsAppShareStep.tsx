@@ -52,6 +52,7 @@ const ERROR_KEYS: Record<LiveShareErrorCode, string> = {
   DRIVE_TOKEN_EXPIRED: "liveLinkErrorExpired",
   SHEETS_API_DISABLED: "liveLinkErrorDisabled",
   NOT_FOUND: "liveLinkErrorGeneric",
+  WRONG_ACCOUNT: "liveLinkErrorWrongAccount",
   FAILED: "liveLinkErrorGeneric",
 };
 
@@ -103,7 +104,10 @@ export function WhatsAppShareStep({
   const step = whatsAppLinkStep(flow);
   const url = live.record ? liveLinkUrl(live.record.fileId) : "";
   const message = buildLinkShareText(url, roster?.name, (vars) => t("whatsAppLinkMessage", vars));
-  const errorText = live.error && live.error !== "DRIVE_TOKEN_EXPIRED" ? t(ERROR_KEYS[live.error]) : null;
+  const errorText =
+    live.error && live.error !== "DRIVE_TOKEN_EXPIRED"
+      ? t(ERROR_KEYS[live.error], { email: live.record?.ownerEmail })
+      : null;
   const BackIcon = i18n.dir() === "rtl" ? IconArrowRight : IconArrowLeft;
 
   // Focus moves into each step (its heading), or back to the Link option when returning to it.

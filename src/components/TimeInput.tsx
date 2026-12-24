@@ -5,10 +5,11 @@ import { IconClock } from "@tabler/icons-react";
 interface TimeInputProps {
   value: string; // "HH:MM"
   onChange: (time: string) => void;
+  label: string;
   className?: string;
 }
 
-export function TimeInput({ value, onChange, className = "" }: TimeInputProps) {
+export function TimeInput({ value, onChange, label, className = "" }: TimeInputProps) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const pickerRef = useRef<HTMLDivElement>(null);
@@ -20,7 +21,7 @@ export function TimeInput({ value, onChange, className = "" }: TimeInputProps) {
 
   useEffect(() => {
     if (!open) return;
-    const handleClickOutside = (e: MouseEvent) => {
+    const closeFromOutside = (e: Event) => {
       if (
         ref.current && !ref.current.contains(e.target as Node) &&
         pickerRef.current && !pickerRef.current.contains(e.target as Node)
@@ -28,8 +29,22 @@ export function TimeInput({ value, onChange, className = "" }: TimeInputProps) {
         setOpen(false);
       }
     };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+    // Captured, so that the first Esc closes only the picker, not the panel around the field.
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      e.stopPropagation();
+      setOpen(false);
+    };
+    document.addEventListener("mousedown", closeFromOutside);
+    // a dialog opened by the chosen time takes the focus, and the picker would cover it
+    document.addEventListener("focusin", closeFromOutside);
+    document.addEventListener("keydown", handleKeyDown, true);
+    return () => {
+      document.removeEventListener("mousedown", closeFromOutside);
+      document.removeEventListener("focusin", closeFromOutside);
+      document.removeEventListener("keydown", handleKeyDown, true);
+    };
   }, [open]);
 
   const positionPicker = useCallback(() => {
@@ -85,6 +100,7 @@ export function TimeInput({ value, onChange, className = "" }: TimeInputProps) {
       <button
         type="button"
         onClick={() => setOpen(!open)}
+        aria-label={`${label} ${value}`}
         className="flex items-center gap-1.5 px-2 py-0.5 border border-border rounded text-sm bg-background text-foreground hover:bg-accent cursor-pointer w-full justify-center"
       >
         <span dir="ltr">{value}</span>
@@ -97,7 +113,7 @@ export function TimeInput({ value, onChange, className = "" }: TimeInputProps) {
           dir="ltr"
           style={{ top: pos.top, left: pos.left, maxHeight: pos.maxH }}
         >
-          <div ref={hoursRef} className="overflow-y-auto scrollbar-thin" style={{ maxHeight: columnHeight }}>
+          <div ref={hoursRef} data-testid="time-input-hours" className="overflow-y-auto scrollbar-thin" style={{ maxHeight: columnHeight }}>
             {Array.from({ length: 24 }, (_, h) => (
               <button
                 key={h}
@@ -114,7 +130,7 @@ export function TimeInput({ value, onChange, className = "" }: TimeInputProps) {
             ))}
           </div>
           <div className="w-px bg-border" />
-          <div ref={minutesRef} className="overflow-y-auto scrollbar-thin" style={{ maxHeight: columnHeight }}>
+          <div ref={minutesRef} data-testid="time-input-minutes" className="overflow-y-auto scrollbar-thin" style={{ maxHeight: columnHeight }}>
             {[0, 15, 30, 45].map((m) => (
               <button
                 key={m}

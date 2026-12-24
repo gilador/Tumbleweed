@@ -1,0 +1,357 @@
+import type { Page } from "@playwright/test";
+import { eventually, expect, returnToTab, SECOND_USER, test, USER, waitForSignIn } from "../google";
+import { solvableRoster } from "../seeds";
+
+const DISMISSED = "tumbleweed-drive-connect-dismissed";
+const RECORDS = "tumbleweed-drive-sync-records";
+
+const dialog = (page: Page, name: string) => page.getByRole("dialog", { name });
+const answer = (page: Page, title: string, choice: string) =>
+  dialog(page, title).getByRole("button", { name: choice }).click();
+const userMenu = (page: Page) => page.getByRole("button", { name: "User menu" });
+const syncButton = (page: Page) => page.getByRole("button", { name: "Sync status" });
+const shift = (page: Page, hours: string, name: string) =>
+  page.getByRole("button", { name: new RegExp(`${hours}.*${name}`) });
+const MORNING = "08:00";
+const switcher = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+
+const weekday = () =>
+  solvableRoster({
+    name: "Weekday",
+    staff: ["Emma", "Liam", "Olivia", "Noah"],
+    assignments: { Kitchen: ["Emma"] },
+  });
+
+const twoRosters = () =>
+  solvableRoster({
+    name: "Weekday",
+    staff: ["Emma", "Liam", "Olivia", "Noah"],
+    assignments: { Kitchen: ["Emma"] },
+    rosters: [{ name: "Weekend", posts: ["Terrace"], assignments: { Terrace: ["Liam"] } }],
+  });
+
+async function signIn(page: Page) {
+  await waitForSignIn(page);
+  await userMenu(page).click();
+  await page.getByRole("button", { name: "Sign in with Google" }).click();
+}
+
+async function reassign(page: Page, from: string, to: string) {
+  await shift(page, MORNING, from).click();
+  await page.getByTestId("reassign-sheet").getByRole("button").filter({ hasText: to }).click();
+  await expect(shift(page, MORNING, to)).toBeVisible();
+}
+
+/** The sync button's panel says this about the open roster; leaves the panel open. */
+async function expectSync(page: Page, roster: string) {
+  const line = page.getByText("This roster:");
+  if (!(await line.isVisible())) await syncButton(page).click();
+  await eventually(line).toHaveText(`This roster: ${roster}`);
+}
+
+const closeSync = async (page: Page) => {
+  await syncButton(page).click();
+  await expect(page.getByText("This roster:")).toBeHidden();
+};
+
+test.describe("sign-in", () => {
+  test("signing in from the user menu shows the person and survives a reload; signing out ends it", async ({
+    page,
+    google,
+    openApp,
+    reloadApp,
+  }) => {
+    await openApp({ seed: weekday() });
+    await signIn(page);
+    await expect(userMenu(page).getByRole("img", { name: USER.name })).toBeVisible();
+    await reloadApp();
+    await waitForSignIn(page);
+    await userMenu(page).click();
+    await expect(page.getByText(USER.email)).toBeVisible();
+    await page.getByRole("button", { name: "Sign Out" }).click();
+    await expect(userMenu(page).getByRole("img", { name: USER.name })).toHaveCount(0);
+    await expect.poll(() => google.revoked).toHaveLength(1);
+    await reloadApp();
+    await userMenu(page).click();
+    await expect(page.getByRole("button", { name: "Sign in with Google" })).toBeVisible();
+    await expect(shift(page, MORNING, "Emma")).toBeVisible();
+  });
+});
+
+test.describe("the cloud sync prompt", () => {
+  const TITLE = "Enable Cloud Sync";
+
+  test("Not now closes it until the next visit", async ({ page, openApp, reloadApp }) => {
+    await openApp({ seed: weekday(), storage: { [DISMISSED]: null } });
+    await answer(page, TITLE, "Not now");
+    await expect(dialog(page, TITLE)).toBeHidden();
+    await reloadApp();
+    await expect(dialog(page, TITLE)).toBeVisible();
+  });
+
+  test("Don't show this again keeps it away; the sync panel can still connect", async ({ page, google, openApp, reloadApp }) => {
+    await openApp({ seed: weekday(), storage: { [DISMISSED]: null } });
+    await dialog(page, TITLE).getByRole("checkbox", { name: "Don't show this again" }).check();
+    await answer(page, TITLE, "Not now");
+    await reloadApp();
+    await waitForSignIn(page);
+    await expect(dialog(page, TITLE)).toBeHidden();
+    await syncButton(page).click();
+    await page.getByRole("button", { name: "Connect Google Drive" }).click();
+    await answer(page, TITLE, "Connect Google Drive");
+    await expect(userMenu(page).getByRole("img", { name: USER.name })).toBeVisible();
+    await eventually.poll(() => google.fileNames()).toContain("team.json");
+  });
+});
+
+test.describe("syncing", () => {
+  test("the first sync covers the app until this device's data is on Drive", async ({ page, google, openApp }) => {
+    const release = google.hold();
+    await openApp({ seed: weekday(), storage: google.signedIn() });
+    await expect(page.getByText("Syncing with Google Drive...")).toBeVisible();
+    release();
+    await expect(page.getByText("Syncing with Google Drive...")).toBeHidden();
+    expect(google.staff()).toEqual(["Emma", "Liam", "Olivia", "Noah"]);
+    expect(google.roster("roster-1").roster.assignments).toEqual([["staff-1", null], [null, null]]);
+    await expectSync(page, "synced");
+  });
+
+  test("an edit reaches Drive", async ({ page, google, openApp }) => {
+    await openApp({ seed: weekday(), storage: google.signedIn() });
+    await expectSync(page, "synced");
+    await closeSync(page);
+    await reassign(page, "Emma", "Olivia");
+    await eventually.poll(() => google.roster("roster-1").roster.assignments[0][0]).toBe("staff-3");
+    await expectSync(page, "synced");
+  });
+
+  test("Sync now brings in another device's change", async ({ page, google, openApp, reloadApp }) => {
+    await openApp({ seed: weekday(), storage: google.signedIn() });
+    await expectSync(page, "synced");
+    google.editRoster("roster-1", (file) => (file.roster.assignments[0][0] = "staff-4"));
+    await page.getByRole("button", { name: "Sync now" }).click();
+    await eventually(shift(page, MORNING, "Noah")).toBeVisible();
+    await reloadApp();
+    await expect(shift(page, MORNING, "Noah")).toBeVisible();
+  });
+
+  test("Sync now tries again after a failed sync", async ({ page, google, openApp }) => {
+    await openApp({ seed: weekday(), storage: google.signedIn() });
+    await expectSync(page, "synced");
+    google.down = true;
+    await page.getByRole("button", { name: "Sync now" }).click();
+    await expectSync(page, "sync failed");
+    google.down = false;
+    await page.getByRole("button", { name: "Sync now" }).click();
+    await expectSync(page, "synced");
+  });
+});
+
+test.describe("when Google says no", () => {
+  test("an expired session: Reconnect goes on syncing", async ({ page, google, openApp }) => {
+    await openApp({ seed: weekday(), storage: { ...google.signedIn(), [DISMISSED]: null } });
+    await expectSync(page, "synced");
+    await closeSync(page);
+    google.expireSession();
+    await reassign(page, "Emma", "Olivia");
+    await eventually(dialog(page, "Google Session Expired")).toBeVisible();
+    await answer(page, "Google Session Expired", "Reconnect");
+    await eventually.poll(() => google.roster("roster-1").roster.assignments[0][0]).toBe("staff-3");
+    await expect(dialog(page, "Google Session Expired")).toBeHidden();
+  });
+
+  test("no Drive permission: says so, and granting it syncs", async ({ page, google, openApp }) => {
+    google.grantsDrive = false;
+    await openApp({ seed: weekday(), storage: { ...google.signedIn(), [DISMISSED]: null } });
+    await expect(dialog(page, "Drive Permission Not Granted")).toBeVisible();
+    google.grantsDrive = true;
+    await waitForSignIn(page);
+    await answer(page, "Drive Permission Not Granted", "Grant Drive Permission");
+    await eventually.poll(() => google.fileNames()).toContain("team.json");
+    await expect(dialog(page, "Drive Permission Not Granted")).toBeHidden();
+  });
+});
+
+test.describe("conflicts", () => {
+  test.describe("different data at the first sync", () => {
+    const TITLE = "This device and Google Drive differ";
+
+    test.beforeEach(async ({ page, google, openApp }) => {
+      google.store(solvableRoster({ name: "Weekday", staff: ["Zoe", "Adam", "Mia"], assignments: { Kitchen: ["Zoe"] } }));
+      await openApp({ seed: weekday(), storage: google.signedIn() });
+      await expect(dialog(page, TITLE)).toBeVisible();
+    });
+
+    test("Use Drive data", async ({ page, reloadApp }) => {
+      await answer(page, TITLE, "Use Drive data");
+      await eventually(shift(page, MORNING, "Zoe")).toBeVisible();
+      await reloadApp();
+      await expect(shift(page, MORNING, "Zoe")).toBeVisible();
+    });
+
+    test("Keep local data", async ({ page, google }) => {
+      await answer(page, TITLE, "Keep local data");
+      await eventually.poll(() => google.staff()).toEqual(["Emma", "Liam", "Olivia", "Noah"]);
+      await expect(shift(page, MORNING, "Emma")).toBeVisible();
+    });
+  });
+
+  test.describe("the same roster changed on both sides", () => {
+    const TITLE = 'The roster "Weekday" changed on another device';
+
+    test.beforeEach(async ({ page, google, openApp }) => {
+      await openApp({ seed: weekday(), storage: google.signedIn() });
+      await expectSync(page, "synced");
+      await closeSync(page);
+      google.editRoster("roster-1", (file) => (file.roster.assignments[0][0] = "staff-4"));
+      await reassign(page, "Emma", "Olivia");
+      await eventually(dialog(page, TITLE)).toBeVisible();
+    });
+
+    test("Use Drive data", async ({ page }) => {
+      await answer(page, TITLE, "Use Drive data");
+      await eventually(shift(page, MORNING, "Noah")).toBeVisible();
+    });
+
+    test("Keep local data", async ({ page, google }) => {
+      await answer(page, TITLE, "Keep local data");
+      await eventually.poll(() => google.roster("roster-1").roster.assignments[0][0]).toBe("staff-3");
+      await expect(shift(page, MORNING, "Olivia")).toBeVisible();
+    });
+  });
+
+  test.describe("a roster only this device has", () => {
+    const TITLE = "Some rosters exist only on this device";
+
+    test.beforeEach(async ({ page, google, openApp, reloadApp }) => {
+      await openApp({ seed: twoRosters(), storage: google.signedIn() });
+      await expectSync(page, "synced");
+      google.deleteRoster("roster-2");
+      await page.evaluate((key) => localStorage.removeItem(key), RECORDS);
+      await reloadApp();
+      await eventually(dialog(page, TITLE)).toContainText("Weekend");
+    });
+
+    test("Add to Drive", async ({ page, google }) => {
+      await answer(page, TITLE, "Add to Drive");
+      await eventually.poll(() => google.rosterNames()).toEqual(["Weekday", "Weekend"]);
+      await expect(switcher(page, "Weekday")).toBeVisible();
+    });
+
+    test("Remove from this device", async ({ page, google }) => {
+      await answer(page, TITLE, "Remove from this device");
+      await expect(dialog(page, TITLE)).toBeHidden();
+      await switcher(page, "Weekday").click();
+      const rows = page.getByRole("menu").getByRole("button", { name: /^Rename roster: / });
+      await eventually(rows).toHaveCount(1);
+      expect(google.rosterNames()).toEqual(["Weekday"]);
+    });
+  });
+
+  test.describe("another Google account without data", () => {
+    const TITLE = "This Google account has no roster data yet";
+
+    test.beforeEach(async ({ page, google, openApp, reloadApp }) => {
+      await openApp({ seed: weekday(), storage: google.signedIn() });
+      await expectSync(page, "synced");
+      await closeSync(page);
+      await userMenu(page).click();
+      await page.getByRole("button", { name: "Sign Out" }).click();
+      google.user = SECOND_USER;
+      await reloadApp();
+      await signIn(page);
+      await eventually(dialog(page, TITLE)).toBeVisible();
+    });
+
+    test("Upload my data", async ({ page, google }) => {
+      await answer(page, TITLE, "Upload my data");
+      await eventually.poll(() => google.rosterNames()).toEqual(["Weekday"]);
+    });
+
+    test("Not now writes no roster there", async ({ page, google }) => {
+      await answer(page, TITLE, "Not now");
+      await returnToTab(page);
+      await expect(dialog(page, TITLE)).toBeHidden();
+      expect(google.fileNames()).not.toContain("team.json");
+      await expect(shift(page, MORNING, "Emma")).toBeVisible();
+    });
+  });
+});
+
+test.describe("live link", () => {
+  const share = (page: Page) => dialog(page, "Share Schedule");
+  const button = (page: Page, name: string) => share(page).getByRole("button", { name, exact: true });
+  const link = (page: Page) => share(page).getByRole("textbox", { name: "Roster link" });
+
+  async function openLiveLink(page: Page) {
+    await page.getByRole("button", { name: "Share Schedule" }).click();
+    await button(page, "Live link").click();
+  }
+
+  test("signing in goes on to creating a link anyone can open", async ({ page, google, openApp }) => {
+    await openApp({ seed: weekday() });
+    await waitForSignIn(page);
+    await openLiveLink(page);
+    await button(page, "Sign in with Google").click();
+    await button(page, "Create link").click();
+    await expect(share(page)).toContainText("The link is up to date");
+    const [sheet] = google.sheets();
+    await expect(link(page)).toHaveValue(`https://docs.google.com/spreadsheets/d/${sheet.id}/edit?usp=sharing`);
+    expect(sheet.isPublic).toBe(true);
+    expect(sheet.text).toContain("Emma");
+  });
+
+  test("copy, publish an edit, then stop sharing after its confirm", async ({ page, google, context, openApp, reloadApp }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await openApp({ seed: weekday(), storage: google.signedIn() });
+    await openLiveLink(page);
+    await button(page, "Create link").click();
+    await button(page, "Copy").click();
+    await expect(share(page)).toContainText("Link copied");
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(await link(page).inputValue());
+
+    await reloadApp();
+    await reassign(page, "Emma", "Olivia");
+    await openLiveLink(page);
+    await expect(share(page)).toContainText("There are unpublished changes");
+    expect(google.sheets()[0].text).not.toContain("Olivia");
+    await button(page, "Publish update").click();
+    await expect(share(page)).toContainText("The link is up to date");
+    expect(google.sheets()[0].text).toContain("Olivia");
+
+    await button(page, "Stop sharing").click();
+    await button(page, "Keep sharing").click();
+    expect(google.sheets()).toHaveLength(1);
+    await button(page, "Stop sharing").click();
+    await expect(share(page)).toContainText("The link will stop working for everyone who has it");
+    await button(page, "Stop sharing").click();
+    await expect(button(page, "Create link")).toBeVisible();
+    expect(google.sheets()).toEqual([]);
+  });
+
+  test("deleting a roster stops its live link first, and keeps the roster when that fails", async ({ page, google, openApp }) => {
+    const title = 'Delete the roster "Weekday"?';
+    const askToDelete = async () => {
+      await switcher(page, "Weekday").click();
+      await page.getByRole("button", { name: "Delete roster: Weekday" }).click();
+    };
+    await openApp({ seed: twoRosters(), storage: google.signedIn() });
+    await openLiveLink(page);
+    await button(page, "Create link").click();
+    await expect(link(page)).toBeVisible();
+    await page.keyboard.press("Escape");
+    google.down = true;
+    await askToDelete();
+    await answer(page, title, "Delete roster");
+    await expect(dialog(page, title).getByRole("alert")).toContainText("We couldn't stop the live link, so the roster was not deleted.");
+    expect(google.sheets()[0].isPublic).toBe(true);
+    await answer(page, title, "Cancel");
+
+    google.down = false;
+    await askToDelete();
+    await expect(dialog(page, title)).toContainText("Deleting the roster also stops the link for everyone who has it.");
+    await answer(page, title, "Delete roster");
+    await expect(switcher(page, "Weekend")).toBeVisible();
+    expect(google.sheets()).toEqual([]);
+  });
+});

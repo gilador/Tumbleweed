@@ -12,11 +12,19 @@ import {
   generateDynamicHours,
   generateWeeklyDynamicHours,
 } from "../service/shiftManagerUtils";
-import { buildLevelApplyState } from "../service/shiftLayout";
+import { buildHoursChangeState, buildLevelApplyState, shiftsForcedByHours } from "../service/shiftLayout";
 import { trackEvent } from "../lib/analytics";
 
+/** A new cut of the day: the number of shifts and the operating hours it is for. */
+export interface PendingCut {
+  shifts: number;
+  startTime: string;
+  endTime: string;
+}
+
 export interface IntensitySnapshot {
-  level: ShiftLevel | null;
+  startTime: string;
+  endTime: string;
   hours: UniqueString[];
   assignments: (string | null)[][];
   selectedShiftCount: number | null;
@@ -25,12 +33,14 @@ export interface IntensitySnapshot {
 
 export interface ConfirmState {
   open: boolean;
-  pending: ShiftLevel | null;
+  pending: PendingCut | null;
   clearedShiftCount: number;
 }
 
 export interface UseIntensityChangeResult {
   requestLevelChange: (level: ShiftLevel) => void;
+  /** New operating hours; asks first when they cannot keep the number of shifts of a roster with assignments. */
+  requestHoursChange: (startTime: string, endTime: string) => void;
   confirmState: ConfirmState;
   cancelConfirm: () => void;
   acceptConfirm: () => void;
@@ -63,13 +73,14 @@ export { buildLevelApplyState };
 
 /**
  * Pure: capture a snapshot from the current state for undo. Captures
- * roster.hours, roster.assignments, selectedShiftCount, and userShiftData
+ * the operating hours, roster.hours, roster.assignments, selectedShiftCount, and userShiftData
  * (which buildLevelApplyState mutates).
  */
 export function captureSnapshot(state: ShiftState): IntensitySnapshot {
   const roster = getActiveRosterFromState(state);
   return {
-    level: null,
+    startTime: roster.startTime,
+    endTime: roster.endTime,
     hours: roster.hours ? roster.hours.map((h) => ({ ...h })) : [],
     assignments: (roster.assignments || []).map((row) => row.slice()),
     selectedShiftCount: state.selectedShiftCount,
@@ -99,6 +110,8 @@ export function restoreSnapshot(
   return {
     ...updateActiveRoster(prev, (r) => ({
       ...r,
+      startTime: snapshot.startTime,
+      endTime: snapshot.endTime,
       hours: snapshot.hours,
       assignments: snapshot.assignments,
     })),
@@ -198,44 +211,42 @@ export function useIntensityChange(
   }, [dismissToast]);
 
   const performApply = useCallback(
-    (level: ShiftLevel, fromShifts: number, confirmed: boolean) => {
+    (cut: PendingCut, fromShifts: number, confirmed: boolean) => {
       // Last-write-wins: drop any pending snapshot/toast before capturing fresh.
       dropActiveSnapshot();
 
-      const snapshot = captureSnapshot(recoilStateValue);
-      snapshot.level = level;
-      snapshotRef.current = snapshot;
+      snapshotRef.current = captureSnapshot(recoilStateValue);
 
       setRecoilState((prev) =>
         buildLevelApplyState(
           prev,
-          level,
-          startTime,
-          endTime,
+          cut,
+          cut.startTime,
+          cut.endTime,
           posts.length,
           staffCount,
           scheduleMode
         )
       );
-      setLevel(level.shifts);
+      setLevel(cut.shifts);
 
       trackEvent("intensity-change", {
         from: fromShifts,
-        to: level.shifts,
+        to: cut.shifts,
         surface,
         confirmed,
       });
 
       const toastId = showToastWithAction(
-        toastMessage(level.shifts),
+        toastMessage(cut.shifts),
         undoLabel,
         () => {
           // Undo click
           const snap = snapshotRef.current;
           if (!snap) return;
           trackEvent("intensity-undo-click", {
-            from: level.shifts,
-            to: snap.selectedShiftCount ?? level.shifts,
+            from: cut.shifts,
+            to: snap.selectedShiftCount ?? cut.shifts,
             surface,
           });
           setRecoilState((prev) => restoreSnapshot(prev, snap));
@@ -255,8 +266,6 @@ export function useIntensityChange(
       dropActiveSnapshot,
       recoilStateValue,
       setRecoilState,
-      startTime,
-      endTime,
       posts.length,
       staffCount,
       scheduleMode,
@@ -284,17 +293,18 @@ export function useIntensityChange(
       if (isNoOp) return;
 
       const fromShifts = recoilStateValue.selectedShiftCount ?? 0;
+      const cut = { shifts: level.shifts, startTime, endTime };
 
       if (willClearAssignments && hasAssignments) {
         setConfirmState({
           open: true,
-          pending: level,
+          pending: cut,
           clearedShiftCount: fromShifts,
         });
         return;
       }
 
-      performApply(level, fromShifts, false);
+      performApply(cut, fromShifts, false);
     },
     [
       recoilStateValue,
@@ -305,6 +315,22 @@ export function useIntensityChange(
       scheduleMode,
       performApply,
     ]
+  );
+
+  const requestHoursChange = useCallback(
+    (newStart: string, newEnd: string) => {
+      const shifts = shiftsForcedByHours(recoilStateValue, newStart, newEnd);
+      if (shifts !== null) {
+        setConfirmState({
+          open: true,
+          pending: { shifts, startTime: newStart, endTime: newEnd },
+          clearedShiftCount: recoilStateValue.selectedShiftCount ?? 0,
+        });
+        return;
+      }
+      setRecoilState((prev) => buildHoursChangeState(prev, newStart, newEnd));
+    },
+    [recoilStateValue, setRecoilState]
   );
 
   const cancelConfirm = useCallback(() => {
@@ -328,6 +354,7 @@ export function useIntensityChange(
 
   return {
     requestLevelChange,
+    requestHoursChange,
     confirmState,
     cancelConfirm,
     acceptConfirm,

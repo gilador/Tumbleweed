@@ -1,5 +1,5 @@
 import { getShiftEndTime } from "../weeklyScheduleUtils";
-import { getCompactDayLabel, getDayISO } from "../dayLabelUtils";
+import { getCompactDayLabel, getDayISO, getWeekdayIndices, getWeekendIndices } from "../dayLabelUtils";
 import { UniqueString } from "../../models";
 
 const weekly = (times: string[]): UniqueString[] =>
@@ -60,5 +60,16 @@ describe("getCompactDayLabel", () => {
 describe("getDayISO", () => {
   it("adds days across a year end", () => {
     expect(getDayISO("2026-12-29", 3)).toBe("2027-01-01");
+  });
+});
+
+describe("getWeekdayIndices and getWeekendIndices", () => {
+  it.each([
+    ["Sunday", "2026-12-13", [0, 1, 2, 3, 4], [5, 6]],
+    ["Wednesday", "2026-12-16", [0, 1, 4, 5, 6], [2, 3]],
+    ["Saturday", "2026-12-19", [1, 2, 3, 4, 5], [0, 6]],
+  ])("a week from %s: the weekend is its Friday and Saturday", (_, startDate, weekdays, weekend) => {
+    expect(getWeekdayIndices(startDate)).toEqual(weekdays);
+    expect(getWeekendIndices(startDate)).toEqual(weekend);
   });
 });

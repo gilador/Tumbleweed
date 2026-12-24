@@ -8,6 +8,7 @@ import { useMultiSelectValue, selectedStaffIdState } from "../stores/selectionSt
 import { getActiveStaffIds, hasCustomAvailability, type BulkAvailabilityAction } from "./availabilityHeatmapHelpers";
 import type { DayIndicator } from "./DayTabStrip";
 import { getDaySlice } from "../service/weeklyScheduleUtils";
+import { getTodayISO, getWeekdayIndices, getWeekendIndices } from "../service/dayLabelUtils";
 
 export interface AvailabilityEditingInput {
   posts: UniqueString[];
@@ -245,8 +246,8 @@ export function useAvailabilityEditing({
     onShowToast?.(t("availabilityUpdated"), "success");
   };
 
-  const handleSetWeekdaysOnly = () => handleSetDaysOnly([0, 1, 2, 3, 4]);
-  const handleSetWeekendsOnly = () => handleSetDaysOnly([5, 6]);
+  const handleSetWeekdaysOnly = () => handleSetDaysOnly(getWeekdayIndices(startDate || getTodayISO()));
+  const handleSetWeekendsOnly = () => handleSetDaysOnly(getWeekendIndices(startDate || getTodayISO()));
 
   // The quick actions (all available / unavailable, weekdays / weekends only) overwrite every shift
   // of the selected people: when that would wipe a custom pattern, they wait for a confirmation.

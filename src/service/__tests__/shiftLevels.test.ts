@@ -310,6 +310,12 @@ describe("computeOpHours", () => {
     expect(computeOpHours("22:00", "06:00")).toBe(8);
     expect(computeOpHours("08:00", "08:00")).toBe(24);
   });
+  it("counts the minutes", () => {
+    expect(computeOpHours("08:30", "16:00")).toBe(7.5);
+    expect(computeOpHours("08:15", "16:30")).toBe(8.25);
+    expect(computeOpHours("22:30", "06:15")).toBe(7.75);
+    expect(computeOpHours("08:30", "08:15")).toBe(23.75);
+  });
   it("falls back to 08:00-18:00", () => {
     expect(computeOpHours(undefined, undefined)).toBe(10);
   });

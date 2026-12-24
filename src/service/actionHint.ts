@@ -7,6 +7,7 @@ export type HintKey =
   | { key: "hintOptimized" }
   | { key: "hintNotOptimized" }
   | { key: "hintOverCapacity"; capacity: string; needed: string }
+  | { key: "hintAvailability" }
   /** Shown with qualifications.ts `shortfallText`, which picks the locale key. */
   | { key: "needQualified"; shortfall: RequirementShortfall }
   | { key: "hintRunOptimizer" }
@@ -77,15 +78,7 @@ export function getActionHint(params: {
   // 3. Optimizer ran and explicitly failed (infeasible due to real constraints)
   //    computeLevels may say feasible, but HiGHS with availability/rest constraints disagrees
   if (optimizationFailed) {
-    const refLevel = selectedLevel || levels.find((l) => l.shifts === 1);
-    return {
-      hint: {
-        key: "hintOverCapacity",
-        capacity: (refLevel?.availableSlots ?? 0).toString(),
-        needed: (refLevel?.neededSlots ?? posts).toString(),
-      },
-      variant: "warning",
-    };
+    return { hint: { key: "hintAvailability" }, variant: "warning" };
   }
 
   // 4. The roster on screen has assignments that need a look (double booked / unavailable).

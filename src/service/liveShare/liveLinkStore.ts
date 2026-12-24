@@ -17,6 +17,8 @@ export interface LiveLinkRecord {
   previousPublishedAt: string | null;
   /** computeLiveSignature() of what was published. */
   publishedSignature: string;
+  /** Google account the sheet belongs to; missing on records stored before it was kept. */
+  ownerEmail?: string;
 }
 
 type LiveLinkMap = Record<string, LiveLinkRecord>;
@@ -64,13 +66,15 @@ export function nextRecord(
   previous: LiveLinkRecord | null,
   fileId: string,
   now: Date,
-  signature: string
+  signature: string,
+  ownerEmail: string
 ): LiveLinkRecord {
   return {
     fileId,
     lastPublishedAt: now.toISOString(),
     previousPublishedAt: previous?.lastPublishedAt ?? null,
     publishedSignature: signature,
+    ownerEmail,
   };
 }
 

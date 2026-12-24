@@ -1,0 +1,1809 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<title>Tumbleweed · AI roster maker</title>
+<meta name="description" content="Type it the way you'd say it, in English or Hebrew, and the assistant sets it up. Then touch up by hand if you like. It all happens inside your browser, with 100% privacy.">
+<link rel="canonical" href="https://tumbleweed.gor84.com/">
+<link rel="icon" type="image/png" href="/app/pwa-192x192.png">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700&family=Rubik:wght@600;700;800&display=swap">
+<style>
+  /* Layout idea: big coloured "shift bars" start scattered and snap into line when the roster is solved; real screens sit on top. */
+  :root {
+    color-scheme: light;
+
+    --white: #ffffff;
+    --ink: #0b1033;
+    --ink-soft: #454b6b;
+    --navy: #0a0e2c;
+    --navy-line: #2a3163;
+    --line: #e4e5f0;
+    --indigo: #4a3df0;
+    --indigo-deep: #372bd0;
+    --green: #1b8248;
+    --yellow: #ffd440;
+    --lavender: #cdc1ff;
+    --mint: #8beac0;
+    --sky: #a5dcff;
+    --pink: #ffb3d4;
+    --coral: #ff6b6b;
+
+    --head: "Rubik", "Arial Rounded MT Bold", "Arial Hebrew", system-ui, sans-serif;
+    --body: "Heebo", "Helvetica Neue", "Arial Hebrew", Arial, sans-serif;
+
+    --page: 1320px;
+    --gutter: clamp(1rem, 4vw, 3.5rem);
+    --radius: clamp(1.75rem, 3vw, 2.75rem);
+    --smooth: cubic-bezier(.65, 0, .2, 1);
+    --snap: cubic-bezier(.3, 1.35, .5, 1);
+    --shadow: 0 2px 6px rgb(11 16 51 / .08), 0 30px 70px -18px rgb(11 16 51 / .38);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-block-start: 5.5rem; -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    overflow-x: clip;
+    background: var(--white);
+    color: var(--ink);
+    font: 400 1.125rem/1.6 var(--body);
+    -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, h3, p, ul, ol { margin: 0; padding: 0; }
+  ul, ol { list-style: none; }
+  img, svg { display: block; }
+  a { color: inherit; }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--indigo); outline-offset: 3px; }
+  h1, h2, h3 { font-family: var(--head); font-weight: 800; letter-spacing: -.035em; line-height: 1.02; text-wrap: balance; }
+  h2 { font-size: clamp(2.25rem, 5vw, 4.25rem); }
+  h3 { font-size: clamp(1.9rem, 3.3vw, 2.9rem); line-height: 1.05; }
+  [lang="he"] :is(h1, h2, h3) { letter-spacing: -.015em; line-height: 1.12; }
+  p { text-wrap: pretty; }
+
+  .wrap { max-width: calc(var(--page) + 2 * var(--gutter)); margin-inline: auto; padding-inline: var(--gutter); }
+  .icon { inline-size: 1.25em; block-size: 1.25em; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* Buttons */
+  .pill {
+    display: inline-flex; align-items: center; justify-content: center; gap: .6rem;
+    min-block-size: 3.5rem; padding-inline: 1.9rem; border-radius: 99rem;
+    background: var(--indigo); color: var(--white);
+    font: 700 1.125rem/1 var(--head); text-decoration: none; white-space: nowrap;
+    transition: background .2s, transform .25s var(--snap), box-shadow .25s;
+  }
+  .pill:hover { background: var(--indigo-deep); transform: translateY(-2px); box-shadow: 0 14px 28px -10px rgb(74 61 240 / .65); }
+  .pill:active { transform: scale(.97); }
+  .pill.small { min-block-size: 2.75rem; padding-inline: 1.25rem; font-size: 1rem; }
+  .pill.white { background: var(--white); color: var(--indigo-deep); min-block-size: 4rem; padding-inline: 2.4rem; font-size: 1.3rem; }
+  .pill.white:hover { background: var(--yellow); color: var(--ink); box-shadow: 0 18px 36px -12px rgb(11 16 51 / .5); }
+  .arrow { transition: transform .25s var(--snap); }
+  .pill:hover .arrow { transform: translateX(4px); }
+  [dir="rtl"] .arrow { scale: -1 1; }
+
+  /* Nav */
+  .nav { position: sticky; inset-block-start: 0; z-index: 20; background: var(--white); border-block-end: 1px solid transparent; transition: border-color .2s; }
+  .nav.scrolled { border-color: var(--line); }
+  .nav .wrap { display: flex; align-items: center; gap: 1rem; min-block-size: 4.5rem; }
+  .brand { display: inline-flex; align-items: center; gap: .6rem; min-inline-size: 2.75rem; min-block-size: 2.75rem; font: 700 1.3rem/1 var(--head); letter-spacing: -.025em; text-decoration: none; }
+  .brand img { inline-size: 2.1rem; block-size: 2.1rem; }
+  .links { display: flex; gap: .35rem; margin-inline-start: 1.25rem; }
+  .links a { display: inline-flex; align-items: center; min-block-size: 2.75rem; padding-inline: .9rem; border-radius: 99rem; font-weight: 500; font-size: 1rem; text-decoration: none; }
+  .links a:hover { background: #f0effd; color: var(--indigo-deep); }
+  .lang { display: flex; margin-inline-start: auto; }
+  .lang button { min-inline-size: 2.75rem; min-block-size: 2.75rem; padding-inline: .7rem; border-radius: 99rem; font-weight: 500; font-size: .95rem; color: var(--ink-soft); }
+  .lang button:hover { color: var(--ink); }
+  .lang button[aria-pressed="true"] { color: var(--ink); font-weight: 700; text-decoration: underline; text-decoration-thickness: 3px; text-decoration-color: var(--indigo); text-underline-offset: .4em; }
+
+  /* Real screens */
+  .frame { overflow: hidden; border-radius: 14px; background: var(--white); box-shadow: var(--shadow), 0 0 0 1px rgb(11 16 51 / .08); }
+  .frame-bar { display: flex; align-items: center; gap: 7px; block-size: 34px; padding-inline: 14px; background: #f3f3f9; border-block-end: 1px solid var(--line); }
+  .frame-bar i { inline-size: 10px; block-size: 10px; border-radius: 50%; background: var(--coral); }
+  .frame-bar i:nth-child(2) { background: var(--yellow); }
+  .frame-bar i:nth-child(3) { background: #3ecb84; }
+  .phone { padding: var(--bezel, 8px); border-radius: 13.5% / 6.8%; background: var(--ink); box-shadow: var(--shadow), inset 0 0 0 1.5px #3b4170; }
+  .phone img { inline-size: 100%; block-size: auto; border-radius: 10.5% / 5.2%; }
+
+  /* A whole app screen, never cropped */
+  .app { position: relative; }
+  .app img { inline-size: 100%; block-size: auto; }
+
+  /* Shift bars */
+  .bar { position: absolute; border-radius: 99rem; transition: transform 1.1s var(--snap); }
+
+  /* Hero */
+  .hero { position: relative; overflow: clip; padding-block: clamp(1.5rem, 3.4vw, 3rem) 0; }
+  .intro { display: grid; grid-template-columns: minmax(0, 8fr) minmax(0, 5fr); column-gap: clamp(1.5rem, 3vw, 3rem); align-items: end; }
+  .tag { display: inline-flex; padding: .45rem 1rem; border-radius: 99rem; background: #eeecff; color: var(--indigo-deep); font-weight: 500; font-size: 1rem; line-height: 1.4; }
+  h1 { font-size: clamp(2.6rem, 5.5vw, 5rem); margin-block: 1.2rem 0; line-height: 1.04; }
+  .press {
+    display: inline-block; padding: .06em .34em .1em; margin-block-start: .1em; margin-inline-start: -.06em;
+    border-radius: 99rem; background: var(--green); color: var(--white);
+    font: inherit; letter-spacing: inherit; white-space: nowrap;
+    box-shadow: 0 .1em 0 #0f5a30; transition: transform .16s, box-shadow .16s;
+  }
+  .press:hover { transform: translateY(.02em); box-shadow: 0 .08em 0 #0f5a30; }
+  .press.down, .press:active { transform: translateY(.09em); box-shadow: 0 .01em 0 #0f5a30; }
+  .sub { max-width: 33rem; font-size: clamp(1.125rem, 1.45vw, 1.3rem); line-height: 1.55; color: var(--ink-soft); }
+  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.5rem; margin-block-start: 1.4rem; }
+  .alpha { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; margin-block-start: 1.1rem; font-size: 1rem; line-height: 1.4; color: var(--ink-soft); }
+  .alpha-badge { padding: .3rem .8rem; border-radius: 99rem; background: #ffd43b; color: var(--ink); font-weight: 700; }
+  .nav-alpha { font: 700 .95rem/1.4 var(--body, inherit); letter-spacing: 0; white-space: nowrap; }
+  .text-link { display: inline-flex; align-items: center; gap: .5rem; min-block-size: 2.75rem; font: 600 1.125rem/1 var(--head); text-decoration: underline; text-decoration-thickness: 2px; text-decoration-color: var(--indigo); text-underline-offset: .4em; }
+  .text-link:hover { color: var(--indigo-deep); }
+
+  .show { position: relative; display: flex; align-items: flex-end; justify-content: center; gap: clamp(1rem, 2vw, 1.75rem); margin-block-start: 1.1rem; padding-block-end: 2rem; perspective: 2200px; }
+  .show .screen { position: relative; flex: 0 1 auto; inline-size: min(100%, max(40rem, (100vh - 8rem) * 1.6)); transition: transform .5s ease-out; }
+  .show .phone { --bezel: 7px; z-index: 2; position: relative; flex: none; inline-size: clamp(11rem, 17vw, 16rem); margin-block-end: -1rem; transform: rotate(3deg); }
+  .story { position: relative; z-index: 1; display: flex; justify-content: center; gap: .5rem; margin-block-start: clamp(1.75rem, 2.6vw, 2.5rem); }
+  .story li { display: flex; align-items: center; gap: .6rem; padding-block: .4rem; padding-inline: .4rem 1.1rem; border-radius: 99rem; color: var(--ink-soft); font: 600 1.05rem/1.2 var(--head); white-space: nowrap; transition: background .35s, color .35s; }
+  .story b { font-weight: inherit; }
+  .story .num { flex: none; border-color: currentColor; transition: background .35s; }
+  .story .done .num { background: var(--mint); border-color: var(--mint); color: var(--ink); }
+  .story [aria-current] { background: var(--ink); color: var(--white); }
+  .story [aria-current] .num { background: var(--yellow); border-color: var(--yellow); color: var(--ink); }
+  .show .bar { block-size: 21%; }
+  .b1 { inset-block-start: 1%; left: 46%; inline-size: 80%; background: var(--yellow); }
+  .b2 { inset-block-start: 22%; left: -14%; inline-size: 70%; background: var(--sky); }
+  .b3 { inset-block-start: 48%; left: 52%; inline-size: 70%; background: var(--pink); }
+  .b4 { inset-block-start: 76%; left: -9%; inline-size: 118%; background: var(--mint); }
+  .is-empty .b1 { transform: translate(-6%, 10%) rotate(-5deg); }
+  .is-empty .b2 { transform: translate(5%, -14%) rotate(7deg); }
+  .is-empty .b3 { transform: translate(-3%, 14%) rotate(-7deg); }
+  .is-empty .b4 { transform: translate(3%, -4%) rotate(3deg); }
+
+  /* Letters typed over the app's own empty text field, until the real picture of the finished sentence takes over */
+  .stage { container-type: inline-size; }
+  .typed { position: absolute; z-index: 2; display: none; align-items: center; overflow: hidden; background: var(--white); color: #020817; font-family: system-ui, sans-serif; white-space: pre; }
+  .typed::after { content: ""; flex: none; inline-size: .08em; block-size: 1.2em; background: currentColor; animation: blink 1.1s steps(2, jump-none) infinite; }
+  #heroDesk .typed { left: 69.65%; top: 92.1%; inline-size: 23.4%; block-size: 3.1%; font-size: .875cqw; }
+  #heroPhone .typed { left: 6.9%; top: 94.65%; inline-size: 73.8%; block-size: 3.6%; font-size: 3.883cqw; }
+
+  [lang="he"] .typed { direction: rtl; }
+  [lang="he"] #heroDesk .typed { left: 6.9%; inline-size: 23.5%; }
+  [lang="he"] #heroPhone .typed { left: 19.9%; }
+
+  /* The same sentence, large enough to read while the whole screen is in view */
+  .lens { position: absolute; z-index: 4; inset-block-end: 15%; right: 3%; max-inline-size: 47%; padding: .5em .8em .55em; border-radius: 1em; border-end-end-radius: .2em; background: var(--indigo); color: var(--white); font: 600 2.7cqw/1.25 var(--head); letter-spacing: -.01em; box-shadow: 0 14px 30px -10px rgb(11 16 51 / .5); transform-origin: 100% 100%; transition: transform .3s var(--snap); }
+  .lens::after { content: ""; display: inline-block; inline-size: .09em; block-size: 1em; margin-inline-start: .08em; vertical-align: -.14em; background: currentColor; animation: blink 1.1s steps(2, jump-none) infinite; }
+  .lens:empty { visibility: hidden; transform: scale(.6); }
+  .phone .lens { inset-block-end: 10.5%; right: 5%; max-inline-size: 88%; font-size: 8cqw; }
+
+  [lang="he"] .lens { right: auto; left: 3%; direction: rtl; letter-spacing: 0; transform-origin: 0 100%; }
+  [lang="he"] .phone .lens { left: 5%; }
+
+  /* The group chat */
+  .chat { position: absolute; inset: 0; z-index: 6; display: flex; flex-direction: column; background: #efe7dc; color: #111b21; font: 400 5.1cqw/1.35 var(--body); text-align: start; transition: transform .55s var(--smooth); }
+  .chat.away { transform: translateX(104%); }
+  .chat-head { display: flex; align-items: center; gap: .55em; padding: 1.1em .7em .7em; background: #0b6b5b; color: var(--white); }
+  .chat-head .icon { inline-size: 1.4em; block-size: 1.4em; }
+  [dir="rtl"] .chat-head > .icon { scale: -1 1; }
+  .group { display: grid; place-items: center; flex: none; inline-size: 2.4em; block-size: 2.4em; border-radius: 50%; background: var(--yellow); color: var(--ink); font: 700 .95em/1 var(--head); }
+  .who { min-inline-size: 0; display: grid; line-height: 1.25; }
+  .who b { font-weight: 700; font-size: 1.05em; }
+  .who small { font-size: .74em; color: #d6efe8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chat-body { flex: 1; min-block-size: 0; display: flex; flex-direction: column; align-items: flex-start; gap: .5em; padding: .8em .7em; overflow: hidden; }
+  .day { align-self: center; padding: .15em .8em; border-radius: .6em; background: var(--white); font-size: .74em; color: #54656f; }
+  .msg { max-inline-size: 86%; padding: .4em .65em .3em; border-radius: .75em; border-start-start-radius: .15em; background: var(--white); box-shadow: 0 1px 1px rgb(11 20 26 / .14); transition: transform .4s var(--snap), opacity .2s; }
+  .msg > span, .msg u { display: block; }
+  .msg .from { display: block; font-weight: 700; font-size: .82em; }
+  .ethan { color: #b3401f; } .ava { color: #7a3fc4; } .emma { color: #c02672; } .ben { color: #1d6fa8; }
+  .msg.mine { align-self: flex-end; max-inline-size: 90%; padding-block-start: .55em; border-start-start-radius: .75em; border-start-end-radius: .15em; background: #d9fdd3; }
+  .msg u { color: #0a66b7; font-size: .9em; white-space: nowrap; }
+  .msg time { display: flex; align-items: center; justify-content: flex-end; gap: .3em; font-size: .68em; color: #54656f; }
+  .msg time svg { inline-size: 1.5em; block-size: .85em; fill: none; stroke: #1f8fd0; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+  .thumb { inline-size: 2em; block-size: 2em; margin-block-start: .15em; fill: var(--yellow); stroke: #8a5a00; stroke-width: 1.3; stroke-linejoin: round; }
+  .msg.later { visibility: hidden; opacity: 0; transform: translateY(1em) scale(.92); }
+  .chat-foot { display: flex; align-items: center; gap: .5em; padding: .5em .6em .9em; }
+  .chat-foot span { flex: 1; block-size: 2.4em; border-radius: 99em; background: var(--white); }
+  .chat-foot i { display: grid; place-items: center; inline-size: 2.4em; block-size: 2.4em; border-radius: 50%; background: #0b6b5b; color: var(--white); }
+
+  .chat .msg { transition-delay: .25s; }
+
+  /* The same chat on a computer: the list on one side, the conversation on the other */
+  .deskchat { position: absolute; inset: 0; z-index: 6; display: grid; grid-template-columns: 31% minmax(0, 1fr); background: var(--white); color: #111b21; font: 400 1.5cqw/1.35 var(--body); text-align: start; transition: transform .55s var(--smooth); }
+  .deskchat.away { transform: translateY(104%); }
+  .deskchat aside { min-inline-size: 0; border-inline-end: 1px solid #dfe5e7; }
+  .deskchat .find { display: flex; align-items: center; gap: .7em; margin: 1.1em 1em .8em; padding: .55em .9em; border-radius: 99em; background: #f0f2f5; color: #54656f; }
+  .deskchat .find i { flex: 1; block-size: .5em; max-inline-size: 7em; border-radius: 1em; background: #cfd6da; }
+  .deskchat li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: .8em; padding: .75em 1em; }
+  .deskchat li.open { background: #e6f3ee; }
+  .deskchat li i { display: grid; place-items: center; inline-size: 2.9em; block-size: 2.9em; border-radius: 50%; background: var(--hue); color: var(--ink); font: 700 1em/1 var(--head); }
+  .deskchat li span { min-inline-size: 0; display: grid; }
+  .deskchat li b { font-weight: 700; }
+  .deskchat li small, .deskchat li b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .deskchat li small { font-size: .88em; color: #54656f; }
+  .deskchat li time { align-self: start; padding-block-start: .3em; font-size: .78em; color: #54656f; }
+  .deskchat .chat { position: relative; inset: auto; min-inline-size: 0; font-size: 1.75cqw; transition: none; }
+  .deskchat .chat .msg { max-inline-size: 60%; transition-delay: 0s; }
+  .deskchat .chat-head { padding: .75em 1em; background: #f0f2f5; color: #111b21; }
+  .deskchat .chat-head > .icon { display: none; }
+  .deskchat .who small { color: #54656f; }
+  .deskchat .chat-body { padding: 1em 2.2em; gap: .55em; }
+  .deskchat .chat-foot { padding: .6em 1em; background: #f0f2f5; }
+
+  .cursor { position: absolute; z-index: 5; inline-size: 30px; block-size: 30px; margin: -3px 0 0 -4px; transition: left .9s var(--smooth), top .9s var(--smooth), opacity .3s; pointer-events: none; }
+  .cursor svg { inline-size: 100%; block-size: 100%; filter: drop-shadow(0 3px 5px rgb(11 16 51 / .4)); }
+  .cursor::before { content: ""; position: absolute; left: -26px; top: -26px; inline-size: 60px; block-size: 60px; border-radius: 50%; border: 4px solid var(--indigo); opacity: 0; }
+  .cursor.tap { inline-size: 0; block-size: 0; margin: 0; transition: none; }
+  .cursor.tap::before { left: -24px; top: -24px; inline-size: 48px; block-size: 48px; border: 3px solid var(--white); background: rgb(74 61 240 / .6); box-shadow: 0 0 0 2px var(--indigo); }
+  .cursor.tap.click::before { animation-duration: .8s; }
+  .cursor.click::before { animation: ring .6s ease-out; }
+  .cursor.click svg { animation: tap .3s ease-out; }
+  @keyframes ring { from { opacity: 1; transform: scale(.25); } to { opacity: 0; transform: scale(1.3); } }
+  @keyframes tap { 50% { transform: scale(.78); } }
+
+  /* Three hooks */
+  .hooks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin-block-start: 2rem; position: relative; }
+  .hooks a {
+    display: flex; align-items: center; gap: .9rem; min-block-size: 5.25rem; padding: .75rem 1.6rem .75rem .9rem; border-radius: 99rem;
+    font: 700 clamp(1.05rem, 1.55vw, 1.4rem)/1.15 var(--head); letter-spacing: -.02em; text-decoration: none; transition: transform .3s var(--snap);
+  }
+  [dir="rtl"] .hooks a { padding: .75rem .9rem .75rem 1.6rem; letter-spacing: 0; }
+  .hooks a > span:nth-child(2) { text-wrap: balance; }
+  .hooks a:hover { transform: translateY(-5px); }
+  .hooks .dot { display: grid; place-items: center; flex: none; inline-size: 3.75rem; block-size: 3.75rem; border-radius: 50%; background: var(--ink); color: var(--white); }
+  .hooks .icon { inline-size: 1.7rem; block-size: 1.7rem; }
+  .hooks .down { margin-inline-start: auto; inline-size: 1.3rem; }
+  .hooks li:nth-child(1) a { background: var(--yellow); }
+  .hooks li:nth-child(2) a { background: var(--mint); }
+  .hooks li:nth-child(3) a { background: var(--lavender); }
+
+  /* By hand, or one sentence */
+  .band { padding-block-start: clamp(5rem, 9vw, 8rem); }
+  .band h2 { margin-block-end: clamp(1.75rem, 3.4vw, 3rem); }
+  .ways { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); gap: clamp(1.5rem, 4vw, 4rem); align-items: stretch; }
+  .ways h3 { font-size: 1.5rem; line-height: 1.2; letter-spacing: -.02em; }
+  .hand { display: flex; flex-direction: column; padding-block: clamp(.5rem, 2vw, 2rem); }
+  .hand ol { flex: 1; display: flex; flex-direction: column; margin-block-start: 1rem; }
+  .hand li { flex: 1; display: flex; align-items: center; gap: 1rem; min-block-size: 3.5rem; border-block-start: 1px solid var(--line); font: 500 1.2rem/1.3 var(--head); }
+  .hand .num { flex: none; }
+  .hand .hit .num { background: var(--pink); }
+  .say { display: flex; flex-direction: column; align-items: flex-start; gap: 1.5rem; padding: clamp(1.5rem, 3.6vw, 3.25rem); border-radius: var(--radius); background: var(--pink); }
+  .quote { margin-block: auto; padding: 1.1rem 1.6rem 1.2rem; border-radius: 2rem; border-end-start-radius: .4rem; background: var(--ink); color: var(--white); font: 700 clamp(1.7rem, 3.5vw, 3.1rem)/1.16 var(--head); letter-spacing: -.025em; text-wrap: balance; }
+  [lang="he"] .quote { letter-spacing: 0; line-height: 1.25; }
+  .covers { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; font-weight: 500; }
+  .covers ul { display: flex; flex-wrap: wrap; gap: .5rem; }
+  .covers li { display: flex; align-items: center; gap: .5rem; padding: .45rem 1rem .45rem .8rem; border-radius: 99rem; background: var(--white); line-height: 1.35; }
+  .covers .icon { color: var(--green); stroke-width: 3; }
+  .say .note { margin: 0; }
+
+  /* Why */
+  .why { padding-block: clamp(5rem, 9vw, 8.5rem) clamp(4.5rem, 8vw, 8rem); }
+  .why h2 { max-width: 16ch; margin-block-end: clamp(2rem, 4vw, 3.5rem); }
+  .panels { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: clamp(1rem, 1.7vw, 1.5rem); }
+  .panel { position: relative; overflow: hidden; border-radius: var(--radius); --pad: clamp(1.5rem, 3.6vw, 3.25rem); }
+  .copy { position: relative; z-index: 1; padding: var(--pad); }
+  .eyebrow { font: 700 1rem/1.3 var(--head); margin-block-end: 1rem; }
+  .copy h3 + p { margin-block-start: 1.25rem; max-width: 34rem; }
+  .chips { display: flex; flex-wrap: wrap; gap: .5rem; margin-block-start: 1.5rem; }
+  .chips li { padding: .5rem 1rem; border-radius: 99rem; font-weight: 500; font-size: 1rem; line-height: 1.35; }
+
+  .privacy { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); background: var(--navy); color: var(--white); }
+  .privacy .copy { align-self: center; padding-inline-end: 0; }
+  .privacy h3 { font-size: clamp(2.2rem, 3.7vw, 3.3rem); line-height: 1.04; }
+  [lang="he"] .privacy h3 { line-height: 1.1; }
+  .privacy .eyebrow { color: var(--mint); }
+  .privacy .copy p:not(.eyebrow) { color: #c9cdea; }
+  .privacy .chips { flex-direction: column; align-items: flex-start; gap: .75rem; margin-block-start: 2rem; }
+  .privacy .chips li { display: flex; align-items: center; gap: .7rem; padding: 0; font-weight: 500; font-size: 1.125rem; }
+  .privacy .chips .icon { color: var(--mint); stroke-width: 3; }
+  .vault { align-self: center; padding: calc(var(--pad) + .5rem) var(--pad); }
+  .vault .device { position: relative; border-radius: 20px; padding: 10px; background: #1a2050; box-shadow: 0 0 0 3px var(--mint), 0 0 90px 4px rgb(139 234 192 / .28); }
+  .vault .app img { border-radius: 10px; }
+  .orbit { position: absolute; inset: -1.5px; inline-size: calc(100% + 3px); block-size: calc(100% + 3px); overflow: visible; pointer-events: none; }
+  .orbit rect { fill: none; stroke: var(--mint); stroke-width: 11; stroke-linecap: round; stroke-dasharray: 0 20; filter: drop-shadow(0 0 7px var(--mint)); animation: orbit 11s linear infinite; }
+  @keyframes orbit { to { stroke-dashoffset: -20; } }
+  .seal { position: absolute; inset-block-start: 0; inset-inline-start: 2.25rem; transform: translateY(-62%); display: flex; align-items: center; gap: .6rem; padding-block: .7rem; padding-inline: 1.1rem 1.35rem; border-radius: 99rem; background: var(--mint); color: var(--ink); font: 700 1.15rem/1.2 var(--head); white-space: nowrap; box-shadow: 0 0 0 6px var(--navy); }
+  .seal.offline { inset-block: auto 0; inset-inline: auto 2.25rem; transform: translateY(58%); background: #1a2050; color: var(--white); font-weight: 600; font-size: 1rem; box-shadow: inset 0 0 0 2px var(--mint), 0 0 0 6px var(--navy); }
+  .seal.offline .icon { color: var(--mint); }
+
+  .ai { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); align-items: center; background: var(--yellow); }
+  .ai .chips li { background: var(--ink); color: var(--white); }
+  .note { margin-block-start: 1rem; font-size: 1rem; }
+  .talk { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 1.25rem; align-items: center; padding-block: 2.5rem; padding-inline-end: var(--pad); }
+  .talk .phone { --bezel: 10px; grid-column: 2; grid-row: 1 / span 2; inline-size: 18.5rem; }
+  .said { justify-self: end; padding: .85rem 1.25rem; font: 600 1.2rem/1.3 var(--head); border-radius: 1.5rem; box-shadow: 0 14px 30px -10px rgb(11 16 51 / .45); }
+  .said-en { align-self: end; background: var(--indigo); color: var(--white); }
+  .said-he { align-self: start; margin-block-start: .9rem; background: var(--white); color: var(--ink); }
+  .caret { display: inline-block; inline-size: 3px; block-size: 1.05em; margin-inline-start: 3px; vertical-align: -.16em; background: currentColor; animation: blink 1.1s steps(2, jump-none) infinite; }
+  @keyframes blink { to { opacity: 0; } }
+
+  .solver { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); grid-template-rows: auto 1fr; background: var(--lavender); }
+  .solver .copy { grid-column: 2; padding-inline-start: 0; padding-block-end: 0; }
+  .week { grid-column: 1; grid-row: 1 / span 2; align-self: center; margin: var(--pad); }
+  .week .app { border-radius: 14px; background: var(--white); box-shadow: var(--shadow); overflow: hidden; }
+  .mark { position: absolute; z-index: 3; border-radius: 99rem; box-shadow: 0 0 0 .3cqw var(--indigo), 0 0 0 .75cqw rgb(74 61 240 / .25); opacity: 0; transform: scale(1.12, 1.5); transition: opacity .3s, transform .45s var(--snap); }
+  .mark.lit { opacity: 1; transform: none; }
+  .took { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: .35rem 1.5rem; margin-block-start: 1.4rem; font: 700 clamp(1.15rem, 1.7vw, 1.5rem)/1.25 var(--head); }
+  .took strong { font-weight: 800; font-size: 1.45em; line-height: 1.1; color: var(--indigo-deep); white-space: nowrap; }
+  .took small { grid-column: 1 / -1; font: 400 1rem/1.45 var(--body); }
+  .rules { grid-column: 2; padding: 1.75rem var(--pad) var(--pad); padding-inline-start: 0; }
+  .rules h4 { margin: 0 0 .9rem; font: 700 1.25rem/1.2 var(--head); }
+  .rules ul { display: grid; gap: .7rem; }
+  .rules li { display: flex; align-items: flex-start; gap: .6rem; font-weight: 500; line-height: 1.4; }
+  .tick { display: grid; place-items: center; flex: none; inline-size: 1.5rem; block-size: 1.5rem; border-radius: 50%; background: var(--green); color: var(--white); }
+  .tick .icon { inline-size: .95rem; block-size: .95rem; stroke-width: 3.5; }
+
+  /* Two measured numbers */
+  .numbers { padding-block-end: clamp(5rem, 9vw, 8.5rem); }
+  .numbers h2 { margin-block-end: clamp(1.5rem, 3vw, 2.5rem); }
+  .figures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(2rem, 6vw, 6rem); }
+  .figures strong { display: block; color: var(--indigo); font: 900 clamp(5.5rem, 13vw, 11.5rem)/1 var(--head); letter-spacing: -.05em; }
+  .figures div + div strong { color: var(--green); }
+  [lang="he"] .figures strong { letter-spacing: -.03em; }
+  .figures p { max-width: 24ch; margin-block-start: .75rem; font: 700 clamp(1.3rem, 2vw, 1.7rem)/1.25 var(--head); letter-spacing: -.015em; text-wrap: balance; }
+  .figures small { display: block; max-width: 30rem; margin-block-start: .9rem; font-size: 1rem; line-height: 1.5; color: var(--ink-soft); text-wrap: pretty; }
+
+  /* Film */
+  .film { padding-block: clamp(4rem, 7vw, 6.5rem) clamp(4.5rem, 8vw, 7.5rem); background: var(--sky); transition: background-color 1s ease; }
+  .film-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: .75rem 2rem; margin-block-end: clamp(1.75rem, 3vw, 2.75rem); }
+  .film-sub { display: flex; align-items: center; gap: 1.25rem; }
+  .film-sub p { font-size: 1.2rem; line-height: 1.4; }
+  .player { display: grid; grid-template-columns: minmax(0, 1fr) minmax(17rem, 21rem); gap: clamp(1.25rem, 2.2vw, 2.25rem); align-items: stretch; }
+  .stage-wrap { position: relative; }
+  .stage { position: relative; aspect-ratio: 16 / 10; overflow: hidden; background: var(--white); }
+  .phone .stage { aspect-ratio: 1236 / 2517; border-radius: 10.5% / 5.2%; }
+  .camera { position: absolute; inset: 0; transform-origin: 0 0; transition: transform 1.15s var(--smooth); }
+  .camera img { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; border-radius: 0; visibility: hidden; }
+  .camera img.under { visibility: visible; }
+  .camera img.on { visibility: visible; z-index: 1; }
+  :is(#stage, #solveStage) .cursor { inline-size: clamp(20px, 3vw, 34px); block-size: clamp(20px, 3vw, 34px); }
+
+  .side { display: flex; flex-direction: column; }
+  .steps { display: flex; flex-direction: column; justify-content: space-between; flex: 1; gap: .25rem; }
+  .steps button { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: .85rem; inline-size: 100%; min-block-size: 2.75rem; padding: .7rem 1rem .8rem .8rem; border-radius: 1.25rem; text-align: start; overflow: hidden; transition: background .3s; }
+  [dir="rtl"] .steps button { padding: .7rem .8rem .8rem 1rem; }
+  .steps button:hover { background: rgb(255 255 255 / .45); }
+  .steps button[aria-current] { background: var(--white); box-shadow: 0 14px 30px -16px rgb(11 16 51 / .5); }
+  .num { grid-row: span 2; display: grid; place-items: center; inline-size: 2rem; block-size: 2rem; border-radius: 50%; border: 2px solid var(--ink); font: 700 1rem/1 var(--head); }
+  [aria-current] .num { background: var(--indigo); border-color: var(--indigo); color: var(--white); }
+  .steps strong { font: 700 1.125rem/1.3 var(--head); padding-block-start: .2rem; }
+  .steps small { font-size: 1rem; line-height: 1.4; color: #2b3154; }
+  .progress { position: absolute; inset-block-end: 0; inset-inline: 0; block-size: 4px; background: var(--indigo); transform: scaleX(0); transform-origin: 0 50%; }
+  [dir="rtl"] .progress { transform-origin: 100% 50%; }
+  [aria-current] .progress { transform: scaleX(1); }
+  .running [aria-current] .progress { animation: fill var(--time) linear both; }
+  @keyframes fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+  .toggle { display: grid; place-items: center; flex: none; inline-size: 3rem; block-size: 3rem; border-radius: 50%; background: var(--ink); color: var(--white); transition: transform .25s var(--snap); }
+  .toggle:hover { transform: scale(1.08); }
+  .toggle .icon { fill: currentColor; }
+  .toggle .i-pause, .running .toggle .i-play { display: none; }
+  .running .toggle .i-pause { display: block; }
+  .now { display: none; }
+
+  /* Closing */
+  .end { position: relative; overflow: hidden; background: var(--indigo); color: var(--white); padding-block: clamp(5rem, 9vw, 8.5rem) clamp(15rem, 24vw, 23rem); }
+  .end .wrap { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 2.5rem; text-align: center; }
+  .end h2 { max-width: 15ch; font-size: clamp(2.6rem, 7vw, 6.25rem); }
+  .end :focus-visible { outline-color: var(--yellow); }
+  .rows { position: absolute; inset-inline: 0; inset-block-end: 0; block-size: clamp(12rem, 20vw, 19rem); }
+  .rows .bar { block-size: 29%; }
+  .rows .bar:nth-child(1) { inset-block-start: 0;   left: -4%; inline-size: 36%; background: var(--yellow); }
+  .rows .bar:nth-child(2) { inset-block-start: 0;   left: 34%; inline-size: 24%; background: var(--pink); }
+  .rows .bar:nth-child(3) { inset-block-start: 0;   left: 60%; inline-size: 48%; background: var(--sky); }
+  .rows .bar:nth-child(4) { inset-block-start: 33%; left: -8%; inline-size: 24%; background: var(--mint); }
+  .rows .bar:nth-child(5) { inset-block-start: 33%; left: 18%; inline-size: 44%; background: var(--lavender); }
+  .rows .bar:nth-child(6) { inset-block-start: 33%; left: 64%; inline-size: 20%; background: var(--yellow); }
+  .rows .bar:nth-child(7) { inset-block-start: 33%; left: 86%; inline-size: 30%; background: var(--pink); }
+  .rows .bar:nth-child(8) { inset-block-start: 66%; left: -4%; inline-size: 50%; background: var(--sky); }
+  .rows .bar:nth-child(9) { inset-block-start: 66%; left: 48%; inline-size: 26%; background: var(--mint); }
+  .rows .bar:nth-child(10) { inset-block-start: 66%; left: 76%; inline-size: 30%; background: var(--lavender); }
+  .rows.is-empty .bar:nth-child(odd) { transform: translateY(18%) rotate(-7deg); }
+  .rows.is-empty .bar:nth-child(even) { transform: translateY(-14%) rotate(8deg); }
+
+  footer .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; padding-block: 1.5rem; }
+  .foot-links { display: flex; flex-wrap: wrap; justify-content: flex-end; column-gap: 1.5rem; margin-inline-start: auto; }
+  footer a:not(.brand) { display: inline-flex; align-items: center; min-block-size: 2.75rem; font-weight: 500; text-underline-offset: .3em; }
+
+  /* Legal dialogs */
+  html:has(dialog[open]) { overflow: hidden; scrollbar-gutter: stable; }
+  .legal { inline-size: min(42rem, calc(100% - 1.5rem)); max-inline-size: none; max-block-size: 85vh; max-block-size: 85dvh; padding: 0; border: 0; border-radius: var(--radius); background: var(--white); color: var(--ink); box-shadow: var(--shadow); overflow: hidden; }
+  .legal[open] { display: flex; flex-direction: column; animation: legal-in .25s ease-out; }
+  .legal::backdrop { background: rgb(10 14 44 / .6); }
+  @keyframes legal-in { from { opacity: 0; transform: translateY(1rem); } }
+  .legal-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem clamp(1.25rem, 4vw, 2.25rem); border-block-end: 1px solid var(--line); }
+  .legal h2 { font-size: clamp(1.5rem, 3vw, 2rem); line-height: 1.15; }
+  .legal-close { display: grid; place-items: center; flex: none; inline-size: 2.75rem; block-size: 2.75rem; border-radius: 50%; background: #f0effd; }
+  .legal-close:hover { background: var(--lavender); }
+  .legal-note { padding: .6rem clamp(1.25rem, 4vw, 2.25rem); background: #eeecff; color: var(--indigo-deep); font-weight: 500; font-size: 1rem; }
+  .legal-note:empty { display: none; }
+  .legal-body { min-block-size: 0; overflow-y: auto; overscroll-behavior: contain; padding: 1.25rem clamp(1.25rem, 4vw, 2.25rem) 2rem; font-size: 1rem; line-height: 1.65; color: var(--ink-soft); overflow-wrap: break-word; }
+  .legal-body:focus-visible { outline-offset: -3px; }
+  .legal-body section { margin-block-start: 1.75rem; }
+  .legal-body h3 { margin-block-end: .6rem; color: var(--ink); font-size: 1.2rem; font-weight: 700; letter-spacing: -.01em; line-height: 1.3; }
+  .legal-body :is(p, ul) + :is(p, ul) { margin-block-start: .65rem; }
+  .legal-body ul { list-style: disc; padding-inline-start: 1.25rem; }
+  .legal-body li + li { margin-block-start: .35rem; }
+  .legal-body strong { color: var(--ink); }
+  .legal-body a { color: var(--indigo); text-underline-offset: .2em; }
+  .legal-date { font-size: .9375rem; }
+
+  /* Tablet */
+  @media (max-width: 1040px) {
+    .links { display: none; }
+    .intro { grid-template-columns: minmax(0, 1fr); row-gap: 1.25rem; }
+    .hero h1 { font-size: clamp(2.6rem, 8vw, 5rem); }
+    .story li:not([aria-current]) { padding: .4rem; }
+    .story li:not([aria-current]) b { display: none; }
+    .hooks .down { display: none; }
+    .privacy { grid-template-columns: minmax(0, 1fr); }
+    .privacy .copy { padding-inline-end: var(--pad); padding-block-end: 0; }
+    .vault { padding-block-start: 3.25rem; }
+    .ways { grid-template-columns: minmax(0, 1fr); }
+    .hand { padding-block: 0; }
+    .ai { grid-template-columns: minmax(0, 1fr); }
+    .ai .copy { padding-block-end: 0; }
+    .talk { justify-content: center; grid-template-columns: auto auto; padding-inline: var(--pad); }
+    .solver { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+    .solver .copy, .week, .rules { grid-column: 1; grid-row: auto; }
+    .solver .copy, .rules { padding-inline: var(--pad); }
+    .week { margin-block: 2rem 0; }
+    .rules ul { grid-template-columns: repeat(2, minmax(0, auto)); justify-content: start; gap: .8rem 2rem; }
+    .player { grid-template-columns: minmax(0, 1fr); }
+    .steps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-block-start: 1.5rem; }
+  }
+
+  /* Phone */
+  @media (max-width: 699px) {
+    body { font-size: 1.0625rem; }
+    .nav .wrap { min-block-size: 4rem; gap: .5rem; }
+    .brand { font-size: 1.2rem; }
+    .nav:not(.scrolled) .pill, .nav.scrolled .brand span, .nav-alpha { display: none; }
+    .tag { font-size: .9375rem; }
+    .hero h1 { margin-block: 1.1rem 0; font-size: clamp(2.1rem, 9.5vw, 4rem); }
+    .press { min-block-size: 2.75rem; }
+    .actions { margin-block-start: 1.6rem; }
+    .actions .pill { inline-size: 100%; }
+    .actions .text-link { margin-inline: auto; }
+    .show { flex-direction: column; align-items: center; margin-block-start: 1.75rem; }
+    .show .screen { inline-size: 100%; }
+    .show .phone { inline-size: 62%; margin-block-end: 0; }
+    .show .bar { block-size: 13%; }
+    .show .cursor:not(.tap) { inline-size: 22px; block-size: 22px; }
+    .story { gap: .15rem; margin-block-start: 1.5rem; }
+    .story li { gap: .5rem; padding-block: .3rem; padding-inline: .3rem .9rem; font-size: 1rem; }
+    .story li:not([aria-current]) { padding: .3rem .15rem; }
+    .story .num { inline-size: 1.75rem; block-size: 1.75rem; font-size: .95rem; }
+    .hooks .down { display: block; }
+    .hooks { grid-template-columns: minmax(0, 1fr); gap: .65rem; margin-block-start: 2rem; }
+    .hooks a { min-block-size: 4.25rem; font-size: 1.15rem; padding-block: .5rem; }
+    .hooks .dot { inline-size: 3.1rem; block-size: 3.1rem; }
+    .vault { padding-inline: 1rem; padding-block-end: 2.5rem; }
+    .vault .device { padding: 6px; border-radius: 14px; }
+    .vault .app img { border-radius: 8px; }
+    .orbit rect { rx: 15.5px; stroke-width: 9; }
+    .seal { inset-inline-start: 1rem; transform: translateY(-78%); padding-block: .6rem; font-size: 1.05rem; }
+    .seal.offline { inset-inline-end: 1rem; font-size: .95rem; }
+    .talk { justify-content: stretch; grid-template-columns: minmax(0, 1fr); padding: 1.75rem var(--pad) var(--pad); }
+    .talk .phone { --bezel: 9px; grid-column: 1; grid-row: auto; justify-self: center; inline-size: min(18rem, 100%); margin-block-start: 1.5rem; }
+    .said-en { justify-self: start; }
+    .week { margin-inline: 1rem; }
+    .week .app { border-radius: 10px; }
+    .took { grid-template-columns: minmax(0, 1fr); margin-inline: .5rem; }
+    .said { font-size: 1.05rem; padding-inline: 1rem; }
+    .rules ul { grid-template-columns: minmax(0, 1fr); }
+    .player { gap: 0; }
+    .figures { grid-template-columns: minmax(0, 1fr); gap: 2.75rem; }
+    .stage-wrap { margin-inline: calc(var(--gutter) * -.5); }
+    .frame-bar { block-size: 24px; }
+    .frame-bar i { inline-size: 8px; block-size: 8px; }
+    /* Too small for the whole window, so the list keeps only its pictures */
+    .deskchat { grid-template-columns: 15% minmax(0, 1fr); font-size: 2.9cqw; }
+    .deskchat :is(.find, li span, li time, .day, .msg:not([data-turn])) { display: none; }
+    .deskchat li { grid-template-columns: auto; justify-content: center; padding-inline: 0; }
+    .deskchat .chat { font-size: 3.3cqw; }
+    .deskchat .chat-foot { display: none; }
+    .deskchat .chat .msg { max-inline-size: 75%; }
+    .now { display: block; order: -1; min-block-size: 9rem; padding-block-start: 1.75rem; }
+    .now strong { display: block; font: 800 1.6rem/1.15 var(--head); letter-spacing: -.02em; }
+    .now span { display: block; margin-block-start: .4rem; }
+    .side { flex-direction: row; flex-wrap: wrap; align-items: center; gap: .75rem; }
+    .now { inline-size: 100%; }
+    .film-sub { inline-size: 100%; justify-content: space-between; }
+    .steps { flex-direction: row; display: flex; gap: 0; margin: 0; }
+    .steps button { display: grid; place-items: center; grid-template-columns: auto; inline-size: 2.75rem; block-size: 2.75rem; padding: 0; border-radius: 50%; }
+    [dir="rtl"] .steps button { padding: 0; }
+    .steps button[aria-current] { background: none; box-shadow: none; }
+    .steps strong, .steps small { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); padding: 0; }
+    .steps button { overflow: visible; }
+    .steps .progress { inset-inline: .5rem; inset-block-end: -.35rem; border-radius: 4px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<header class="nav" id="nav">
+  <div class="wrap">
+    <a class="brand" href="#top"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMAAAADACAYAAABS3GwHAAAACXBIWXMAAAsTAAALEwEAmpwYAAAgAElEQVR4nO1dB5gURRae2UBUYQHJCBKULCiI5KzEU49wBAEFyVlAkiCiHkhQcpCoBwqCSFJyWrIERVgkLzlIZpe07Pa773+7A8vudHV1z+yk7v++uvPWme6e6npVL/zvPRtZsGBi2Lz9ABYseBOWAFgwNSwBsGBqWAJgwdSwBMCCqWEJgAVTwxIAC6aGJQAWTA1LACyYGpYAWDA1LAGwYGpYAmDB1LAEwIKpYQmABVPDEgALpoYlABZMDUsALJgalgBYMDUsAbBgalgCYMHUsATAgqlhCYAFU8MSAAumhiUAFkwNSwAsmBqWAFgwNSwBcBMUBQP/RfTg/gO6ePEiHTt2jNavX08rlq+gRYsW04QJE2jYsGE0YMAA+vjjj6l///78z1988QVNmzaNfv75Z1q9ejWFh2+hM2fO0D///EP379/n6/K1LbgdlgC4iIcPH9LefXvp2xnfUvdu3ahy5cpUpEgRypgxI6VLl46Cg4LJZrNpDrv9yT8HBwfTc889R5kyZaJixYpT1WpVqXPnzjRy5Ehau3YtXblyxds/O2BgCYAksP9iF751+zaFh4fTZ599RtWqVaNnn31GaoG7c9jtdsqbNy81a9aMJk6cSPv27adbt29Zp4QBWAIggbt379KyZcvovffeozy58/AO7elFLxohISGUJ08eFog5c+bShQsXNH+TJSrxsARABTExMfT7779Tly5dKHfu3Lzrenuhy54OadKkodq1a9Ps2bPp8uXLFBcXF3+CeXtSfRCWACTB7du36YcffqDy5ctTaGio1xe0qyNL5szUunVr2rhhAz169Mjb0+tzsAQgATdu3KDRo0dRoUKF/Ga31zOCQ4KpTJkyNG/ePIqOjvL2dPsMTC8A169fp7Fjx1L2bNndrpenS5+OXnzxRSpatCg1btyEevToQT179qRPPvmERowYQaNHj6YRI0bS4MGDqXv37qxutWnTmsq+/joLYpYsWSgoKMitAmm32algwULskr1z5w6ZHaYVgJiHMTTj2xlUoEABNywsO+XIkZ3eeust9u9Dhdq/fz+dO3eObYnEcDhqxPq4wv/566+/WFhy5szl9hMBQvXyyy/zifDg4UMyK0wnADAIw7duZXXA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" alt=""><span>Tumbleweed</span><span class="alpha-badge nav-alpha" data-i18n="alpha_badge">Public alpha</span></a>
+    <nav class="links" data-i18n-label="nav_label" aria-label="Page sections">
+      <a href="#why" data-i18n="nav_why">Why Tumbleweed</a>
+      <a href="#film" data-i18n="nav_film">Step by step</a>
+    </nav>
+    <div class="lang">
+      <button type="button" data-lang="en" lang="en" aria-pressed="true">EN</button>
+      <button type="button" data-lang="he" lang="he" aria-pressed="false">עברית</button>
+    </div>
+    <a class="pill small" href="/app/" target="_blank" rel="noopener" data-i18n="nav_cta">Open the app</a>
+  </div>
+</header>
+
+<main id="top">
+
+  <section class="hero">
+    <div class="wrap">
+      <div class="intro">
+        <div>
+        <p class="tag" data-i18n="hero_label">AI roster maker · in your browser · no sign-up</p>
+        <h1 data-i18n="hero_title">Your weekly roster. <button type="button" class="press">In your own words</button></h1>
+        </div>
+        <div>
+        <p class="sub" data-i18n="hero_sub">Type it the way you'd say it, in English or Hebrew, and the assistant sets it up. Then touch up by hand if you like. It all happens inside your browser, with 100% privacy.</p>
+        <div class="actions">
+          <a class="pill" href="/app/" target="_blank" rel="noopener"><span data-i18n="hero_cta">Make my roster</span><svg class="icon arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+          <a class="text-link" href="#film" data-i18n="hero_cta2">See it step by step</a>
+        </div>
+        <p class="alpha"><span class="alpha-badge" data-i18n="alpha_badge">Public alpha</span><span data-i18n="alpha_note">Still early, so you may run into bugs</span></p>
+        </div>
+      </div>
+
+      <ol class="story" id="story">
+        <li><span class="num">1</span><b data-i18n="h1_t">Just ask</b></li>
+        <li><span class="num">2</span><b data-i18n="h2_t">Touch up by hand</b></li>
+        <li><span class="num">3</span><b data-i18n="h3_t">Ask again</b></li>
+        <li aria-current="step"><span class="num">4</span><b data-i18n="h4_t">Share it on WhatsApp</b></li>
+      </ol>
+
+      <div class="show" id="show" dir="ltr">
+        <span class="bar b1"></span><span class="bar b2"></span><span class="bar b3"></span><span class="bar b4"></span>
+        <div class="screen frame">
+          <div class="frame-bar" aria-hidden="true"><i></i><i></i><i></i></div>
+          <div class="stage" id="heroDesk">
+            <div class="camera">
+              <img data-shot="d01" data-file="ask-d-01-start.webp" alt="">
+              <img data-shot="d02" data-file="ask-d-02-add-typed.webp" alt="">
+              <img data-shot="d03" data-file="ask-d-03-add-card.webp" alt="">
+              <img data-shot="d04" data-file="ask-d-04-add-done.webp" alt="">
+              <img data-shot="d05" data-file="ask-d-05-emma.webp" alt="">
+              <img data-shot="d06" data-file="ask-d-06-emma-pick.webp" alt="">
+              <img data-shot="d07" data-file="ask-d-07-emma-done.webp" alt="">
+              <img data-shot="d08" data-file="ask-d-08-bar-open.webp" alt="">
+              <img data-shot="d09" data-file="ask-d-09-bar-set.webp" alt="">
+              <img data-shot="d10" data-file="ask-d-10-away-typed.webp" alt="">
+              <img data-shot="d11" data-file="ask-d-11-away-card.webp" alt="">
+              <img data-shot="d12" data-file="ask-d-12-fill-typed.webp" alt="">
+              <img data-shot="d13" data-file="ask-d-13-fill-card.webp" alt="">
+              <img class="on" data-shot="d14" src="shots/ask-d-14-solved.webp" data-file="ask-d-14-solved.webp" fetchpriority="high" data-i18n-alt="alt_hero" alt="The whole Tumbleweed screen on a laptop: the weekly roster with a name on every shift for Kitchen, Floor, Host and Bar, a button that reads Schedule is optimal, the Staff list, Emma's qualifications, and the assistant chat with the three sentences that set it up">
+              <img data-shot="d15" data-file="ask-d-15-share.webp" alt="">
+              <img data-shot="d16" data-file="ask-d-16-whatsapp.webp" alt="">
+              <span class="typed" aria-hidden="true"></span>
+            </div>
+            <span class="lens" aria-hidden="true"></span>
+            <span class="cursor" style="opacity:0"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2l16 9.5-7 1.6L9.4 20z" fill="#0b1033" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg></span>
+          </div>
+        </div>
+        <div class="phone">
+          <div class="stage" id="heroPhone">
+            <div class="camera">
+              <img data-shot="m01" data-file="ask-m-01-start.webp" alt="">
+              <img data-shot="m02" data-file="ask-m-02-sheet.webp" alt="">
+              <img data-shot="m03" data-file="ask-m-03-add-typing.webp" alt="">
+              <img data-shot="m04" data-file="ask-m-04-add-typed.webp" alt="">
+              <img data-shot="m05" data-file="ask-m-05-add-card.webp" alt="">
+              <img data-shot="m06" data-file="ask-m-06-add-done.webp" alt="">
+              <img data-shot="m07" data-file="ask-m-07-emma.webp" alt="">
+              <img data-shot="m08" data-file="ask-m-08-emma-pick.webp" alt="">
+              <img data-shot="m09" data-file="ask-m-09-posts.webp" alt="">
+              <img data-shot="m10" data-file="ask-m-10-bar-open.webp" alt="">
+              <img data-shot="m11" data-file="ask-m-11-bar-set.webp" alt="">
+              <img data-shot="m12" data-file="ask-m-12-away-typed.webp" alt="">
+              <img data-shot="m13" data-file="ask-m-13-away-card.webp" alt="">
+              <img data-shot="m14" data-file="ask-m-14-fill-typed.webp" alt="">
+              <img data-shot="m15" data-file="ask-m-15-fill-card.webp" alt="">
+              <img class="on" data-shot="m16" src="shots/ask-m-16-solved.webp" data-file="ask-m-16-solved.webp" alt="">
+              <span class="typed" aria-hidden="true"></span>
+            </div>
+            <span class="lens" aria-hidden="true"></span>
+            <span class="cursor tap" style="opacity:0"></span>
+            <!-- Drawn: the group chat the link is sent to. Everything else on this page is a real screen -->
+            <div class="chat" id="chat" role="img" data-i18n-label="alt_phone" aria-label="A group chat on a phone: a message with a link to the roster, and two replies">
+              <div class="chat-head">
+                <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+                <span class="group">CB</span>
+                <span class="who"><b data-i18n="g_name">Corner Bistro team</b><small data-i18n="g_all">Ava, Ben, Chloe, Emma, Ethan</small></span>
+              </div>
+              <div class="chat-body">
+                <span class="day" data-i18n="g_today">Today</span>
+                <p class="msg"><b class="from ethan" data-i18n="g_p1">Ethan</b><span data-i18n="g_ask1">Is next week's roster ready?</span><time>18:02</time></p>
+                <p class="msg"><b class="from ava" data-i18n="g_p2">Ava</b><span data-i18n="g_ask2">Waiting for it too</span><time>18:04</time></p>
+                <p class="msg mine" data-turn="2"><span data-i18n="g_msg">Roster: Corner Bistro</span><u dir="ltr">docs.google.com/spreadsheets/…</u><time>18:10<svg viewBox="0 0 22 12" aria-hidden="true"><path d="M1.5 6.5l3.6 3.6L12.6 1.8M9.4 9.2l.9.9L18 1.8"/></svg></time></p>
+                <p class="msg" data-turn="3"><b class="from emma" data-i18n="g_p3">Emma</b><span data-i18n="g_ok">Got it</span><time>18:11</time></p>
+                <p class="msg" data-turn="4"><b class="from ben" data-i18n="g_p4">Ben</b><svg class="thumb" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 10.5L12 3.2c1.7 0 2.8 1.2 2.5 2.9l-.6 3.4h4.6c1.3 0 2.2 1.2 1.9 2.4l-1.5 6.4c-.2.9-1 1.5-1.9 1.5H8.5z"/><path d="M4 10.5h4.5v9.3H4z"/></svg><time>18:11</time></p>
+              </div>
+              <div class="chat-foot"><span></span><i><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg></i></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="wrap">
+      <ul class="hooks">
+        <li><a href="#ai"><span class="dot"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2.5"/><path d="M10 10h4v4h-4zM9.5 2.5V6M14.5 2.5V6M9.5 18v3.5M14.5 18v3.5M2.5 9.5H6M2.5 14.5H6M18 9.5h3.5M18 14.5h3.5"/></svg></span><span data-i18n="hook2">A smart, simple model that runs on your device</span><svg class="icon down" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg></a></li>
+        <li><a href="#privacy"><span class="dot"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5M12 14.5v2"/></svg></span><span data-i18n="hook1">Private by design</span><svg class="icon down" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg></a></li>
+        <li><a href="#solver"><span class="dot"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span data-i18n="hook3">A schedule in seconds</span><svg class="icon down" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg></a></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="band wrap" id="ways">
+    <h2 data-i18n="b_title">Five steps. Or one sentence</h2>
+    <div class="ways">
+      <div class="hand">
+        <h3 data-i18n="b_hand">By hand</h3>
+        <ol>
+          <li class="hit"><span class="num">1</span><span data-i18n="f1_t">Add a post</span></li>
+          <li class="hit"><span class="num">2</span><span data-i18n="f2_t">Add a teammate</span></li>
+          <li><span class="num">3</span><span data-i18n="f3_t">Say what a post needs</span></li>
+          <li class="hit"><span class="num">4</span><span data-i18n="f4_t">Press Find a schedule</span></li>
+          <li><span class="num">5</span><span data-i18n="f5_t">Share it on WhatsApp</span></li>
+        </ol>
+      </div>
+      <div class="say">
+        <h3 data-i18n="b_say">Or just say it</h3>
+        <p class="quote"><span data-i18n="b_quote">Add a Bar post, add Emma and fill the roster</span><i class="caret"></i></p>
+        <div class="covers">
+          <p data-i18n="b_covers">That covers</p>
+          <ul>
+            <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span data-i18n="b_s1">Add a post</span></li>
+            <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span data-i18n="b_s2">Add a teammate</span></li>
+            <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span data-i18n="b_s4">Find a schedule</span></li>
+          </ul>
+        </div>
+        <p class="note" data-i18n="b_note">Qualifications and sharing stay by hand, a few clicks each</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="why wrap" id="why">
+    <h2 data-i18n="why_title">Built differently, on purpose</h2>
+    <div class="panels">
+
+      <article class="panel ai" id="ai">
+        <div class="copy">
+          <p class="eyebrow" data-i18n="a_eyebrow">01 · The assistant</p>
+          <h3 data-i18n="a_title">A smart model, kept simple</h3>
+          <p data-i18n="a_text">It has one job: turning a sentence like "Emma can't work tomorrow" into a roster change. It was trained for rosters, in Hebrew and English. It runs inside your browser, so what you type is not sent to any server.</p>
+          <ul class="chips">
+            <li data-i18n="a_f1">English + Hebrew</li>
+            <li data-i18n="a_f2">No cloud AI</li>
+          </ul>
+          <p class="note" data-i18n="a_note">The model is downloaded once, about 1.1&nbsp;GB</p>
+        </div>
+        <div class="talk">
+          <p class="said said-en" lang="en" dir="ltr">Emma can't work tomorrow<i class="caret"></i></p>
+          <p class="said said-he" lang="he" dir="rtl">אמה לא יכולה מחר</p>
+          <div class="phone" dir="ltr"><img src="shots/phone-assistant.png" data-file="phone-assistant.png" width="1236" height="2517" loading="lazy" data-i18n-alt="alt_assistant" alt="The assistant open in the app on a phone"></div>
+        </div>
+      </article>
+
+      <article class="panel privacy" id="privacy">
+        <div class="copy">
+          <p class="eyebrow" data-i18n="p_eyebrow">02 · Privacy</p>
+          <h3 data-i18n="p_title">Your roster stays on your device</h3>
+          <p data-i18n="p_text">No account and no Tumbleweed server. Names, availability and shifts are saved in your own browser. They go somewhere else only if you choose to sync with your own Google Drive or share the roster. The app may send anonymous usage data, such as which features are used, never names or shifts.</p>
+          <ul class="chips">
+            <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span data-i18n="p_f1">No sign-up</span></li>
+            <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span data-i18n="p_f2">No Tumbleweed server</span></li>
+            <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span data-i18n="p_f3">Scheduling works offline</span></li>
+          </ul>
+        </div>
+        <div class="vault">
+          <div class="device">
+            <div class="app" dir="ltr"><img src="shots/desktop-roster-dark.png" data-file="desktop-roster-dark.png" width="3200" height="2000" loading="lazy" data-i18n-alt="alt_dark" alt="The whole app screen in the dark theme, saved in the browser: Kitchen, Bar and Floor with a name on every shift, the Staff, Availability and Qualifications cards below, and the assistant chat at the side"></div>
+            <!-- The data goes round the device and never leaves it -->
+            <svg class="orbit" aria-hidden="true"><rect width="100%" height="100%" rx="21.5" pathLength="100"/></svg>
+            <p class="seal"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5M12 14.5v2"/></svg><span data-i18n="p_seal">Saved on this device</span></p>
+            <p class="seal offline"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.2 9.2V5a1.8 1.8 0 0 1 3.6 0v4.2l7.2 4.3v2.3l-7.2-2v4l2.2 1.6v1.8L12 20l-4 1.2v-1.8l2.2-1.6v-4L3 15.8v-2.3z"/></svg><span data-i18n="p_offline">No connection needed</span></p>
+          </div>
+        </div>
+      </article>
+
+      <article class="panel solver" id="solver">
+        <div class="copy">
+          <p class="eyebrow" data-i18n="s_eyebrow">03 · Speed</p>
+          <h3 data-i18n="s_title">A schedule in seconds</h3>
+          <p data-i18n="s_text">Press Find a schedule and the app works it out right in your browser, on a laptop or a phone. Every post is covered, every rule is kept, and shifts are shared as evenly as possible.</p>
+        </div>
+        <div class="week">
+          <div class="app" dir="ltr">
+            <div class="stage" id="solveStage">
+              <div class="camera">
+                <img data-shot="before" data-file="solver-1-before.webp" alt="">
+                <img class="on" data-shot="after" src="shots/solver-2-solved.webp" data-file="solver-2-solved.webp" loading="lazy" data-i18n-alt="alt_week" alt="A full-screen weekly roster with 15 posts and a name on every shift, and the app's own message: Shift assignments have been optimized successfully (477ms)">
+                <span class="mark" aria-hidden="true"></span>
+              </div>
+              <span class="cursor" style="opacity:0"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2l16 9.5-7 1.6L9.4 20z" fill="#0b1033" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg></span>
+            </div>
+          </div>
+          <div class="took"><span data-i18n="s_big">15 posts, 40 people, a full week</span><strong data-i18n="s_took">477 ms</strong><small data-i18n="s_note">The time the app itself reported, with the solver already loaded once. The very first time takes about 2 seconds</small></div>
+        </div>
+        <div class="rules">
+          <h4 data-i18n="s_rules">Rules it never breaks</h4>
+          <ul>
+            <li><span class="tick"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span data-i18n="s_r1">One person on every post, every shift</span></li>
+            <li><span class="tick"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span data-i18n="s_r2">Only when they're available</span></li>
+            <li><span class="tick"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span data-i18n="s_r3">One post at a time</span></li>
+            <li><span class="tick"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span data-i18n="s_r4">No two shifts in a row</span></li>
+            <li><span class="tick"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span><span data-i18n="s_r5">Only people with the required qualification</span></li>
+          </ul>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <section class="numbers wrap" id="numbers">
+    <h2 data-i18n="n_title">Measured, not promised</h2>
+    <div class="figures">
+      <div><strong data-i18n="n1_big">87%</strong><p data-i18n="n1_t">of 1,314 test commands understood exactly, in Hebrew and English</p><small data-i18n="n1_d">Our own tests of the model the app ships. Hebrew 92%, English 85%</small></div>
+      <div><strong data-i18n="n2_big">~2 s</strong><p data-i18n="n2_t">to schedule a week for 40 people and 15 posts, the first time</p><small data-i18n="n2_d">About half a second on later visits and after changes. Timed from the click to the filled roster. A phone or an older laptop will take longer</small></div>
+    </div>
+  </section>
+
+  <section class="film" id="film">
+    <div class="wrap">
+      <div class="film-head">
+        <h2 data-i18n="film_title">Prefer clicking? It's five steps</h2>
+        <div class="film-sub">
+          <p data-i18n="film_sub">Real screens from the app, with a demo restaurant</p>
+          <button type="button" class="toggle" id="toggle" aria-label="Play">
+          <svg class="icon i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>
+          <svg class="icon i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 6v12M15.5 6v12" stroke-width="4"/></svg>
+        </button>
+        </div>
+      </div>
+      <div class="player">
+        <div class="stage-wrap" id="stageWrap" dir="ltr">
+          <div class="frame">
+            <div class="frame-bar" aria-hidden="true"><i></i><i></i><i></i></div>
+            <div class="stage" id="stage" role="img" data-i18n-label="alt_film" aria-label="Screens from the app, one per step: adding the Bar post, adding Emma as a bartender, requiring a bartender at the Bar, the filled roster, and the share dialog, then a drawing of the link arriving in a group chat on a computer">
+              <div class="camera">
+                <img class="on" data-shot="d01" src="shots/flow-d-01-start.webp" data-file="flow-d-01-start.webp" alt="" loading="lazy">
+                <img data-shot="d02" data-file="flow-d-02-post-new.webp" alt="">
+                <img data-shot="d03" data-file="flow-d-03-post-typed.webp" alt="">
+                <img data-shot="d04" data-file="flow-d-04-post-added.webp" alt="">
+                <img data-shot="d05" data-file="flow-d-05-staff-new.webp" alt="">
+                <img data-shot="d06" data-file="flow-d-06-staff-typed.webp" alt="">
+                <img data-shot="d07" data-file="flow-d-07-staff-named.webp" alt="">
+                <img data-shot="d08" data-file="flow-d-08-qualification-pick.webp" alt="">
+                <img data-shot="d09" data-file="flow-d-09-qualification-given.webp" alt="">
+                <img data-shot="d10" data-file="flow-d-10-requirement-open.webp" alt="">
+                <img data-shot="d11" data-file="flow-d-11-requirement-set.webp" alt="">
+                <img data-shot="d12" data-file="flow-d-12-requirement-done.webp" alt="">
+                <img data-shot="d13" data-file="flow-d-13-solved.webp" alt="">
+                <img data-shot="d14" data-file="flow-d-14-share.webp" alt="">
+                <img data-shot="d15" data-file="flow-d-15-whatsapp.webp" alt="">
+              </div>
+              <span class="cursor" style="opacity:0"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2l16 9.5-7 1.6L9.4 20z" fill="#0b1033" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg></span>
+            </div>
+          </div>
+        </div>
+        <div class="side">
+          <p class="now" aria-hidden="true"><strong id="nowTitle">Add a post</strong><span id="nowText">Type a name. Kitchen, Bar, Floor, whatever your place has</span></p>
+          <ol class="steps" id="steps">
+            <li><button type="button" aria-current="step"><span class="num">1</span><strong data-i18n="f1_t">Add a post</strong><small data-i18n="f1_d">Type a name. Kitchen, Bar, Floor, whatever your place has</small><i class="progress"></i></button></li>
+            <li><button type="button"><span class="num">2</span><strong data-i18n="f2_t">Add a teammate</strong><small data-i18n="f2_d">Give them a qualification, like Bartender</small><i class="progress"></i></button></li>
+            <li><button type="button"><span class="num">3</span><strong data-i18n="f3_t">Say what a post needs</strong><small data-i18n="f3_d">Only bartenders at the Bar</small><i class="progress"></i></button></li>
+            <li><button type="button"><span class="num">4</span><strong data-i18n="f4_t">Press Find a schedule</strong><small data-i18n="f4_d">Every shift is filled</small><i class="progress"></i></button></li>
+            <li><button type="button"><span class="num">5</span><strong data-i18n="f5_t">Share it on WhatsApp</strong><small data-i18n="f5_d">Send a live link to the team's group, and publish again when something changes</small><i class="progress"></i></button></li>
+          </ol>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="end">
+    <div class="wrap">
+      <h2 data-i18n="end_title">Next week's roster is one sentence away</h2>
+      <a class="pill white" href="/app/" target="_blank" rel="noopener"><span data-i18n="end_cta">Make my roster</span><svg class="icon arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+    </div>
+    <div class="rows" id="rows" dir="ltr" aria-hidden="true"><span class="bar"></span><span class="bar"></span><span class="bar"></span><span class="bar"></span><span class="bar"></span><span class="bar"></span><span class="bar"></span><span class="bar"></span><span class="bar"></span><span class="bar"></span></div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <a class="brand" href="#top"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMAAAADACAYAAABS3GwHAAAACXBIWXMAAAsTAAALEwEAmpwYAAAgAElEQVR4nO1dB5gURRae2UBUYQHJCBKULCiI5KzEU49wBAEFyVlAkiCiHkhQcpCoBwqCSFJyWrIERVgkLzlIZpe07Pa773+7A8vudHV1z+yk7v++uvPWme6e6npVL/zvPRtZsGBi2Lz9ABYseBOWAFgwNSwBsGBqWAJgwdSwBMCCqWEJgAVTwxIAC6aGJQAWTA1LACyYGpYAWDA1LAGwYGpYAmDB1LAEwIKpYQmABVPDEgALpoYlABZMDUsALJgalgBYMDUsAbBgalgCYMHUsATAgqlhCYAFU8MSAAumhiUAFkwNSwAsmBqWAFgwNSwBcBMUBQP/RfTg/gO6ePEiHTt2jNavX08rlq+gRYsW04QJE2jYsGE0YMAA+vjjj6l///78z1988QVNmzaNfv75Z1q9ejWFh2+hM2fO0D///EP379/n6/K1LbgdlgC4iIcPH9LefXvp2xnfUvdu3ahy5cpUpEgRypgxI6VLl46Cg4LJZrNpDrv9yT8HBwfTc889R5kyZaJixYpT1WpVqXPnzjRy5Ehau3YtXblyxds/O2BgCYAksP9iF751+zaFh4fTZ599RtWqVaNnn31GaoG7c9jtdsqbNy81a9aMJk6cSPv27adbt29Zp4QBWAIggbt379KyZcvovffeozy58/AO7elFLxohISGUJ08eFog5c+bShQsXNH+TJSrxsARABTExMfT7779Tly5dKHfu3Lzrenuhy54OadKkodq1a9Ps2bPp8uXLFBcXF3+CeXtSfRCWACTB7du36YcffqDy5ctTaGio1xe0qyNL5szUunVr2rhhAz169Mjb0+tzsAQgATdu3KDRo0dRoUKF/Ga31zOCQ4KpTJkyNG/ePIqOjvL2dPsMTC8A169fp7Fjx1L2bNndrpenS5+OXnzxRSpatCg1btyEevToQT179qRPPvmERowYQaNHj6YRI0bS4MGDqXv37qxutWnTmsq+/joLYpYsWSgoKMitAmm32algwULskr1z5w6ZHaYVgJiHMTTj2xlUoEABNywsO+XIkZ3eeust9u9Dhdq/fz+dO3eObYnEcDhqxPq4wv/566+/WFhy5szl9hMBQvXyyy/zifDg4UMyK0wnADAIw7duZXXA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" alt=""><span>Tumbleweed</span></a>
+    <div class="foot-links">
+      <a href="https://github.com/gilador/Tumbleweed" target="_blank" rel="noopener" data-i18n="foot_source">Source code</a>
+      <a href="#privacy-policy" data-legal data-i18n="foot_privacy">Privacy Policy</a>
+      <a href="#terms" data-legal data-i18n="foot_terms">Terms of Service</a>
+    </div>
+  </div>
+</footer>
+
+<!-- Legal text from the app's PrivacyPolicyDialog.tsx and TermsOfServiceDialog.tsx, with the paid-plan parts removed -->
+<dialog class="legal" id="privacy-policy" aria-labelledby="privacy-policy-title">
+  <div class="legal-head">
+    <h2 id="privacy-policy-title" data-i18n="legal_privacy_title">Privacy Policy</h2>
+    <button type="button" class="legal-close" data-i18n-label="legal_close" aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+  <p class="legal-note" data-i18n="legal_en_note"></p>
+  <div class="legal-body" lang="en" dir="ltr" tabindex="0">
+    <p class="legal-date">Last updated: March 2026</p>
+    <section>
+      <h3>1. Information We Collect</h3>
+      <p>When you sign in with Google, we receive your name, email address, and profile picture from your Google account. This information is used solely for authentication and displaying your identity within the application.</p>
+      <p>We do not collect any personal information from users who use the application without signing in.</p>
+    </section>
+    <section>
+      <h3>2. How We Use Your Information</h3>
+      <ul>
+        <li>Authenticating your identity via Google OAuth</li>
+        <li>Displaying your name and profile picture in the app</li>
+        <li>Managing shift schedules and staff assignments</li>
+        <li>Enabling collaboration features (sharing schedules, staff invitations)</li>
+      </ul>
+    </section>
+    <section>
+      <h3>3. Data Storage</h3>
+      <p>Your data may be stored in the following ways:</p>
+      <ul>
+        <li><strong>Local storage (default):</strong> Schedule data is stored in your browser's local storage. This data never leaves your device.</li>
+        <li><strong>Google Drive (optional):</strong> If you choose to sync with Google Drive, your schedule data is saved to your own Google Drive account. We do not have access to your Google Drive files.</li>
+      </ul>
+    </section>
+    <section>
+      <h3>4. Third-Party Services</h3>
+      <ul>
+        <li><strong>Google OAuth:</strong> Used for authentication. Subject to <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google's Privacy Policy</a>.</li>
+        <li><strong>Google Drive API:</strong> Used only when you explicitly enable Drive sync. We request the minimum permissions needed to read and write your schedule files.</li>
+        <li><strong>PostHog Analytics:</strong> Used for anonymous product analytics to understand how features are used and improve the Service. PostHog receives only anonymous event data (e.g. "schedule created" with a count of posts). It does not receive any personally identifiable information — no names, emails, IP addresses, team names, or business data. All analytics data is processed on PostHog's EU servers (Frankfurt). Subject to <a href="https://posthog.com/privacy" target="_blank" rel="noopener noreferrer">PostHog's Privacy Policy</a>.</li>
+      </ul>
+      <p>The shift optimization engine (HiGHS.js) runs entirely in your browser via WebAssembly. No schedule data is sent to any external server for optimization.</p>
+    </section>
+    <section>
+      <h3>5. Cookies and Tracking</h3>
+      <p>We do not use cookies for tracking purposes. No cookies or persistent browser identifiers are set by our analytics. We collect anonymous usage data (such as which features are used and how often) to improve the Service. This data cannot be used to identify you. We do not use advertising services or share data with advertisers.</p>
+      <p>If your browser has Do Not Track enabled, no analytics data is collected at all.</p>
+    </section>
+    <section>
+      <h3>6. Data Security</h3>
+      <p>All communication with our servers is encrypted via HTTPS. OAuth tokens are managed by Google's authentication flow and are not stored by us. Local data remains on your device and is subject to your browser's security model.</p>
+    </section>
+    <section>
+      <h3>7. Your Rights</h3>
+      <ul>
+        <li><strong>Delete local data:</strong> Clear your browser's local storage at any time.</li>
+        <li><strong>Revoke Google access:</strong> Remove Tumbleweed's access from your <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener noreferrer">Google Account permissions</a>.</li>
+        <li><strong>Request server data deletion:</strong> Contact us to request deletion of any data stored on our servers.</li>
+      </ul>
+    </section>
+    <section>
+      <h3>8. Changes to This Policy</h3>
+      <p>We may update this privacy policy from time to time. The "Last updated" date at the top of this page reflects the most recent revision. Continued use of the application after changes constitutes acceptance of the updated policy.</p>
+    </section>
+    <section>
+      <h3>9. Contact Us</h3>
+      <p>If you have questions about this privacy policy or your data, please open an issue on our <a href="https://github.com/gilador/Tumbleweed/issues" target="_blank" rel="noopener noreferrer">GitHub repository</a>.</p>
+    </section>
+  </div>
+</dialog>
+
+<dialog class="legal" id="terms" aria-labelledby="terms-title">
+  <div class="legal-head">
+    <h2 id="terms-title" data-i18n="legal_terms_title">Terms of Service</h2>
+    <button type="button" class="legal-close" data-i18n-label="legal_close" aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+  <p class="legal-note" data-i18n="legal_en_note"></p>
+  <div class="legal-body" lang="en" dir="ltr" tabindex="0">
+    <p class="legal-date">Last updated: March 2026</p>
+    <section>
+      <h3>1. Acceptance of Terms</h3>
+      <p>By accessing or using Tumbleweed ("the Service"), you agree to be bound by these Terms of Service. If you do not agree to these terms, do not use the Service.</p>
+    </section>
+    <section>
+      <h3>2. Description of Service</h3>
+      <p>Tumbleweed is a shift scheduling optimization tool for restaurants. The Service allows managers to create shift schedules, manage staff, and optimize assignments using a client-side linear programming engine. The Service is available as a free tier (client-side only).</p>
+    </section>
+    <section>
+      <h3>3. User Accounts</h3>
+      <ul>
+        <li>You may sign in using your Google account. You are responsible for maintaining the security of your account credentials.</li>
+        <li>You are responsible for all activity that occurs under your account.</li>
+        <li>You must provide accurate information when creating or using your account.</li>
+      </ul>
+    </section>
+    <section>
+      <h3>4. Acceptable Use</h3>
+      <p>You agree not to:</p>
+      <ul>
+        <li>Use the Service for any unlawful purpose or in violation of any applicable laws</li>
+        <li>Attempt to gain unauthorized access to any part of the Service</li>
+        <li>Interfere with or disrupt the Service or servers connected to it</li>
+        <li>Reverse engineer, decompile, or disassemble any part of the Service, except as permitted by applicable law</li>
+        <li>Use the Service to store or transmit malicious code or harmful content</li>
+      </ul>
+    </section>
+    <section>
+      <h3>5. Data and Content</h3>
+      <ul>
+        <li>You retain ownership of all data you enter into the Service (schedules, staff information, shift configurations).</li>
+        <li>Free tier data is stored locally in your browser or optionally in your Google Drive. We do not access or claim rights to this data.</li>
+        <li>We collect anonymous, non-identifiable usage analytics (e.g. feature usage counts) to improve the Service. This data contains no personal information and cannot be traced back to any individual user or business. See our Privacy Policy for details.</li>
+      </ul>
+    </section>
+    <section>
+      <h3>6. Scheduling Optimization</h3>
+      <p>The shift optimization engine runs entirely in your browser. While we strive to provide accurate and optimal scheduling results, the optimization output is provided "as is." You are responsible for reviewing and approving all shift assignments before publishing them to staff. Tumbleweed is not liable for scheduling decisions made based on the optimization output.</p>
+    </section>
+    <section>
+      <h3>7. Service Availability</h3>
+      <p>We strive to keep the Service available at all times but do not guarantee uninterrupted access. The Service may be temporarily unavailable due to maintenance, updates, or circumstances beyond our control. The free tier operates entirely client-side and is available offline after initial load.</p>
+    </section>
+    <section>
+      <h3>8. Limitation of Liability</h3>
+      <p>To the maximum extent permitted by law, Tumbleweed and its creators shall not be liable for any indirect, incidental, special, consequential, or punitive damages arising from your use of the Service, including but not limited to lost profits, data loss, or business interruption.</p>
+    </section>
+    <section>
+      <h3>9. Disclaimer of Warranties</h3>
+      <p>The Service is provided "as is" and "as available" without warranties of any kind, either express or implied, including but not limited to implied warranties of merchantability, fitness for a particular purpose, and non-infringement.</p>
+    </section>
+    <section>
+      <h3>10. Changes to Terms</h3>
+      <p>We may update these Terms of Service from time to time. The "Last updated" date at the top reflects the most recent revision. Continued use of the Service after changes constitutes acceptance of the updated terms.</p>
+    </section>
+    <section>
+      <h3>11. Governing Law</h3>
+      <p>These terms shall be governed by and construed in accordance with the laws of the State of Israel, without regard to its conflict of law provisions.</p>
+    </section>
+    <section>
+      <h3>12. Contact</h3>
+      <p>If you have questions about these terms, please open an issue on our <a href="https://github.com/gilador/Tumbleweed/issues" target="_blank" rel="noopener noreferrer">GitHub repository</a>.</p>
+    </section>
+  </div>
+</dialog>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ---------- Copy. {curly} text in hero_title becomes the green button ---------- */
+  var COPY = {
+    en: {
+      nav_label: "Page sections",
+      nav_why: "Why Tumbleweed",
+      nav_film: "Step by step",
+      nav_cta: "Open the app",
+      hero_label: "AI roster maker · in your browser · no sign-up",
+      hero_title: "Your weekly roster. {In your own words}",
+      hero_sub: "Type it the way you'd say it, in English or Hebrew, and the assistant sets it up. Then touch up by hand if you like. It all happens inside your browser, with 100% privacy.",
+      hero_cta: "Make my roster",
+      hero_cta2: "See it step by step",
+      alpha_badge: "Public alpha",
+      alpha_note: "Still early, so you may run into bugs",
+      hook1: "Private by design",
+      hook2: "A smart, simple model that runs on your device",
+      hook3: "A schedule in seconds",
+      h1_t: "Just ask",
+      h2_t: "Touch up by hand",
+      h3_t: "Ask again",
+      h4_t: "Share it on WhatsApp",
+      b_title: "Five steps. Or one sentence",
+      b_hand: "By hand",
+      b_say: "Or just say it",
+      b_quote: "Add a Bar post, add Emma and fill the roster",
+      b_covers: "That covers",
+      b_s1: "Add a post",
+      b_s2: "Add a teammate",
+      b_s4: "Find a schedule",
+      b_note: "Qualifications and sharing stay by hand, a few clicks each",
+      n_title: "Measured, not promised",
+      n1_big: "87%",
+      n1_t: "of 1,314 test commands understood exactly, in Hebrew and English",
+      n1_d: "Our own tests of the model the app ships. Hebrew 92%, English 85%",
+      n2_big: "~2 s",
+      n2_t: "to schedule a week for 40 people and 15 posts, the first time",
+      n2_d: "About half a second on later visits and after changes. Timed from the click to the filled roster. A phone or an older laptop will take longer",
+      g_name: "Corner Bistro team",
+      g_today: "Today",
+      g_ask1: "Is next week's roster ready?",
+      g_ask2: "Waiting for it too",
+      g_msg: "Roster: Corner Bistro",
+      g_ok: "Got it",
+      s_big: "15 posts, 40 people, a full week",
+      s_took: "477 ms",
+      s_note: "The time the app itself reported, with the solver already loaded once. The very first time takes about 2 seconds",
+      g_p1: "Ethan",
+      g_p2: "Ava",
+      g_p3: "Emma",
+      g_p4: "Ben",
+      g_all: "Ava, Ben, Chloe, Emma, Ethan",
+      chats: [["Ava", "See you tomorrow", "17:40"], ["Kitchen", "The order is here", "16:05"], ["Ben", "Thanks", "15:20"], ["Suppliers", "Delivery on Sunday", "12:11"], ["Chloe", "On my way", "11:48"], ["Noah", "Sounds good", "09:30"]],
+      why_title: "Built differently, on purpose",
+      p_eyebrow: "02 · Privacy",
+      p_title: "Your roster stays on your device",
+      p_text: "No account and no Tumbleweed server. Names, availability and shifts are saved in your own browser. They go somewhere else only if you choose to sync with your own Google Drive or share the roster. The app may send anonymous usage data, such as which features are used, never names or shifts.",
+      p_seal: "Saved on this device",
+      p_offline: "No connection needed",
+      p_f1: "No sign-up",
+      p_f2: "No Tumbleweed server",
+      p_f3: "Scheduling works offline",
+      a_eyebrow: "01 · The assistant",
+      a_title: "A smart model, kept simple",
+      a_text: "It has one job: turning a sentence like \"Emma can't work tomorrow\" into a roster change. It was trained for rosters, in Hebrew and English. It runs inside your browser, so what you type is not sent to any server.",
+      a_f1: "English + Hebrew",
+      a_f2: "No cloud AI",
+      a_note: "The model is downloaded once, about 1.1\u00a0GB",
+      s_eyebrow: "03 · Speed",
+      s_title: "A schedule in seconds",
+      s_text: "Press Find a schedule and the app works it out right in your browser, on a laptop or a phone. Every post is covered, every rule is kept, and shifts are shared as evenly as possible.",
+      s_rules: "Rules it never breaks",
+      s_r1: "One person on every post, every shift",
+      s_r2: "Only when they're available",
+      s_r3: "One post at a time",
+      s_r4: "No two shifts in a row",
+      s_r5: "Only people with the required qualification",
+      film_title: "Prefer clicking? It's five steps",
+      film_sub: "Real screens from the app, with a demo restaurant",
+      f1_t: "Add a post",
+      f1_d: "Type a name. Kitchen, Bar, Floor, whatever your place has",
+      f2_t: "Add a teammate",
+      f2_d: "Give them a qualification, like Bartender",
+      f3_t: "Say what a post needs",
+      f3_d: "Only bartenders at the Bar",
+      f4_t: "Press Find a schedule",
+      f4_d: "Every shift is filled",
+      f5_t: "Share it on WhatsApp",
+      f5_d: "Send a live link to the team's group, and publish again when something changes",
+      end_title: "Next week's roster is one sentence away",
+      end_cta: "Make my roster",
+      foot_source: "Source code",
+      foot_privacy: "Privacy Policy",
+      foot_terms: "Terms of Service",
+      legal_privacy_title: "Privacy Policy",
+      legal_terms_title: "Terms of Service",
+      legal_close: "Close",
+      legal_en_note: "",
+      play: "Play",
+      pause: "Pause",
+      alt_hero: "The whole Tumbleweed screen on a laptop: the weekly roster with a name on every shift for Kitchen, Floor, Host and Bar, a button that reads Schedule is optimal, the Staff list, Emma's qualifications, and the assistant chat with the three sentences that set it up",
+      alt_phone: "A group chat on a phone: a message with a link to the roster, and two replies",
+      alt_dark: "The whole app screen in the dark theme, saved in the browser: Kitchen, Bar and Floor with a name on every shift, the Staff, Availability and Qualifications cards below, and the assistant chat at the side",
+      alt_assistant: "The assistant open in the app on a phone",
+      alt_week: "A full-screen weekly roster with 15 posts and a name on every shift, and the app's own message: Shift assignments have been optimized successfully (477ms)",
+      alt_film: "Screens from the app, one per step: adding the Bar post, adding Emma as a bartender, requiring a bartender at the Bar, the filled roster, and the share dialog, then a drawing of the link arriving in a group chat on a computer"
+    },
+    he: {
+      nav_label: "חלקי העמוד",
+      nav_why: "למה Tumbleweed",
+      nav_film: "צעד אחר צעד",
+      nav_cta: "פתיחת האפליקציה",
+      hero_label: "סידור עבודה עם AI · רץ בדפדפן · בלי הרשמה",
+      hero_title: "סידור העבודה השבועי. {בשפה חופשית}",
+      hero_sub: "כותבים כמו שמדברים, בעברית או באנגלית, והעוזר מסדר. אחר כך אפשר לדייק ביד. וכל זה קורה בתוך הדפדפן תוך 100% שמירה על הפרטיות.",
+      hero_cta: "ליצירת סידור",
+      hero_cta2: "לראות צעד אחר צעד",
+      alpha_badge: "אלפא ציבורית",
+      alpha_note: "עדיין בתחילת הדרך, אז ייתכנו באגים",
+      hook1: "פרטי מהיסוד",
+      hook2: "מודל חכם ופשוט, רץ אצלכם במכשיר",
+      hook3: "מציאת סידור תוך שניות",
+      h1_t: "פשוט מבקשים",
+      h2_t: "מדייקים ביד",
+      h3_t: "מבקשים שוב",
+      h4_t: "משתפים בווטסאפ",
+      b_title: "חמישה צעדים. או משפט אחד",
+      b_hand: "ביד",
+      b_say: "או פשוט כותבים",
+      b_quote: "תוסיף עמדת בר ואת אמה לצוות ותמצא סידור",
+      b_covers: "זה כולל",
+      b_s1: "הוספת עמדה",
+      b_s2: "הוספת איש צוות",
+      b_s4: "מציאת סידור",
+      b_note: "הסמכות ושיתוף עושים ביד, בכמה לחיצות",
+      n_title: "מדדנו, לא ניחשנו",
+      n1_big: "87%",
+      n1_t: "מתוך 1,314 פקודות בדיקה הובנו במדויק, בעברית ובאנגלית",
+      n1_d: "הבדיקות שלנו, על המודל שמגיע עם האפליקציה. עברית 92%, אנגלית 85%",
+      n2_big: "כ-2 שנ׳",
+      n2_t: "למציאת סידור של שבוע ל-40 אנשים ו-15 עמדות, בפעם הראשונה",
+      n2_d: "כחצי שנייה בביקורים הבאים ואחרי שינויים. נמדד מהלחיצה ועד לסידור מלא. בטלפון או במחשב ישן זה ייקח יותר",
+      g_name: "הצוות של Corner Bistro",
+      g_today: "היום",
+      g_ask1: "הסידור לשבוע הבא מוכן?",
+      g_ask2: "גם אני מחכה לו",
+      g_msg: "סידור: Corner Bistro",
+      g_ok: "קיבלתי",
+      s_big: "15 עמדות, 40 אנשים, שבוע שלם",
+      s_took: "486 אלפיות שנייה",
+      s_note: "הזמן שהאפליקציה עצמה דיווחה, אחרי שהפותר כבר נטען פעם אחת. בפעם הראשונה ממש זה לוקח כ-2 שניות",
+      g_p1: "איתן",
+      g_p2: "אווה",
+      g_p3: "אמה",
+      g_p4: "בן",
+      g_all: "אווה, בן, קלואי, אמה, איתן",
+      chats: [["אווה", "נתראה מחר", "17:40"], ["מטבח", "ההזמנה הגיעה", "16:05"], ["בן", "תודה", "15:20"], ["ספקים", "משלוח ביום ראשון", "12:11"], ["קלואי", "אני בדרך", "11:48"], ["נוח", "סבבה", "09:30"]],
+      why_title: "בנוי אחרת, ובכוונה",
+      p_eyebrow: "02 · פרטיות",
+      p_title: "הסידור נשאר אצלכם במכשיר",
+      p_text: "בלי חשבון ובלי שרת של Tumbleweed. השמות, הזמינות והמשמרות נשמרים בדפדפן שלכם. הם יוצאים ממנו רק אם בחרתם לסנכרן עם ה-Google Drive שלכם או לשתף את הסידור. האפליקציה עשויה לשלוח נתוני שימוש אנונימיים, למשל באילו יכולות משתמשים, בלי שמות ובלי משמרות.",
+      p_seal: "נשמר במכשיר הזה",
+      p_offline: "לא צריך חיבור לאינטרנט",
+      p_f1: "בלי הרשמה",
+      p_f2: "בלי שרת של Tumbleweed",
+      p_f3: "הסידור עובד גם בלי אינטרנט",
+      a_eyebrow: "01 · העוזר",
+      a_title: "מודל חכם ופשוט",
+      a_text: "יש לו תפקיד אחד: להפוך משפט כמו ״אמה לא יכולה מחר״ לשינוי בסידור. הוא אומן במיוחד לסידורי עבודה, בעברית ובאנגלית. הוא רץ בתוך הדפדפן, ולכן מה שכתבתם לא נשלח לשום שרת.",
+      a_f1: "עברית + אנגלית",
+      a_f2: "בלי AI בענן",
+      a_note: "המודל יורד פעם אחת, כ-1.1GB",
+      s_eyebrow: "03 · מהירות",
+      s_title: "מציאת סידור תוך שניות",
+      s_text: "לוחצים על ״מצא סידור״ והאפליקציה מחשבת אותו ישר בדפדפן, במחשב או בטלפון. כל עמדה מאוישת, כל כלל נשמר, והמשמרות מתחלקות שווה ככל האפשר.",
+      s_rules: "כללים שלא נשברים",
+      s_r1: "אדם אחד בכל עמדה, בכל משמרת",
+      s_r2: "רק כשהם זמינים",
+      s_r3: "עמדה אחת בכל פעם",
+      s_r4: "בלי שתי משמרות ברצף",
+      s_r5: "רק בעלי ההסמכה הנדרשת",
+      film_title: "מעדיפים ללחוץ? חמישה צעדים",
+      film_sub: "מסכים אמיתיים מהאפליקציה, עם מסעדה לדוגמה",
+      f1_t: "מוסיפים עמדה",
+      f1_d: "כותבים שם. מטבח, בר, שירות, מה שיש אצלכם",
+      f2_t: "מוסיפים איש צוות",
+      f2_d: "נותנים לו הסמכה, למשל ברמן",
+      f3_t: "קובעים מה העמדה דורשת",
+      f3_d: "רק ברמנים בבר",
+      f4_t: "לוחצים על ״מצא סידור״",
+      f4_d: "כל המשמרות מאוישות",
+      f5_t: "משתפים בווטסאפ",
+      f5_d: "שולחים קישור חי לקבוצה של הצוות, ומפרסמים שוב כשמשהו משתנה",
+      end_title: "הסידור של השבוע הבא במרחק משפט",
+      end_cta: "ליצירת סידור",
+      foot_source: "קוד מקור",
+      foot_privacy: "מדיניות פרטיות",
+      foot_terms: "תנאי שימוש",
+      legal_privacy_title: "מדיניות פרטיות",
+      legal_terms_title: "תנאי שימוש",
+      legal_close: "סגירה",
+      legal_en_note: "המסמך זמין באנגלית בלבד",
+      play: "הפעלה",
+      pause: "השהיה",
+      alt_hero: "המסך המלא של Tumbleweed במחשב: סידור שבועי עם שם בכל משמרת במטבח, בשירות, באירוח ובבר, כפתור שמציין שהסידור אופטימלי, רשימת הצוות, ההסמכות של אמה, וצ׳אט העוזר עם שלושת המשפטים שבנו את הסידור",
+      alt_phone: "צ׳אט קבוצתי בטלפון: הודעה עם קישור לסידור ושתי תגובות",
+      alt_dark: "המסך המלא של האפליקציה בערכת הצבעים הכהה, שמור בדפדפן: מטבח, בר ושירות עם שם בכל משמרת, כרטיסי הצוות, הזמינות וההסמכות מתחת, וצ׳אט העוזר בצד",
+      alt_assistant: "העוזר פתוח באפליקציה בטלפון",
+      alt_week: "סידור שבועי במסך מלא עם 15 עמדות ושם בכל משמרת, והודעת האפליקציה שהשיבוצים אופטמו בהצלחה (486ms)",
+      alt_film: "מסכים מהאפליקציה, אחד לכל שלב: הוספת עמדת הבר, הוספת אמה כברמנית, דרישת הסמכת ברמן בבר, סידור מלא וחלון השיתוף, ואחריהם איור של הקישור שמגיע לקבוצה במחשב"
+    }
+  };
+
+  /* How long the runs in the speed panel took, as the app reported */
+  var SOLVE_MS = { en: 477, he: 486 };
+
+  var STORE_KEY = "tumbleweed-landing-lang";
+  var lang = "en";
+  var calm = window.matchMedia("(prefers-reduced-motion: reduce)");
+  var narrow = window.matchMedia("(max-width: 699px)");
+  function byId(id) { return document.getElementById(id); }
+  function all(selector) { return Array.prototype.slice.call(document.querySelectorAll(selector)); }
+
+  function setLang(next) {
+    lang = next;
+    var copy = COPY[lang];
+    document.documentElement.lang = lang;
+    document.documentElement.dir = lang === "he" ? "rtl" : "ltr";
+    all("[data-i18n]").forEach(function (el) {
+      var parts = copy[el.getAttribute("data-i18n")].split(/[{}]/);
+      el.textContent = parts[0];
+      if (parts.length > 1) {
+        var button = document.createElement("button");
+        button.type = "button";
+        button.className = "press";
+        button.textContent = parts[1];
+        el.appendChild(button);
+      }
+    });
+    all("[data-i18n-alt]").forEach(function (el) { el.alt = copy[el.getAttribute("data-i18n-alt")]; });
+    all("[data-i18n-label]").forEach(function (el) { el.setAttribute("aria-label", copy[el.getAttribute("data-i18n-label")]); });
+    all(".chat, .deskchat").forEach(function (el) { el.dir = document.documentElement.dir; });
+    listChats();
+    all("[data-lang]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-lang") === lang)); });
+    updateToggleLabel();
+    updateNow();
+    loadPictures();
+  }
+
+  all("[data-lang]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      setLang(b.getAttribute("data-lang"));
+      try { localStorage.setItem(STORE_KEY, lang); } catch (e) { /* storage blocked */ }
+    });
+  });
+
+  /* ---------- Nav border ---------- */
+  function onScroll() { byId("nav").classList.toggle("scrolled", window.scrollY > (narrow.matches ? 420 : 8)); }
+  window.addEventListener("scroll", onScroll, { passive: true });
+
+  /* ---------- The group chat: drawn once for the phone, copied into a desktop window in the hero and the film ----------
+     turn 0: off screen, 1: open, 2: the roster link is sent, 3 and 4: the replies */
+  var HUES = ["yellow", "pink", "sky", "mint", "lavender", "yellow", "sky"];
+  var heroChat = byId("chat");
+  function makeDeskChat(root) {
+    var box = document.createElement("div");
+    var talk = heroChat.cloneNode(true);
+    box.className = "deskchat away";
+    box.setAttribute("aria-hidden", "true");
+    box.innerHTML = '<aside><p class="find"><svg class="icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><i></i></p><ul></ul></aside>';
+    talk.removeAttribute("id");
+    talk.removeAttribute("data-i18n-label");
+    box.appendChild(talk);
+    root.appendChild(box);
+    return box;
+  }
+  var heroDeskChat = makeDeskChat(byId("heroDesk"));
+  var filmChat = makeDeskChat(byId("stage"));
+  function listChats() {
+    var copy = COPY[lang];
+    var rows = [[copy.g_name, copy.g_msg, "18:10"]].concat(copy.chats);
+    all(".deskchat ul").forEach(function (list) {
+      list.textContent = "";
+      rows.forEach(function (row, i) {
+        var item = document.createElement("li");
+        item.innerHTML = "<i></i><span><b></b><small></small></span><time></time>";
+        if (!i) item.className = "open";
+        item.style.setProperty("--hue", "var(--" + HUES[i] + ")");
+        item.querySelector("i").textContent = i ? row[0].charAt(0) : "CB";
+        item.querySelector("b").textContent = row[0];
+        item.querySelector("small").textContent = row[1];
+        item.querySelector("time").textContent = row[2];
+        list.appendChild(item);
+      });
+    });
+  }
+
+  function chatTurn(chat, turn) {
+    chat.classList.toggle("away", turn === 0);
+    Array.prototype.forEach.call(chat.querySelectorAll("[data-turn]"), function (msg) {
+      msg.classList.toggle("later", Number(msg.getAttribute("data-turn")) > turn);
+    });
+  }
+
+  /* ---------- A screen: a stack of real captures, a camera over it, and a cursor or a tap ----------
+     Rectangles and points are in the app's own pixels (1600x1000 on the laptop, 412x839 on the phone). */
+  function makeScreen(root, width, height) {
+    var camera = root.querySelector(".camera");
+    var cursor = root.querySelector(".cursor");
+    var full = [0, 0, width, height];
+    var rect = full;
+    var at = null;
+    var wanted = null;
+    var typed = root.querySelector(".typed");
+    var lens = root.querySelector(".lens");
+    var typing = 0;
+
+    function frame(next) {
+      if (next) rect = next;
+      var zoom = Math.max(1, Math.min(width / rect[2], height / rect[3]));
+      var w = width / zoom;
+      var h = height / zoom;
+      var x = Math.min(Math.max(rect[0] + rect[2] / 2 - w / 2, 0), width - w);
+      var y = Math.min(Math.max(rect[1] + rect[3] / 2 - h / 2, 0), height - h);
+      camera.style.transform = "scale(" + zoom + ") translate(" + -x / width * 100 + "%, " + -y / height * 100 + "%)";
+      if (at) {
+        cursor.style.left = (at[0] - x) / w * 100 + "%";
+        cursor.style.top = (at[1] - y) / h * 100 + "%";
+      }
+    }
+
+    /* Types over the text field. null puts the field back as it was captured */
+    function type(text, time) {
+      if (!typed) return;
+      clearInterval(typing);
+      typed.style.display = text === null ? "none" : "flex";
+      typed.textContent = "";
+      if (!text) return;
+      var length = 0;
+      typing = setInterval(function () {
+        length += 1;
+        typed.textContent = lens.textContent = text.slice(0, length);
+        typed.scrollLeft = typed.scrollWidth;
+        if (length >= text.length) clearInterval(typing);
+      }, time / text.length);
+    }
+
+    return {
+      full: full,
+      frame: frame,
+      type: type,
+      /* The next picture is decoded first, then fades in over the one before it */
+      show: function (name, fade) {
+        var after = camera.querySelector('[data-shot="' + name + '"]');
+        wanted = name;
+        type(null);
+        if (lens && after.src.indexOf("typed") < 0) lens.textContent = "";
+        function swap() {
+          var before = camera.querySelector(".on");
+          if (wanted !== name || before === after) return;
+          Array.prototype.forEach.call(camera.querySelectorAll(".under"), function (img) { img.classList.remove("under"); });
+          before.className = "under";
+          after.className = "on";
+          if (!calm.matches && after.animate) after.animate([{ opacity: 0 }, { opacity: 1 }], { duration: fade || 220, easing: "ease" });
+        }
+        if (after.decode) after.decode().then(swap, swap); else swap();
+      },
+      point: function (to) {
+        cursor.style.transition = at ? "" : "opacity .3s";
+        at = to;
+        cursor.style.opacity = 1;
+        frame();
+      },
+      click: function () {
+        cursor.classList.remove("click");
+        void cursor.offsetWidth;
+        cursor.classList.add("click");
+      },
+      hide: function (forget) {
+        cursor.style.opacity = 0;
+        if (forget) at = null;
+      },
+      loaded: function () {
+        return Promise.all(Array.prototype.map.call(camera.querySelectorAll("img"), function (img) {
+          return img.src && img.decode ? img.decode().catch(function () { /* a missing picture must not stop the rest */ }) : null;
+        }));
+      }
+    };
+  }
+
+  /* Where the app's controls are in each language, measured while the pictures were taken.
+     Hebrew runs right to left, so its places are its own. film and desk: 1600x1000, phone: 412x839 */
+  var PLACES = {
+    en: {
+      film: {
+        addPost: [57, 193], addStaff: [168, 548], rename: [266, 696], emma: [168, 656], addQualification: [486, 550],
+        bartender: [522, 664], barNeeds: [157, 193], required: [343, 273], find: [979, 430],
+        share: [1000, 57], whatsApp: [640, 612], link: [640, 507]
+      },
+      /* Camera rectangles, tight enough that no large blank part of the app is in view */
+      filmCam: {
+        posts: [0, 45, 600, 375], needs: [0, 85, 600, 375], staff: [0, 500, 640, 400], person: [270, 470, 806, 504],
+        find: [440, 60, 640, 400], dialog: [496, 300, 608, 380]
+      },
+      desk: {
+        input: [1190, 936], send: [1532, 936], yesAdd: [1142, 262], yesAway: [1142, 340], yesFill: [1142, 430],
+        addQualification: [486, 550], bartender: [506, 664], barNeeds: [87, 353], required: [312, 422],
+        share: [1000, 57], whatsApp: [640, 612], link: [760, 530]
+      },
+      deskCam: { reply: [850, 26, 750, 469], grid: [10, 10, 1072, 670], emma: [270, 470, 806, 504], needs: [0, 240, 660, 412], dialog: [496, 300, 608, 380] },
+      phone: {
+        ask: [98, 765], send: [369, 809], yesAdd: [57, 319], yesAway: [57, 397], yesFill: [57, 487],
+        staffTab: [257, 810], addQualification: [170, 103], bartender: [72, 647], bar: [154, 348], required: [358, 568]
+      },
+      say: ["Add a Bar post and a teammate named Emma", "Emma can't work tomorrow", "Fill the roster"],
+      solve: {"find": [1257.7, 773, 137.3, 32], "toast": [490.6, 846, 458.7, 38]}
+    },
+    he: {
+      film: {
+        addPost: [1543, 193], addStaff: [1432, 548], rename: [1334, 870], emma: [1432, 656], addQualification: [1108, 550],
+        bartender: [1090, 664], barNeeds: [1450, 193], required: [1244, 273], find: [608, 430],
+        share: [600, 57], whatsApp: [950, 612], link: [780, 507]
+      },
+      filmCam: {
+        posts: [1000, 45, 600, 375], needs: [1000, 85, 600, 375], staff: [960, 500, 640, 400], person: [524, 470, 806, 504],
+        find: [520, 60, 640, 400], dialog: [496, 300, 608, 380]
+      },
+      desk: {
+        input: [400, 936], send: [65, 936], yesAdd: [464, 262], yesAway: [464, 340], yesFill: [464, 430],
+        addQualification: [1108, 550], bartender: [1085, 664], barNeeds: [1519, 353], required: [1281, 422],
+        share: [600, 57], whatsApp: [950, 612], link: [760, 530]
+      },
+      deskCam: { reply: [0, 26, 750, 469], grid: [518, 10, 1072, 670], emma: [524, 470, 806, 504], needs: [940, 240, 660, 412], dialog: [496, 300, 608, 380] },
+      phone: {
+        ask: [334, 765], send: [40, 809], yesAdd: [361, 319], yesAway: [361, 397], yesFill: [361, 487],
+        staffTab: [154, 810], addQualification: [279, 103], bartender: [350, 647], bar: [258, 348], required: [46, 568]
+      },
+      say: ["תוסיף עמדת בר ואת אמה לצוות", "אמה לא יכולה מחר", "תמצא סידור"],
+      solve: {"find": [45, 773, 110.2, 32], "toast": [558.8, 846, 322.5, 38]}
+    }
+  };
+
+  /* ---------- Hero: ask, touch up, ask again, share, on the laptop and the phone together ----------
+     d / m: laptop / phone picture, cam: laptop camera, go: cursor target, click: laptop press, tap: phone tap,
+     say: typed over the text field of both, chat: the group chat on both */
+  function heroBeats() {
+    var ON = PLACES[lang].desk, SHOT = PLACES[lang].deskCam, TAP = PLACES[lang].phone, SAY = PLACES[lang].say, ALL = [0, 0, 1600, 1000];
+    return [
+      { t: 0, step: 1, d: "d01", m: "m01", chat: 0, fade: 500, cam: ALL, go: ON.input },
+      { t: 1200, click: true, tap: TAP.ask },
+      { t: 1400, m: "m02" },
+      { t: 1700, say: SAY[0], time: 1700 },
+      { t: 3500, d: "d02", m: "m04", go: ON.send },
+      { t: 4500, click: true, tap: TAP.send },
+      { t: 4800, d: "d03", m: "m05", cam: SHOT.reply, go: ON.yesAdd },
+      { t: 6500, click: true, tap: TAP.yesAdd },
+      { t: 6700, d: "d04" },
+      { t: 7100, m: "m06" },
+      { t: 7400, cam: SHOT.grid, hide: true },
+
+      { t: 9300, step: 2, d: "d05", tap: TAP.staffTab, cam: SHOT.emma, go: ON.addQualification },
+      { t: 9500, m: "m07" },
+      { t: 10500, click: true, tap: TAP.addQualification },
+      { t: 10700, d: "d06", m: "m08", go: ON.bartender },
+      { t: 11700, click: true, tap: TAP.bartender },
+      { t: 11900, d: "d07" },
+      { t: 12500, m: "m09", cam: SHOT.needs, go: ON.barNeeds },
+      { t: 13600, click: true, tap: TAP.bar },
+      { t: 13800, d: "d08", m: "m10", go: ON.required },
+      { t: 14800, click: true, tap: TAP.required },
+      { t: 15000, d: "d09", m: "m11" },
+
+      { t: 16200, step: 3, d: "d10", m: "m12", say: "", cam: ALL, go: ON.input },
+      { t: 17000, say: SAY[1], time: 1100 },
+      { t: 18200, d: "d10", m: "m12", go: ON.send },
+      { t: 19200, click: true, tap: TAP.send },
+      { t: 19500, d: "d11", m: "m13", cam: SHOT.reply, go: ON.yesAway },
+      { t: 21000, click: true, tap: TAP.yesAway },
+      { t: 21200, d: "d12", m: "m14", say: "", cam: ALL, go: ON.input },
+      { t: 22200, say: SAY[2], time: 750 },
+      { t: 23000, d: "d12", m: "m14", go: ON.send },
+      { t: 23900, click: true, tap: TAP.send },
+      { t: 24200, d: "d13", m: "m15", cam: SHOT.reply, go: ON.yesFill },
+      { t: 25600, click: true, tap: TAP.yesFill, press: true },
+      { t: 25850, d: "d14", m: "m16", fade: 600, solved: true },
+      { t: 26300, cam: SHOT.grid },
+
+      { t: 28400, step: 4, go: ON.share },
+      { t: 29500, click: true },
+      { t: 29700, d: "d15", cam: SHOT.dialog },
+      { t: 31600, go: ON.whatsApp },
+      { t: 32600, click: true },
+      { t: 32800, d: "d16" },
+      { t: 33300, go: ON.link },
+      { t: 34400, click: true },
+      { t: 34700, d: "d14", cam: ALL, hide: true, chat: 1 },
+      { t: 35600, chat: 2 },
+      { t: 37000, chat: 3 },
+      { t: 38000, chat: 4 },
+      { t: 42000, restart: true }
+    ];
+  }
+
+  var show = byId("show");
+  var desk = makeScreen(byId("heroDesk"), 1600, 1000);
+  var pocket = makeScreen(byId("heroPhone"), 412, 839);
+  var storySteps = all("#story li");
+  var heroTimers = [];
+  var heroReady = false;
+  var heroInView = false;
+
+  function heroBeat(beat) {
+    var press = document.querySelector(".press");
+    if (beat.restart) { playHero(); return; }
+    if (beat.step) storySteps.forEach(function (li, i) {
+      li.classList.toggle("done", i < beat.step - 1);
+      if (i === beat.step - 1) li.setAttribute("aria-current", "step"); else li.removeAttribute("aria-current");
+    });
+    if (beat.d) desk.show(beat.d, beat.fade);
+    if (beat.m) pocket.show(beat.m, beat.fade || 320);
+    if (beat.say !== undefined) { desk.type(beat.say, beat.time); pocket.type(beat.say, beat.time); }
+    if (beat.chat !== undefined) { chatTurn(heroChat, beat.chat); chatTurn(heroDeskChat, beat.chat); }
+    if (beat.cam) desk.frame(beat.cam);
+    if (beat.go) desk.point(beat.go);
+    if (beat.click) desk.click();
+    if (beat.tap) { pocket.point(beat.tap); pocket.click(); }
+    if (beat.hide) desk.hide();
+    if (beat.press) press.classList.add("down");
+    if (beat.solved) { press.classList.remove("down"); show.classList.remove("is-empty"); }
+  }
+
+  function stopHero() {
+    heroTimers.forEach(clearTimeout);
+    heroTimers = [];
+    all(".lens").forEach(function (el) { el.textContent = ""; });
+    desk.type(null);
+    pocket.type(null);
+    document.querySelector(".press").classList.remove("down");
+  }
+
+  function playHero() {
+    stopHero();
+    show.classList.add("is-empty");
+    desk.hide(true);
+    heroTimers = heroBeats().map(function (beat) { return setTimeout(function () { heroBeat(beat); }, beat.t); });
+  }
+
+  document.querySelector("h1").addEventListener("click", function (e) {
+    if (e.target.classList.contains("press") && !calm.matches && heroReady) playHero();
+  });
+
+  /* The hero screen leans a little towards the pointer */
+  document.querySelector(".hero").addEventListener("pointermove", function (e) {
+    if (calm.matches || e.pointerType !== "mouse") return;
+    var dx = e.clientX / window.innerWidth - .5;
+    var dy = e.clientY / window.innerHeight - .5;
+    show.querySelector(".screen").style.transform =
+      "rotateY(" + dx * 3 + "deg) rotateX(" + -dy * 3 + "deg)";
+  });
+
+  /* ---------- Film ----------
+     Each scene is a list of beats: at time t, show an image, frame a rectangle
+     (x, y, w, h in the screenshot's 1600x1000 space), move the cursor, or bring in the phones.
+     Every scene opens on the whole app screen. With reduced motion the camera stays there. */
+  var FULL = [0, 0, 1600, 1000];
+  function scenes() {
+    var AT = PLACES[lang].film, CAM = PLACES[lang].filmCam;
+    return [
+      { color: "var(--sky)", time: 8000, beats: [
+        { t: 0, shot: "d01", rect: FULL },
+        { t: 1800, rect: CAM.posts, cursor: [640, 440] },
+        { t: 2200, cursor: AT.addPost },
+        { t: 3400, click: true },
+        { t: 3600, shot: "d02" },
+        { t: 4500, shot: "d03" },
+        { t: 5600, shot: "d04", hideCursor: true }
+      ] },
+      { color: "var(--yellow)", time: 12200, beats: [
+        { t: 0, shot: "d04", rect: FULL },
+        { t: 1800, rect: CAM.staff, cursor: [560, 640] },
+        { t: 2200, cursor: AT.addStaff },
+        { t: 3300, click: true },
+        { t: 3500, shot: "d05" },
+        { t: 3800, cursor: AT.rename },
+        { t: 4800, click: true },
+        { t: 5000, shot: "d06" },
+        { t: 5700, cursor: AT.emma },
+        { t: 6300, click: true },
+        { t: 6450, shot: "d07" },
+        { t: 6800, rect: CAM.person, cursor: AT.addQualification },
+        { t: 7900, click: true },
+        { t: 8100, shot: "d08" },
+        { t: 8500, cursor: AT.bartender },
+        { t: 9500, click: true },
+        { t: 9700, shot: "d09", rect: CAM.staff, hideCursor: true }
+      ] },
+      { color: "var(--mint)", time: 8400, beats: [
+        { t: 0, shot: "d09", rect: FULL },
+        { t: 1800, rect: CAM.posts, cursor: [560, 440] },
+        { t: 2200, cursor: AT.barNeeds },
+        { t: 3400, click: true },
+        { t: 3600, shot: "d10", rect: CAM.needs },
+        { t: 4000, cursor: AT.required },
+        { t: 4900, click: true },
+        { t: 5100, shot: "d11" },
+        { t: 6300, shot: "d12", hideCursor: true }
+      ] },
+      { color: "var(--lavender)", time: 8600, beats: [
+        { t: 0, shot: "d12", rect: FULL },
+        { t: 1800, rect: CAM.find, cursor: [640, 760] },
+        { t: 2200, cursor: AT.find },
+        { t: 3400, click: true },
+        { t: 3650, shot: "d13", fade: 600 },
+        { t: 4900, rect: CAM.posts, hideCursor: true }
+      ] },
+      { color: "var(--pink)", time: 13800, beats: [
+        { t: 0, shot: "d13", rect: FULL, chat: 0 },
+        { t: 1500, cursor: [760, 200] },
+        { t: 1800, cursor: AT.share },
+        { t: 2900, click: true },
+        { t: 3100, shot: "d14", rect: CAM.dialog },
+        { t: 4900, cursor: AT.whatsApp },
+        { t: 5900, click: true },
+        { t: 6100, shot: "d15" },
+        { t: 6600, cursor: AT.link },
+        { t: 7700, click: true },
+        { t: 8000, hideCursor: true, chat: 1 },
+        { t: 9000, chat: 2 },
+        { t: 10200, chat: 3 },
+        { t: 11100, chat: 4 }
+      ] }
+    ];
+  }
+
+  var player = byId("film");
+  var stage = byId("stage");
+  var film = makeScreen(stage, 1600, 1000);
+  var stepButtons = all("#steps button");
+  var current = 0;
+  var wantsPlay = !calm.matches;
+  var inView = false;
+  var started = false;
+  var filmTimers = [];
+
+  function playBeat(beat) {
+    if (beat.shot) film.show(beat.shot, beat.fade || (beat.t ? 0 : 550));
+    if (beat.rect && !(calm.matches && beat.t > 0)) film.frame(beat.rect);
+    if (beat.cursor && !calm.matches) film.point(beat.cursor);
+    if (beat.click && !calm.matches) film.click();
+    if (beat.hideCursor) film.hide();
+    if (beat.chat !== undefined) chatTurn(filmChat, beat.chat);
+  }
+
+  function updateNow() {
+    byId("nowTitle").textContent = COPY[lang]["f" + (current + 1) + "_t"];
+    byId("nowText").textContent = COPY[lang]["f" + (current + 1) + "_d"];
+  }
+  function updateToggleLabel() {
+    byId("toggle").setAttribute("aria-label", COPY[lang][player.classList.contains("running") ? "pause" : "play"]);
+  }
+
+  function goTo(index) {
+    var scene = scenes()[index];
+    var running = wantsPlay && inView;
+    filmTimers.forEach(clearTimeout);
+    filmTimers = [];
+    current = index;
+    started = true;
+
+    stepButtons.forEach(function (b, i) {
+      if (i === index) b.setAttribute("aria-current", "step"); else b.removeAttribute("aria-current");
+    });
+    player.style.backgroundColor = scene.color;
+    chatTurn(filmChat, 0);
+    film.hide(true);
+    player.style.setProperty("--time", scene.time + "ms");
+    player.classList.remove("running");
+    void player.offsetWidth;
+    player.classList.toggle("running", running);
+    updateNow();
+    updateToggleLabel();
+
+    scene.beats.forEach(function (beat) {
+      if (calm.matches || beat.t === 0) playBeat(beat);
+      else filmTimers.push(setTimeout(function () { playBeat(beat); }, beat.t));
+    });
+    if (running) filmTimers.push(setTimeout(function () { goTo((index + 1) % stepButtons.length); }, scene.time));
+  }
+
+  function hold() {
+    filmTimers.forEach(clearTimeout);
+    filmTimers = [];
+    player.classList.remove("running");
+    updateToggleLabel();
+  }
+
+  stepButtons.forEach(function (b, i) {
+    b.addEventListener("click", function () { wantsPlay = false; goTo(i); });
+  });
+  byId("toggle").addEventListener("click", function () {
+    wantsPlay = !player.classList.contains("running");
+    if (wantsPlay) { inView = true; goTo(current); } else hold();
+  });
+
+  new IntersectionObserver(function (entries) {
+    inView = entries[entries.length - 1].intersectionRatio >= .5;
+    if (!wantsPlay) return;
+    if (inView) goTo(current); else if (started) hold();
+  }, { threshold: [0, .5] }).observe(stage);
+
+  /* ---------- Speed: a real solve of a big roster, ending on the app's own message ---------- */
+  var solver = makeScreen(byId("solveStage"), 1440, 900);
+  var solveMark = document.querySelector("#solveStage .mark");
+  var solveTimers = [];
+  var solveInView = false;
+
+  function placeMark() {
+    var toast = PLACES[lang].solve.toast;
+    solveMark.style.left = toast[0] / 14.4 + "%";
+    solveMark.style.top = toast[1] / 9 + "%";
+    solveMark.style.width = toast[2] / 14.4 + "%";
+    solveMark.style.height = toast[3] / 9 + "%";
+  }
+  function stopSolve() { solveTimers.forEach(clearTimeout); solveTimers = []; }
+  function restSolve() {
+    stopSolve();
+    solver.hide(true);
+    solver.frame(solver.full);
+    solver.show("after");
+    solveMark.classList.add("lit");
+  }
+  function playSolve() {
+    var find = PLACES[lang].solve.find;
+    var toast = PLACES[lang].solve.toast;
+    stopSolve();
+    solveMark.classList.remove("lit");
+    solver.hide(true);
+    solver.show("before", 500);
+    solver.frame(solver.full);
+    [
+      [600, function () { solver.point([720, 560]); }],
+      [900, function () { solver.point([find[0] + find[2] / 2, find[1] + find[3] / 2]); }],
+      [2100, solver.click],
+      /* The roster fills after the time this very run took */
+      [2150 + SOLVE_MS[lang], function () { solver.show("after", 120); }],
+      [3700, function () { solver.hide(); solver.frame([toast[0] + toast[2] / 2 - 300, 525, 600, 375]); }],
+      [4700, function () { solveMark.classList.add("lit"); }],
+      [8800, function () { solver.frame(solver.full); }],
+      [11200, playSolve]
+    ].forEach(function (beat) { solveTimers.push(setTimeout(beat[1], beat[0])); });
+  }
+
+  /* ---------- Pictures: only the set of the chosen language is fetched ---------- */
+  function loadPictures() {
+    all("img[data-file]").forEach(function (img) {
+      var src = "shots/" + (lang === "he" ? "he/" : "") + img.getAttribute("data-file");
+      if (img.getAttribute("src") !== src) img.src = src;
+    });
+    placeMark();
+    stopHero();
+    heroReady = false;
+    var mine = lang;
+    if (!calm.matches) Promise.all([desk.loaded(), pocket.loaded()]).then(function () {
+      if (mine !== lang) return;
+      heroReady = true;
+      setTimeout(function () { if (heroInView && heroReady && !heroTimers.length) playHero(); }, 900);
+    });
+    if (started) { if (wantsPlay && !inView) hold(); goTo(current); }
+    if (solveInView && !calm.matches) playSolve(); else restSolve();
+  }
+
+  /* ---------- Closing: the bars fall into line when they come into view ---------- */
+  if (!calm.matches) {
+    byId("rows").classList.add("is-empty");
+    new IntersectionObserver(function (entries) {
+      byId("rows").classList.toggle("is-empty", !entries[entries.length - 1].isIntersecting);
+    }, { threshold: .55 }).observe(byId("rows"));
+
+    /* The hero starts once every picture is ready, and runs only while it is on screen */
+    new IntersectionObserver(function (entries) {
+      var seen = entries[entries.length - 1].intersectionRatio >= .3;
+      if (seen === heroInView) return;
+      heroInView = seen;
+      if (!heroReady) return;
+      if (seen) playHero(); else stopHero();
+    }, { threshold: [0, .3] }).observe(show);
+
+    new IntersectionObserver(function (entries) {
+      var seen = entries[entries.length - 1].intersectionRatio >= .5;
+      if (seen === solveInView) return;
+      solveInView = seen;
+      if (seen) playSolve(); else stopSolve();
+    }, { threshold: [0, .5] }).observe(byId("solveStage"));
+  }
+
+  var stored = "en";
+  try { stored = localStorage.getItem(STORE_KEY); } catch (e) { /* storage blocked */ }
+  setLang(stored === "he" ? "he" : "en");
+  onScroll();
+
+  /* ---------- Privacy policy and terms ---------- */
+  var legals = all("dialog.legal");
+
+  function openLegal(id) {
+    var dialog = legals.filter(function (d) { return d.id === id; })[0];
+    if (!dialog || dialog.open) return;
+    legals.forEach(function (d) { if (d.open) d.close(); });
+    dialog.showModal();
+    dialog.querySelector(".legal-body").scrollTop = 0;
+  }
+
+  all("[data-legal]").forEach(function (link) {
+    link.addEventListener("click", function (e) {
+      e.preventDefault();
+      openLegal(link.hash.slice(1));
+    });
+  });
+
+  legals.forEach(function (dialog) {
+    var pressedOutside = false;
+    dialog.addEventListener("pointerdown", function (e) { pressedOutside = e.target === dialog; });
+    dialog.addEventListener("click", function (e) { if (pressedOutside && e.target === dialog) dialog.close(); });
+    dialog.querySelector(".legal-close").addEventListener("click", function () { dialog.close(); });
+    dialog.addEventListener("close", function () {
+      if (location.hash !== "#" + dialog.id) return;
+      try { history.replaceState(null, "", location.pathname + location.search); } catch (e) { /* history blocked */ }
+    });
+  });
+
+  window.addEventListener("hashchange", function () { openLegal(location.hash.slice(1)); });
+  openLegal(location.hash.slice(1));
+})();
+</script>
+</body>
+</html>

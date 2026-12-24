@@ -1,0 +1,178 @@
+import type { Page } from "@playwright/test";
+import { fakeModel, heldDownload, sendCommand, turnOnDataSaver } from "../assistant";
+import { expect, test } from "../fixtures";
+import { solvableRoster } from "../seeds";
+
+const drawer = (page: Page) => page.getByTestId("assistant-drawer");
+const input = (page: Page) => page.getByTestId("chat-input");
+const sendButton = (page: Page) => page.getByTestId("chat-send");
+const modelStatus = (page: Page) => page.getByTestId("chat-model-status");
+const card = (page: Page) => page.getByTestId("chat-card");
+const options = (page: Page) => page.getByTestId("chat-question-options").getByRole("button");
+const kitchenMorning = (page: Page) => page.getByRole("button", { name: /^08:00\D+12:00/ }).first();
+const barNoon = (page: Page) => page.getByRole("button", { name: /^12:00\D+16:00/ }).last();
+const openStaffTab = (page: Page) => page.getByRole("navigation").getByRole("button", { name: "Staff" }).tap();
+
+async function openAssistant(page: Page) {
+  await page.getByTestId("tab-assistant").tap();
+  await expect(input(page)).toBeVisible();
+}
+
+async function closeAssistant(page: Page) {
+  await page.getByTestId("assistant-drawer-close").tap();
+  await expect(drawer(page)).toBeHidden();
+}
+
+test.describe("the model's state", () => {
+  test("a blocked download says so, and Retry tries again", async ({ page, openApp }) => {
+    const attempts: string[] = [];
+    page.on("request", (r) => r.url().includes("huggingface.co") && attempts.push(r.url()));
+    await openApp({ seed: solvableRoster() });
+    await openAssistant(page);
+    await expect(modelStatus(page)).toContainText("The model could not be loaded");
+    const before = attempts.length;
+    expect(before).toBeGreaterThan(0);
+    await page.getByTestId("chat-model-retry").tap();
+    await expect.poll(() => attempts.length).toBeGreaterThan(before);
+    await expect(modelStatus(page)).toContainText("The model could not be loaded");
+  });
+
+  test("while it loads: the progress shows, typing works and Send waits", async ({ page, openApp }) => {
+    const { download, finish } = heldDownload();
+    await fakeModel(page, { download });
+    await openApp({ seed: solvableRoster() });
+    await openAssistant(page);
+    await expect(modelStatus(page)).toContainText("Downloading the model… 25%");
+    await expect(modelStatus(page)).toContainText("25 of 100 MB · one-time download, kept on this device");
+    await expect(modelStatus(page).getByRole("progressbar")).toBeVisible();
+    await input(page).fill("put emma on kitchen in the morning");
+    await expect(sendButton(page)).toBeDisabled();
+    finish();
+    await expect(sendButton(page)).toBeEnabled({ timeout: 30_000 });
+    await expect(modelStatus(page)).toHaveCount(0);
+  });
+
+  test("Send waits from the first moment, before the model's address is known", async ({ page, openApp }) => {
+    await fakeModel(page);
+    const { download: held, finish } = heldDownload();
+    await page.route("**/src/chat/model/config.ts*", async (route) => {
+      await held();
+      await route.continue();
+    });
+    await openApp({ seed: solvableRoster() });
+    await openAssistant(page);
+    await input(page).fill("put emma on kitchen in the morning");
+    await expect(sendButton(page)).toBeDisabled();
+    finish();
+    await expect(sendButton(page)).toBeEnabled({ timeout: 30_000 });
+  });
+
+  test("Retry after a failed download makes the assistant ready", async ({ page, openApp }) => {
+    let failures = 1;
+    await fakeModel(page, {
+      download: async () => {
+        if (failures-- > 0) throw new Error("connection lost");
+      },
+    });
+    await openApp({ seed: solvableRoster() });
+    await openAssistant(page);
+    await expect(modelStatus(page)).toContainText("The model could not be loaded: connection lost");
+    await page.getByTestId("chat-model-retry").tap();
+    await sendCommand(page, "put emma on kitchen in the morning");
+    await expect(card(page)).toBeVisible();
+  });
+
+  test("data saver: an update waits until Download anyway", async ({ page, openApp }) => {
+    await turnOnDataSaver(page);
+    await fakeModel(page, { olderFile: true });
+    await openApp({ seed: solvableRoster() });
+    await openAssistant(page);
+    await expect(modelStatus(page)).toContainText("Data saver is on");
+    await input(page).fill("put emma on kitchen in the morning");
+    await expect(sendButton(page)).toBeDisabled();
+    await page.getByTestId("chat-model-download").tap();
+    await expect(sendButton(page)).toBeEnabled({ timeout: 30_000 });
+  });
+});
+
+test.describe("commands", () => {
+  test.beforeEach(async ({ page, openApp }) => {
+    await fakeModel(page);
+    await openApp({
+      seed: solvableRoster({ staff: ["Emma", { name: "Liam", unavailable: { Bar: [1] } }, "Olivia", "Noah"] }),
+    });
+    await openAssistant(page);
+  });
+
+  test("an empty message cannot be sent", async ({ page }) => {
+    await expect(input(page)).toHaveAttribute("placeholder", "Type a message…", { timeout: 30_000 });
+    await expect(sendButton(page)).toBeDisabled();
+    await input(page).fill("   ");
+    await expect(sendButton(page)).toBeDisabled();
+  });
+
+  test("Yes writes the card to the roster, and it survives a reload", async ({ page, reloadApp }) => {
+    await sendCommand(page, "put emma on kitchen in the morning");
+    await expect(card(page)).toContainText("Put Emma on Kitchen: morning");
+    await page.getByTestId("chat-yes").tap();
+    await expect(card(page)).toHaveAttribute("data-state", "applied");
+    await expect(page.getByTestId("chat-card-outcome")).toHaveText("Applied");
+    await closeAssistant(page);
+    await expect(kitchenMorning(page)).toContainText("Emma");
+    await reloadApp();
+    await expect(kitchenMorning(page)).toContainText("Emma");
+  });
+
+  test("No cancels the card and the roster stays as it was", async ({ page }) => {
+    await sendCommand(page, "put emma on kitchen in the morning");
+    await page.getByTestId("chat-no").tap();
+    await expect(card(page)).toHaveAttribute("data-state", "cancelled");
+    await expect(page.getByTestId("chat-card-outcome")).toHaveText("Cancelled");
+    await closeAssistant(page);
+    await expect(kitchenMorning(page)).toContainText("Unassigned");
+  });
+
+  test("a waiting card is still there after the drawer was closed", async ({ page }) => {
+    await sendCommand(page, "put emma on kitchen in the morning");
+    await expect(card(page)).toHaveAttribute("data-state", "open");
+    await closeAssistant(page);
+    await expect(kitchenMorning(page)).toContainText("Unassigned");
+    await openAssistant(page);
+    await page.getByTestId("chat-yes").tap();
+    await expect(card(page)).toHaveAttribute("data-state", "applied");
+    await closeAssistant(page);
+    await expect(kitchenMorning(page)).toContainText("Emma");
+  });
+
+  test("an unknown name: the assistant offers to add the person, then shows the card", async ({ page }) => {
+    await sendCommand(page, "put dana on bar at noon");
+    await expect(drawer(page)).toContainText("Dana isn't on the roster. Add them?");
+    await options(page).filter({ hasText: "Add Dana" }).tap();
+    await expect(card(page)).toContainText("Add person: Dana");
+    await expect(card(page)).toContainText("Put Dana on Bar: noon");
+    await page.getByTestId("chat-yes").tap();
+    await expect(card(page)).toHaveAttribute("data-state", "applied");
+    await closeAssistant(page);
+    await expect(barNoon(page)).toContainText("Dana");
+    await openStaffTab(page);
+    await expect(page.locator("[data-staff-row-id]").filter({ hasText: "Dana" })).toBeVisible();
+  });
+
+  test("someone unavailable: the card says why and Yes is off", async ({ page }) => {
+    await sendCommand(page, "put liam on bar at noon");
+    await expect(page.getByTestId("chat-card-blocked")).toHaveText("Liam is marked unavailable there (noon).");
+    await expect(page.getByTestId("chat-yes")).toBeDisabled();
+  });
+
+  test("a request that is not supported gets the reason and no card", async ({ page }) => {
+    await sendCommand(page, "open a late shift from 23:00 to 03:00");
+    await expect(drawer(page)).toContainText("Named shifts with their own hours aren't supported yet.");
+    await expect(card(page)).toHaveCount(0);
+  });
+
+  test("a message that is no command is not understood", async ({ page }) => {
+    await sendCommand(page, "what a lovely day");
+    await expect(drawer(page)).toContainText("I didn't understand that.");
+    await expect(card(page)).toHaveCount(0);
+  });
+});

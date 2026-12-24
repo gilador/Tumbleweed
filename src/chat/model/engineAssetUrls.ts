@@ -5,6 +5,7 @@
  * from the package folder, where they already sit together.
  */
 import wllamaWasm from "@wllama/wllama/esm/wasm/wllama.wasm?url";
+import wllamaCompatWasm from "@wllama/wllama-compat/wasm/wllama.wasm?url";
 import pyodideModule from "pyodide/pyodide.mjs?url";
 import pyodideAsmModule from "pyodide/pyodide.asm.mjs?url";
 import pyodideWasm from "pyodide/pyodide.asm.wasm?url";
@@ -30,6 +31,11 @@ function folder(url: string): string {
 
 export function wllamaWasmUrl(): string {
   return absolute(wllamaWasm);
+}
+
+/** The build for browsers without JSPI or wasm relaxed SIMD (e.g. Safari). */
+export function wllamaCompatWasmUrl(): string {
+  return absolute(wllamaCompatWasm);
 }
 
 export function pyodideUrls(): PyodideUrls {

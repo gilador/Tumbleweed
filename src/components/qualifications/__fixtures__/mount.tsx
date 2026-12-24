@@ -180,6 +180,8 @@ export function mount(element: React.ReactElement) {
   return {
     all,
     fire,
+    /** Shows state set after an await (a click renders on its own). */
+    render,
     text: () => tree.map(textOf).join(" "),
     has: (testId: string) => all((n) => n.props["data-testid"] === testId).length > 0,
     get: (testId: string) => one(testId, all((n) => n.props["data-testid"] === testId)),

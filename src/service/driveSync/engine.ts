@@ -911,6 +911,14 @@ class SyncPass {
       }
     }
 
+    // A roster deleted here but wanted on Drive: the team file here does not list it, and its name is only
+    // in Drive's. Not written while that is asked, nor before the roster is back here (the next round
+    // writes it), except over a staff list the user just chose to replace (that answer is used once).
+    for (const { action, reason } of decisions.values()) {
+      if (action === "conflict" && reason === "deleted-locally") holdTeam = true;
+      if (action === "restore" && this.resolutions[TEAM_KEY] !== "local") holdTeam = true;
+    }
+
     // ----- per roster: downloads now, writes after -----
     const pulledFiles: Record<string, RosterFile> = {};
     const removed = new Set<string>();

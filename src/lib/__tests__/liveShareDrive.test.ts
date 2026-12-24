@@ -43,11 +43,13 @@ import {
   createLiveSheet,
   publishLiveSheet,
   stopSharing,
+  stopLiveLink,
   classifyGoogleError,
   liveLinkUrl,
   LiveShareError,
 } from "../liveShareDrive";
 import type { LiveSheetModel } from "@/service/liveShare/liveSheetModel";
+import { clearLiveLink, getLiveLink, setLiveLink } from "@/service/liveShare/liveLinkStore";
 
 const MODEL: LiveSheetModel = {
   title: "Kitchen",
@@ -264,6 +266,77 @@ describe("stopSharing", () => {
   it("is done when the file no longer exists", async () => {
     handlers = [on("GET", /permissions/, 404)];
     await expect(stopSharing("gone")).resolves.toBeUndefined();
+  });
+});
+
+describe("stopLiveLink", () => {
+  const FILE = { fileId: "sheet1", lastPublishedAt: "", previousPublishedAt: null, publishedSignature: "sig" };
+  const DANAS = { ...FILE, ownerEmail: "Dana@example.test" };
+  const signedInAs = (email?: string) => on("GET", /oauth2\/v3\/userinfo$/, 200, { email });
+  const requests = () => calls.map((c) => `${c.method} ${c.url.replace(/^.*\/(files|v3)\//, "").replace(/\?.*$/, "")}`);
+
+  beforeEach(() => clearLiveLink("r1"));
+
+  it("refuses for another account: Drive is not asked, and the link is kept", async () => {
+    setLiveLink("r1", DANAS);
+    handlers = [signedInAs("omer@example.test")];
+    await expect(stopLiveLink("r1")).rejects.toMatchObject({ code: "WRONG_ACCOUNT" });
+    expect(requests()).toEqual(["GET userinfo"]);
+    expect(getLiveLink("r1")).toEqual(DANAS);
+  });
+
+  it("closes and forgets the link for its owner, whatever the letter case", async () => {
+    setLiveLink("r1", DANAS);
+    let permissions = [{ id: "anyoneWithLink", type: "anyone" }];
+    handlers = [
+      signedInAs("dana@Example.test"),
+      (url, init) => (init.method === "GET" && /permissions\?fields/.test(url) ? { status: 200, body: { permissions } } : undefined),
+      (url, init) => {
+        if (init.method !== "DELETE" || !/permissions\/anyoneWithLink$/.test(url)) return undefined;
+        permissions = [];
+        return { status: 204 };
+      },
+      on("PATCH", /files\/sheet1$/, 200),
+    ];
+    await stopLiveLink("r1");
+    expect(requests()).toEqual([
+      "GET userinfo",
+      "GET sheet1/permissions",
+      "DELETE sheet1/permissions/anyoneWithLink",
+      "GET sheet1/permissions",
+      "PATCH sheet1",
+    ]);
+    expect(getLiveLink("r1")).toBeNull();
+  });
+
+  it("treats a record without an owner as before, also when the file is gone", async () => {
+    setLiveLink("r1", FILE);
+    handlers = [on("GET", /permissions/, 404)];
+    await stopLiveLink("r1");
+    expect(requests()).toEqual(["GET sheet1/permissions"]);
+    expect(getLiveLink("r1")).toBeNull();
+  });
+
+  it("keeps the link when the sign-in expired or the account has no email", async () => {
+    setLiveLink("r1", DANAS);
+    handlers = [signedInAs(undefined)];
+    await expect(stopLiveLink("r1")).rejects.toMatchObject({ code: "FAILED" });
+    handlers = [on("GET", /userinfo$/, 401)];
+    await expect(stopLiveLink("r1")).rejects.toMatchObject({ code: "DRIVE_TOKEN_EXPIRED" });
+    expect(requests()).toEqual(["GET userinfo", "GET userinfo"]);
+    expect(getLiveLink("r1")).toEqual(DANAS);
+  });
+
+  it("keeps the link when Google refuses", async () => {
+    setLiveLink("r1", DANAS);
+    handlers = [signedInAs("dana@example.test"), on("GET", /permissions/, 503)];
+    await expect(stopLiveLink("r1")).rejects.toMatchObject({ code: "FAILED" });
+    expect(getLiveLink("r1")).toEqual(DANAS);
+  });
+
+  it("does nothing without a link", async () => {
+    await expect(stopLiveLink("r1")).resolves.toBeUndefined();
+    expect(calls).toEqual([]);
   });
 });
 

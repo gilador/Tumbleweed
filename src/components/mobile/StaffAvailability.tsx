@@ -9,7 +9,7 @@ import { RosterSwitcher } from "../RosterSwitcher";
 import { DayTabStrip, DayIndicator } from "../DayTabStrip";
 import { AvailabilityCopyBar } from "../AvailabilityCopyBar";
 import { getDaySlice, getDisplayTime, getShiftEndTime } from "../../service/weeklyScheduleUtils";
-import { getTodayISO } from "../../service/dayLabelUtils";
+import { getTodayISO, getWeekdayIndices, getWeekendIndices } from "../../service/dayLabelUtils";
 import { trackEvent } from "../../lib/analytics";
 import { formatTimeRange } from "../../lib/formatTimeRange";
 import { BulkAvailabilityConfirmDialog } from "../BulkAvailabilityConfirmDialog";
@@ -18,11 +18,6 @@ import { hasCustomAvailability, type BulkAvailabilityAction } from "../availabil
 import { useQualificationNames } from "../../hooks/useQualifications";
 import { PersonQualificationsPart } from "../qualifications/PersonQualificationsPart";
 import { lockedPostNeeds, withoutLockedPosts } from "../qualifications/personLockedPosts";
-
-// Israeli workweek — hard-coded, NOT locale-derived (locale = UI language, not calendar).
-// Sun(0) Mon(1) Tue(2) Wed(3) Thu(4) | Fri(5) Sat(6)
-const ISRAELI_WEEKDAYS = [0, 1, 2, 3, 4] as const;
-const ISRAELI_WEEKENDS = [5, 6] as const;
 
 interface StaffAvailabilityProps {
   userId: string;
@@ -90,16 +85,18 @@ export function StaffAvailability({
   const togglePost = useCallback(
     (postIndex: number) => {
       if (!userData) return;
-      const postConstraints = userData.constraints[postIndex];
-      const allAvailable = postConstraints.every((c) => c.availability);
+      const dayConstraints = userData.constraints[postIndex].slice(daySlice.start, daySlice.end);
+      const allAvailable = dayConstraints.every((c) => c.availability);
       const newConstraints = userData.constraints.map((pc, pi) =>
         pi === postIndex
-          ? pc.map((c) => ({ ...c, availability: !allAvailable }))
+          ? pc.map((c, hi) =>
+              hi >= daySlice.start && hi < daySlice.end ? { ...c, availability: !allAvailable } : c
+            )
           : pc
       );
       onUpdateConstraints(userId, newConstraints);
     },
-    [userData, userId, onUpdateConstraints]
+    [userData, userId, onUpdateConstraints, daySlice.start, daySlice.end]
   );
 
   const setAll = useCallback(
@@ -117,9 +114,9 @@ export function StaffAvailability({
   );
 
   const setDaysOnly = useCallback(
-    (availableDays: readonly number[]) => {
+    (action: "weekdays" | "weekends") => {
       if (!userData) return;
-      const isWeekendsOnly = availableDays === ISRAELI_WEEKENDS;
+      const isWeekendsOnly = action === "weekends";
       if (!isWeekly) {
         // 24h: no day axis. Weekdays-only → all available; weekends-only → all unavailable.
         const allAvailable = !isWeekendsOnly;
@@ -132,6 +129,8 @@ export function StaffAvailability({
         });
         return;
       }
+      const weekStart = startDate || getTodayISO();
+      const availableDays = isWeekendsOnly ? getWeekendIndices(weekStart) : getWeekdayIndices(weekStart);
       const daySlices = Array.from({ length: 7 }, (_, dayIdx) =>
         getDaySlice(hours.length, dayIdx)
       );
@@ -152,7 +151,7 @@ export function StaffAvailability({
         action: isWeekendsOnly ? "weekends-only" : "weekdays-only",
       });
     },
-    [userData, userId, onUpdateConstraints, isWeekly, hours.length]
+    [userData, userId, onUpdateConstraints, isWeekly, startDate, hours.length]
   );
 
   // The four quick actions overwrite every shift: when that would wipe a custom pattern, ask first.
@@ -162,7 +161,7 @@ export function StaffAvailability({
   const runBulk = (action: BulkAvailabilityAction) => {
     if (action === "available") setAll(true);
     else if (action === "unavailable") setAll(false);
-    else setDaysOnly(action === "weekdays" ? ISRAELI_WEEKDAYS : ISRAELI_WEEKENDS);
+    else setDaysOnly(action);
   };
   const requestBulk = (action: BulkAvailabilityAction) => {
     if (!userData) return;
@@ -231,6 +230,7 @@ export function StaffAvailability({
       <div className="flex items-center gap-3 px-4 py-3 border-b border-border flex-none">
         <button
           onClick={onBack}
+          aria-label={t("back")}
           className="p-2 -ms-2 rounded-control hover:bg-accent min-h-[44px] min-w-[44px] flex items-center justify-center"
         >
           <IconArrowLeft size={20} className="icon-flip" />
@@ -348,7 +348,7 @@ export function StaffAvailability({
 
           return (
             <div key={post.id} className="rounded-lg border border-border overflow-hidden">
-              {/* Post header — tap to toggle all */}
+              {/* Post header — tap to toggle all the shown slots */}
               <button
                 onClick={() => togglePost(postIndex)}
                 className="flex items-center justify-between w-full px-4 py-3 bg-muted/50 min-h-[44px]"
@@ -368,6 +368,7 @@ export function StaffAvailability({
                     <button
                       key={`${post.id}-${flatIndex}`}
                       onClick={() => toggleSlot(postIndex, flatIndex)}
+                      aria-label={`${post.value}, ${buildTimeRangeLabel(flatIndex)}: ${t(constraint.availability ? "available" : "unavailable")}`}
                       className="flex items-center justify-between w-full px-4 min-h-[48px] hover:bg-accent/50 transition-colors"
                     >
                       <span className="text-sm">{buildTimeRangeLabel(flatIndex)}</span>
