@@ -1,7 +1,7 @@
 # <img width="67" height="62" alt="tumbleweed" src="https://github.com/user-attachments/assets/4e220a8a-a6b5-4b98-8296-3924089a7130" />  Tumbleweed
 
 
-A free, source-available shift scheduling tool that uses linear programming to generate optimal assignments — entirely in your browser. Try it at [gor84.com/tumbleweed](https://gor84.com/tumbleweed).
+A free, source-available shift scheduling tool that uses linear programming to generate optimal assignments — entirely in your browser. Try it at [tumbleweed.gor84.com](https://tumbleweed.gor84.com).
 
 ## Why This Exists
 
