@@ -1,5 +1,6 @@
 import type { RosterState } from "@/models";
 import { processRtl, shapeHebrew } from "@/service/pdf/rtlText";
+import { encodeFlatHour } from "@/service/weeklyScheduleUtils";
 
 // Capture calls to doc.text()
 const textCalls: [string, number, number][] = [];
@@ -145,5 +146,31 @@ describe("generateStaffPdf EN locale", () => {
 
     // First text() call is the title (staff name)
     expect(textCalls[0][0]).toBe(shapeHebrew("דני"));
+  });
+});
+
+describe("generateStaffPdf shift end times", () => {
+  it("ends a week day's last shift at the roster's end time, not at the next day's start", async () => {
+    await generateStaffPdf({
+      staffName: "דני",
+      staffId: "staff-1",
+      rosters: [
+        {
+          ...baseRoster,
+          scheduleMode: "7d",
+          startDate: "2026-05-03",
+          hours: Array.from({ length: 14 }, (_, i) => ({
+            id: `h${i}`,
+            value: encodeFlatHour(Math.floor(i / 2), i % 2 === 0 ? "08:00" : "13:00"),
+          })),
+          assignments: [Array.from({ length: 14 }, (_, i) => (i === 0 || i === 1 || i === 13 ? "staff-1" : null))],
+        },
+      ],
+      userShiftData: [],
+      locale: "en-US",
+    });
+
+    const { body } = autoTableCalls[0] as { body: string[][] };
+    expect(body.map((row) => row[2])).toEqual(["08:00-13:00", "13:00-18:00", "13:00-18:00"]);
   });
 });

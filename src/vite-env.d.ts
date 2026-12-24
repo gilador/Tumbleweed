@@ -14,6 +14,8 @@ declare const __APP_VERSION__: string;
 declare const __BUILD_ID__: string;
 /** true in builds made with VITE_COI=1 (cross-origin isolation through the service worker) */
 declare const __COI_BUILD__: boolean;
+/** true when built or served with VITE_DEV_SITE=1 (the dev-preview site; the E2E suite's dev-site server) */
+declare const __DEV_SITE_BUILD__: boolean;
 
 declare module "*.png" {
   const value: string;

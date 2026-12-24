@@ -1,6 +1,6 @@
 import { IconCheck, IconPencil, IconTrash } from "@tabler/icons-react";
 import { useEffect, useRef, useState } from "react";
-import { useRecoilValue } from "recoil";
+import { useRecoilState } from "recoil";
 import { useTranslation } from "react-i18next";
 import type { PostRequirement } from "../../models";
 import { useMultiSelect } from "../../stores/selectionStore";
@@ -35,7 +35,7 @@ export function PositionCardHead({
   const { t } = useTranslation();
   const { inMulti, isMultiChecked, handlePostRowClick } = useMultiSelect();
   const { open: openContextMenu } = useContextMenu();
-  const renameTarget = useRecoilValue(renameTargetState);
+  const [renameTarget, setRenameTarget] = useRecoilState(renameTargetState);
   const [isEditingLocal, setIsEditingLocal] = useState(autoFocusEdit);
   const [tempValue, setTempValue] = useState(name);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -48,8 +48,9 @@ export function PositionCardHead({
       renameTarget.id === postId
     ) {
       setIsEditingLocal(true);
+      setRenameTarget(null);
     }
-  }, [renameTarget, postId]);
+  }, [renameTarget, postId, setRenameTarget]);
 
   // Touch screens: a long press opens the same menu as the right click, at the finger.
   const touchMenu = useTouchLongPress((point) => {

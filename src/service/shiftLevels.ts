@@ -137,11 +137,11 @@ export function computeLevels(
  * optimisation/coverage guards so the formula lives in one place.
  */
 export function computeOpHours(startTime?: string, endTime?: string): number {
-  const [sh] = (startTime || "08:00").split(":").map(Number);
-  const [eh] = (endTime || "18:00").split(":").map(Number);
-  let opHours = eh - sh;
-  if (opHours <= 0) opHours += 24;
-  return opHours;
+  const [sh, sm] = (startTime || "08:00").split(":").map(Number);
+  const [eh, em] = (endTime || "18:00").split(":").map(Number);
+  let opMinutes = eh * 60 + em - (sh * 60 + sm);
+  if (opMinutes <= 0) opMinutes += 24 * 60;
+  return opMinutes / 60;
 }
 
 /**

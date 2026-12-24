@@ -51,8 +51,7 @@ describe("RosterTabs", () => {
     expect(TABS).toContain('t("contextMenu.rename")');
     expect(TABS).toContain('t("contextMenu.delete")');
     expect(TABS).toMatch(/\{rosters\.length > 1 && \(\s*<button\s+type="button"\s+role="menuitem"/);
-    expect(TABS).toContain('data-testid="roster-delete-confirm"');
-    expect(TABS).toMatch(/if \(pendingRemoveRoster\) removeRoster\(pendingRemoveRoster\.id\);/);
+    expect(TABS).toMatch(/<DeleteRosterDialog\s+roster=\{pendingRemoveRoster\}[\s\S]*?onDelete=\{removeRoster\}/);
     expect(TABS).toContain("onContextMenu");
   });
 

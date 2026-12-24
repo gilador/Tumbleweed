@@ -4,7 +4,7 @@ import { useRecoilValue } from "recoil";
 import { useTranslation } from "react-i18next";
 import { shiftState, getActiveRosterFromState } from "../stores/shiftStore";
 import tumbleweedIcon from "../../assets/tumbleweed.svg";
-import { getDaySlice, getDisplayTime } from "../service/weeklyScheduleUtils";
+import { getDaySlice, getDisplayTime, getShiftEndTime } from "../service/weeklyScheduleUtils";
 import { getDayLabel, getTodayISO } from "../service/dayLabelUtils";
 
 /** What one day's printed table shows. */
@@ -134,11 +134,7 @@ function PrintViewContent() {
   const getTimeRange = (hourIndex: number): string => {
     const rawStart = hours?.[hourIndex]?.value || "";
     const start = isWeekly ? getDisplayTime(rawStart) : rawStart;
-    const rawEnd = hourIndex + 1 < (hours?.length || 0)
-      ? hours[hourIndex + 1].value
-      : endTime || "";
-    const end = isWeekly ? getDisplayTime(rawEnd) : rawEnd;
-    return `${start}-${end}`;
+    return `${start}-${getShiftEndTime(hours, hourIndex, endTime)}`;
   };
 
   if (!posts?.length || !hours?.length) return null;

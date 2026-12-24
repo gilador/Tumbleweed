@@ -1,6 +1,6 @@
 /**
  * Cross-origin isolation on static hosting (the "coi-serviceworker" technique), for builds with
- * VITE_COI=1 only (the dev-preview site). GitHub Pages cannot send COOP / COEP headers, so the app's
+ * VITE_COI=1 only (opt-in on the dev-preview site). GitHub Pages cannot send COOP / COEP headers, so the app's
  * own service worker adds them to the same-origin responses it hands the page and its workers; with
  * them the page is `crossOriginIsolated`, SharedArrayBuffer exists and wllama runs multi-threaded.
  *

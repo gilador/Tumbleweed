@@ -21,9 +21,6 @@ import {
   DialogTitle,
 } from "./elements/dialog";
 import { Button } from "./elements/button";
-import { useRecoilState } from "recoil";
-import { updateActiveRoster } from "../stores/shiftStore";
-import { generateDynamicHours, generateWeeklyDynamicHours } from "../service/shiftManagerUtils";
 import { isolated } from "../service/qualifications";
 import { findByHours, SAVED_RANGES_MAX } from "../service/savedRanges";
 
@@ -61,7 +58,6 @@ export function ShiftInfoSettingsView({
 }: ShiftInfoSettingsViewProps) {
   const { t } = useTranslation();
   const shiftData = useRecoilValue(shiftState);
-  const [, setShiftData] = useRecoilState(shiftState);
   const activeRoster = getActiveRosterFromState(shiftData);
   const { levels, selectedLevel, currentLevel, setLevel, opHours } = useLevels();
   const { levelGap } = useQualificationGap();
@@ -94,49 +90,7 @@ export function ShiftInfoSettingsView({
     undoLabel: t("undo"),
   });
 
-  // --- Time changes (unchanged path) ---
-  const applyTimeChange = (newStart: string, newEnd: string) => {
-    const currentShiftCount = shiftData.selectedShiftCount;
-    const newHours = scheduleMode === "7d"
-      ? generateWeeklyDynamicHours(newStart, newEnd, posts.length, staffCount, currentShiftCount)
-      : generateDynamicHours(newStart, newEnd, posts.length, staffCount, currentShiftCount);
-
-    setShiftData((prev) => {
-      const roster = getActiveRosterFromState(prev);
-      const activeRosterId = prev.activeRosterId;
-
-      const updatedUserShiftData = (prev.userShiftData || []).map((userData) => {
-        const updatedConstraints = (roster.posts || []).map((post) => {
-          return newHours.map((hour, hourIndex) => {
-            const existingConstraint = userData.constraints?.[roster.posts?.indexOf(post) || 0]?.[hourIndex];
-            return existingConstraint || { postID: post.id, hourID: hour.id, availability: true };
-          });
-        });
-        return {
-          ...userData,
-          constraints: updatedConstraints,
-          constraintsByRoster: { ...userData.constraintsByRoster, [activeRosterId]: updatedConstraints },
-        };
-      });
-
-      const shouldClearAssignments = roster.hours?.length !== newHours.length;
-      const clearedAssignments = shouldClearAssignments
-        ? (roster.posts || []).map(() => newHours.map(() => null))
-        : roster.assignments;
-
-      return {
-        ...updateActiveRoster(prev, (r) => ({
-          ...r,
-          startTime: newStart,
-          endTime: newEnd,
-          hours: newHours,
-          assignments: clearedAssignments,
-        })),
-        userShiftData: updatedUserShiftData,
-      };
-    });
-  };
-
+  // --- Time changes ---
   const handleRangeChange = (value: string) => {
     if (value === NEW_RANGE) {
       setNamingRange(true);
@@ -144,7 +98,7 @@ export function ShiftInfoSettingsView({
     }
     const range = builtIns.find((r) => r.key === value) ?? ranges.find((r) => savedValue(r.id) === value);
     if (!range) return;
-    applyTimeChange(range.start, range.end);
+    intensity.requestHoursChange(range.start, range.end);
     onStartTimeChange?.(range.start);
     onEndTimeChange?.(range.end);
   };
@@ -162,10 +116,10 @@ export function ShiftInfoSettingsView({
 
   const handleManualTimeChange = (type: "start" | "end", time: string) => {
     if (type === "start") {
-      applyTimeChange(time, localEndTime);
+      intensity.requestHoursChange(time, localEndTime);
       onStartTimeChange?.(time);
     } else {
-      applyTimeChange(localStartTime, time);
+      intensity.requestHoursChange(localStartTime, time);
       onEndTimeChange?.(time);
     }
   };
@@ -182,13 +136,13 @@ export function ShiftInfoSettingsView({
             <div className="flex bg-muted rounded-control overflow-hidden">
               <button
                 className={`px-3 py-1 text-xs font-medium transition-colors ${scheduleMode === "24h" ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground"}`}
-                onClick={() => switchTo24H()}
+                onClick={() => { if (scheduleMode !== "24h") switchTo24H(); }}
               >
                 24H
               </button>
               <button
                 className={`px-3 py-1 text-xs font-medium transition-colors ${scheduleMode === "7d" ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground"}`}
-                onClick={() => switchTo7D()}
+                onClick={() => { if (scheduleMode !== "7d") switchTo7D(); }}
               >
                 7D
               </button>
@@ -198,6 +152,7 @@ export function ShiftInfoSettingsView({
                 type="date"
                 value={startDate || ""}
                 onChange={(e) => updateStartDate(e.target.value)}
+                aria-label={t("startingDate")}
                 className="text-xs border border-border rounded px-1.5 py-0.5 bg-background"
               />
             )}
@@ -246,12 +201,14 @@ export function ShiftInfoSettingsView({
               </button>
             )}
             <TimeInput
+              label={t("start")}
               value={localStartTime}
               onChange={(time) => handleManualTimeChange("start", time)}
               className="flex-1"
             />
             <span className="text-muted-foreground font-medium icon-flip">→</span>
             <TimeInput
+              label={t("end")}
               value={localEndTime}
               onChange={(time) => handleManualTimeChange("end", time)}
               className="flex-1"

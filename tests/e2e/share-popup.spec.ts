@@ -58,7 +58,7 @@ async function setupDesktopWithAssignments(page: Page) {
     localStorage.clear();
     localStorage.setItem("ui.layoutVariant", "legacy-e2e"); // desktop layout of today, not the layout prototype
   });
-  await page.goto("/tumbleweed/");
+  await page.goto("/app/");
   await dismissDrivePrompt(page);
   await expect(
     page.getByRole("heading", { name: t.staff, exact: true })
@@ -333,7 +333,7 @@ test.describe("Share Popup - PDF Content (Weekly 7D)", () => {
     localStorage.clear();
     localStorage.setItem("ui.layoutVariant", "legacy-e2e"); // desktop layout of today, not the layout prototype
   });
-    await page.goto("/tumbleweed/");
+    await page.goto("/app/");
     await dismissDrivePrompt(page);
     await expect(page.getByRole("heading", { name: t.staff, exact: true })).toBeVisible({ timeout: 10000 });
 

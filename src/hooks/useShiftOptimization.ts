@@ -5,7 +5,7 @@ import { shiftState, getActiveRosterFromState, holdPersistence } from "../stores
 import { optimizeAllRosters } from "../service/shiftOptimizedService";
 import { explainStaffingProblem, staffShortfall } from "../service/shiftLevels";
 import { requirementShortfall, shortfallText, type RequirementShortfall } from "../service/qualifications";
-import { deriveOptimizeStatus } from "../service/optimizeStatus";
+import { deriveOptimizeStatus, failedRunInputs } from "../service/optimizeStatus";
 import { runFindSchedule } from "../service/findScheduleRun";
 import { waitForPaint } from "../lib/waitForPaint";
 
@@ -123,6 +123,36 @@ export function useShiftOptimization(
       }));
     }
   }, [optimizeStatus, setRecoilState]);
+
+  // A failed run's warning ends once what it failed on has changed and no people are missing any more.
+  const failedInputs = useRef<string | null>(null);
+  const staffMissing =
+    missingQualified !== null ||
+    staffShortfall(activeRoster.posts?.length || 0, recoilState.userShiftData?.length || 0, shiftCount) > 0;
+  useEffect(() => {
+    if (!recoilState.optimizationFailed) {
+      failedInputs.current = null;
+      return;
+    }
+    const inputs = failedRunInputs({
+      activeRosterId: recoilState.activeRosterId,
+      userShiftData: recoilState.userShiftData,
+      selectedShiftCount: recoilState.selectedShiftCount,
+      roster: activeRoster,
+    });
+    failedInputs.current ??= inputs;
+    if (inputs !== failedInputs.current && !staffMissing) {
+      setRecoilState((prev) => ({ ...prev, optimizationFailed: false }));
+    }
+  }, [
+    recoilState.optimizationFailed,
+    recoilState.activeRosterId,
+    recoilState.userShiftData,
+    recoilState.selectedShiftCount,
+    activeRoster,
+    staffMissing,
+    setRecoilState,
+  ]);
 
   const handleOptimize = async () => {
     console.log("Optimization process started.");

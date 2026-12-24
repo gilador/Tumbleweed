@@ -1,5 +1,6 @@
 {
   "tumbleweed": "Tumbleweed",
+  "devChip": "Dev",
   "contextMenu": {
     "select": "בחירה",
     "assignWorker": "שיבוץ עובד",
@@ -15,6 +16,8 @@
   "addRoster": "הוסף סידור",
   "rosterTabsLabel": "סידורים",
   "rosterActions": "פעולות סידור",
+  "rosterRename": "שינוי שם סידור: {{name}}",
+  "rosterDelete": "מחיקת סידור: {{name}}",
   "defaultPost": "עמדה {{n}}",
   "defaultMember": "עובד {{n}}",
   "editUserName": "עריכת שם",
@@ -61,6 +64,7 @@
   "now": "עכשיו",
 
   "signOut": "התנתק",
+  "userMenu": "תפריט משתמש",
   "signInWithGoogle": "התחבר עם Google",
   "viewOnGithub": "צפה ב-GitHub",
   "sourceCode": "קוד מקור",
@@ -146,6 +150,8 @@
   "hideShiftAdjustment": "הסתר הגדרות משמרת",
   "showShiftAdjustment": "הצג הגדרות משמרת",
   "deletePostsConfirm": "האם אתה בטוח שברצונך למחוק {{count}} עמדות?",
+  "deletePostConfirm": "אישור מחיקת עמדה",
+  "deletePostCancel": "ביטול מחיקת עמדה",
   "onceDeletedNoUndo": "לאחר המחיקה, לא ניתן לבטל.",
 
   "addUser": "הוסף איש צוות",
@@ -193,6 +199,9 @@
   "deleteRosterTitle": "למחוק את הסידור „{{name}}”?",
   "deleteRosterDescription": "הפעולה תמחק את הסידור, כולל העמדות, המשמרות, השיבוצים והזמינות של אנשי הצוות בו. אי אפשר לבטל אותה.",
   "deleteRosterConfirm": "מחיקת הסידור",
+  "deleteRosterLiveLinkNote": "לסידור הזה יש קישור חי. מחיקת הסידור גם תפסיק את הקישור לכל מי שקיבל אותו.",
+  "deleteRosterLiveLinkFailed": "לא הצלחנו להפסיק את הקישור החי, ולכן הסידור לא נמחק. אם תמחקו בכל זאת, הקישור יישאר פתוח עד שתמחקו את הגיליון מהתיקייה „Live links” ב-Drive שלכם.",
+  "deleteRosterAnyway": "למחוק בכל זאת",
 
   "enterEditMode": "כניסה למצב עריכה",
   "exitEditMode": "יציאה ממצב עריכה",
@@ -255,6 +264,7 @@
   "liveLinkKeepSharing": "המשך שיתוף",
   "liveLinkErrorExpired": "החיבור ל-Google פג. התחברו שוב כדי להמשיך.",
   "liveLinkErrorDisabled": "שיתוף בקישור חי עדיין לא הופעל באפליקציה. נסו שוב מאוחר יותר.",
+  "liveLinkErrorWrongAccount": "הקישור הזה נוצר עם חשבון Google אחר ({{email}}). התחברו עם החשבון הזה כדי לעדכן או להפסיק אותו.",
   "liveLinkErrorGeneric": "לא הצלחנו לעדכן את הקישור. בדקו את החיבור ונסו שוב.",
   "whatsAppChooseTitle": "מה לשלוח בוואטסאפ?",
   "whatsAppOptionLink": "קישור לסידור",
@@ -461,6 +471,7 @@
   "hintAddStaff": "הוסיפו אנשי צוות כדי להתחיל",
   "hintAddPosts": "הוסיפו עמדות כדי להגדיר תפקידים",
   "hintOverCapacity": "אין מספיק צוות: {{capacity}} משבצות זמינות מתוך {{needed}} נדרשות",
+  "hintAvailability": "הזמינות של אנשי הצוות לא מכסה את כל המשמרות",
   "hintRunOptimizer": "לחצו על \"מצא סידור\" ליצירת שיבוצים",
   "hintNotOptimized": "הסידור השתנה. לחצו שוב על \"מצא סידור\"",
   "hintOptimized": "הסידור מיטבי ומעודכן",

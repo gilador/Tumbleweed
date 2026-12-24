@@ -29,6 +29,7 @@ const ERROR_KEYS: Record<LiveShareErrorCode, string> = {
   DRIVE_TOKEN_EXPIRED: "liveLinkErrorExpired",
   SHEETS_API_DISABLED: "liveLinkErrorDisabled",
   NOT_FOUND: "liveLinkErrorGeneric",
+  WRONG_ACCOUNT: "liveLinkErrorWrongAccount",
   FAILED: "liveLinkErrorGeneric",
 };
 
@@ -81,7 +82,10 @@ export function LiveLinkSection({ roster, userShiftData, locale, showRosterName 
     setOpen(false);
   };
 
-  const errorText = live.error && live.error !== "DRIVE_TOKEN_EXPIRED" ? t(ERROR_KEYS[live.error]) : null;
+  const errorText =
+    live.error && live.error !== "DRIVE_TOKEN_EXPIRED"
+      ? t(ERROR_KEYS[live.error], { email: live.record?.ownerEmail })
+      : null;
 
   return (
     // When open, one frame wraps the option row and its panel together.

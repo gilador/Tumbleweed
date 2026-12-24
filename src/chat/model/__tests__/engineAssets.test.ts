@@ -33,3 +33,22 @@ maybe("free-text assets match scripts/stage2", () => {
     expect(script).toContain('["planner", "refs", "rules", "queries", "roster", "validate", "resolver"]');
   });
 });
+
+describe("the build for browsers without JSPI or relaxed SIMD", () => {
+  const read = (rel: string) => readFileSync(resolve(__dirname, "..", rel), "utf8");
+  const pkg = JSON.parse(read("../../../package.json"));
+
+  it("is the app's own copy, set right after the library is made (its default is a CDN)", () => {
+    expect(read("engine.ts")).toMatch(
+      /new Wllama\([\s\S]*?\n    \);\n(?:\s*\/\/[^\n]*\n)*\s*w\.setCompat\(\{ wasm: wllamaCompatWasmUrl\(\) \}\);/,
+    );
+  });
+
+  it("comes from the companion package, pinned to the library's version", () => {
+    const urls = read("engineAssetUrls.ts");
+    expect(urls).toContain('import wllamaCompatWasm from "@wllama/wllama-compat/wasm/wllama.wasm?url";');
+    expect(urls).toMatch(/function wllamaCompatWasmUrl\(\): string \{\s*return absolute\(wllamaCompatWasm\);/);
+    expect(pkg.dependencies["@wllama/wllama-compat"]).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(pkg.dependencies["@wllama/wllama-compat"]).toBe(pkg.dependencies["@wllama/wllama"]);
+  });
+});

@@ -3,15 +3,16 @@ import type { RosterState, UserShiftData } from "@/models";
 import { useAuth, SIGN_IN_FAILED_EVENT, type SignInFailure } from "@/lib/auth";
 import { hasGoogleDriveAccess } from "@/lib/googleDrive";
 import {
+  assertLiveLinkOwner,
   createLiveSheet,
+  getTokenEmail,
   publishLiveSheet,
-  stopSharing,
+  stopLiveLink,
   toLiveShareError,
   type LiveShareErrorCode,
 } from "@/lib/liveShareDrive";
 import { buildLiveSheetModel, computeLiveSignature } from "@/service/liveShare/liveSheetModel";
 import {
-  clearLiveLink,
   getLiveLink,
   hasUnpublishedChanges,
   nextRecord,
@@ -70,12 +71,13 @@ export function useLiveShare(
       const current = getLiveLink(roster.id);
       try {
         if (action === "stop") {
-          if (current) await stopSharing(current.fileId);
-          clearLiveLink(roster.id);
+          await stopLiveLink(roster.id);
           setRecord(null);
           trackEvent("live-link-stopped", {});
           return;
         }
+        const email = await getTokenEmail();
+        if (current) assertLiveLinkOwner(current, email);
         const now = new Date();
         const model = buildLiveSheetModel({
           roster,
@@ -92,7 +94,7 @@ export function useLiveShare(
           fileId = await createLiveSheet(model);
         }
         // App state changes only after Google accepted everything.
-        const next = nextRecord(current, fileId, now, signature);
+        const next = nextRecord(current, fileId, now, signature, email);
         setLiveLink(roster.id, next);
         setRecord(next);
         setLinkChanged(recreated);

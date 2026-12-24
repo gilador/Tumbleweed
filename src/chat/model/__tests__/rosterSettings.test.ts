@@ -73,9 +73,9 @@ describe("the counts the app allows", () => {
     // too few staff for more than one... 2 posts, 2 staff: n posts need staff * ceil(n/2) >= 2n
     expect(allowedLevels("09:00", "17:00", 2, 2).map((l) => l.shifts)).toEqual([1]);
   });
-  it("only offer counts the slider (whole hours) also offers", () => {
-    // 07:30-17:00 is 9.5 h to the cutter and 10 h to the slider
-    expect(allowedLevels("07:30", "17:00", 1, 10).map((l) => l.shifts)).toEqual([1, 2]);
+  it("count the minutes of the day", () => {
+    // 9.5 h: 38 quarters of an hour
+    expect(allowedLevels("07:30", "17:00", 1, 10).map((l) => l.shifts)).toEqual([1, 2, 19]);
   });
   it("keep the current count when the new hours allow it, else the middle one", () => {
     const levels = allowedLevels("09:00", "17:00", 2, 4);

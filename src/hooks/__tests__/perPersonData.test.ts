@@ -97,6 +97,15 @@ describe("assigning a picked person", () => {
     expect(roster.customCellDisplayNames?.["0-1"]).toBe("אורח");
   });
 
+  it("an empty name removes the person from the cell and leaves no custom name", () => {
+    mockState = buildState(twins);
+    useAssignmentHandlers().handleAssignmentNameUpdate(0, 1, "דנה", "u2");
+    useAssignmentHandlers().handleAssignmentNameUpdate(0, 1, "");
+    const roster = getActiveRosterFromState(mockState);
+    expect(roster.assignments[0][1]).toBeNull();
+    expect(roster.customCellDisplayNames).toEqual({});
+  });
+
   it("every picker in the table view passes the picked person's id", () => {
     const table = readFileSync(
       resolve(__dirname, "../../components/AvailabilityTableView.tsx"),

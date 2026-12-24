@@ -16,7 +16,7 @@ import { Wllama, type WllamaLogger } from "@wllama/wllama";
 import type { EngineConfig, EngineInfo, EngineStatus, FreeTextEngine, ParseResult } from "./engineTypes";
 import type { Fixture, FormsDoc, PlannerAnswer, PlannerResponse } from "./contractTypes";
 import { renderInput } from "./renderInput";
-import { pyodideUrls, wllamaWasmUrl } from "./engineAssetUrls";
+import { pyodideUrls, wllamaCompatWasmUrl, wllamaWasmUrl } from "./engineAssetUrls";
 import release from "../../../model-release.json";
 import { answersJson } from "./plannerCore";
 import { cpuThreads } from "./cpuThreads";
@@ -181,6 +181,8 @@ export function createFreeTextEngine(config: EngineConfig): FreeTextEngine {
       { default: wllamaWasmUrl() },
       { logger: makeLogger(nativeLog, watchLog), allowOffline: true, parallelDownloads: 1 },
     );
+    // the library's own default is a CDN copy, with no integrity check
+    w.setCompat({ wasm: wllamaCompatWasmUrl() });
     wllama = w;
     let plannerClient: PlannerClient | null = null;
     const got = await loadCachedOrDownload(

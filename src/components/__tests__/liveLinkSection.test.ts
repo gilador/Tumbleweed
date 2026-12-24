@@ -74,6 +74,18 @@ describe("LiveLinkSection", () => {
     expect(SECTION).toContain('SHEETS_API_DISABLED: "liveLinkErrorDisabled"');
   });
 
+  it("names the owner's account when another one is signed in, checked before Drive is asked", () => {
+    expect(SECTION).toContain('WRONG_ACCOUNT: "liveLinkErrorWrongAccount"');
+    expect(SECTION).toContain("t(ERROR_KEYS[live.error], { email: live.record?.ownerEmail })");
+    expect(HOOK).toMatch(
+      /const email = await getTokenEmail\(\);\s*if \(current\) assertLiveLinkOwner\(current, email\);[\s\S]*publishLiveSheet\([\s\S]*nextRecord\([^)]*, email\)/
+    );
+    // useAuth's user lags behind a new token
+    expect(HOOK).toContain("const { signInWithGoogle } = useAuth();");
+    expect(HOOK).toContain("await stopLiveLink(roster.id);");
+    for (const locale of [en, he]) expect(locale.liveLinkErrorWrongAccount).toContain("{{email}}");
+  });
+
   it("never publishes on its own: run is only called from click handlers", () => {
     const runs = SECTION.match(/live\.run\(/g) ?? [];
     const inClicks = SECTION.match(/onClick=\{\(\) => live\.run\(/g) ?? [];

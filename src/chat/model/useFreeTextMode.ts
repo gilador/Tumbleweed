@@ -24,7 +24,7 @@ export interface FreeTextMode {
   available: boolean;
   /** The model address in use (the release URL or a developer override), null until known. */
   modelUrl?: string | null;
-  /** The effective mode: always "rules" when the model is not available. */
+  /** The effective mode: "rules" when no model is configured; a chosen "model" holds while its address is not known yet. */
   mode: ReadingMode;
   setMode(mode: ReadingMode): void;
   /** The engine, once created (Model chosen at least once). */
@@ -41,7 +41,8 @@ export interface FreeTextMode {
  * the panel use the model whenever one is configured and the rules otherwise.
  */
 export function useFreeTextMode(force?: ReadingMode): FreeTextMode {
-  const [url, setUrl] = useState<string | null>(null);
+  /** undefined until the config is read; null when no model is configured. */
+  const [url, setUrl] = useState<string | null | undefined>(undefined);
   const [stored, setChosen] = useState<ReadingMode>(storedMode);
   const chosen = force ?? stored;
   const [engine, setEngine] = useState<FreeTextEngine | null>(null);
@@ -60,7 +61,7 @@ export function useFreeTextMode(force?: ReadingMode): FreeTextMode {
     };
   }, []);
 
-  const mode: ReadingMode = url && chosen === "model" ? "model" : "rules";
+  const mode: ReadingMode = url !== null && chosen === "model" ? "model" : "rules";
 
   // the engine is created the first time Model is in effect, and kept across switches
   useEffect(() => {
@@ -118,5 +119,5 @@ export function useFreeTextMode(force?: ReadingMode): FreeTextMode {
     void engine.load({ ignoreSaveData: true }).catch(() => undefined);
   }, [engine]);
 
-  return { available: !!url, modelUrl: url, mode, setMode, engine, status, retry, downloadAnyway };
+  return { available: !!url, modelUrl: url ?? null, mode, setMode, engine, status, retry, downloadAnyway };
 }

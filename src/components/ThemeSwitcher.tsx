@@ -1,13 +1,15 @@
 import { IconSun, IconMoon, IconDeviceDesktop } from "@tabler/icons-react";
+import { useTranslation } from "react-i18next";
 import { useTheme } from "../hooks/useTheme";
 
 const modes = [
-  { value: "light" as const, icon: IconSun },
-  { value: "system" as const, icon: IconDeviceDesktop },
-  { value: "dark" as const, icon: IconMoon },
+  { value: "light" as const, labelKey: "themeLight", icon: IconSun },
+  { value: "system" as const, labelKey: "themeSystem", icon: IconDeviceDesktop },
+  { value: "dark" as const, labelKey: "themeDark", icon: IconMoon },
 ];
 
 export function ThemeSwitcher() {
+  const { t } = useTranslation();
   const { theme, setTheme } = useTheme();
 
   const activeIndex = modes.findIndex((m) => m.value === theme);
@@ -26,10 +28,11 @@ export function ThemeSwitcher() {
           left: `calc(0.125rem + ${activeIndex} * 1.625rem)`,
         }}
       />
-      {modes.map(({ value, icon: Icon }, i) => (
+      {modes.map(({ value, labelKey, icon: Icon }, i) => (
         <button
           key={value}
           onClick={() => setTheme(value)}
+          aria-label={t(labelKey)}
           className={`relative z-10 h-6 flex items-center justify-center rounded-full transition-colors duration-300 ${
             theme === value ? "text-gray-700" : "text-gray-400"
           }`}

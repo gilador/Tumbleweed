@@ -1,5 +1,6 @@
 {
   "tumbleweed": "Tumbleweed",
+  "devChip": "Dev",
   "contextMenu": {
     "select": "Select",
     "assignWorker": "Assign worker",
@@ -15,6 +16,8 @@
   "addRoster": "Add roster",
   "rosterTabsLabel": "Rosters",
   "rosterActions": "Roster actions",
+  "rosterRename": "Rename roster: {{name}}",
+  "rosterDelete": "Delete roster: {{name}}",
   "defaultPost": "Post {{n}}",
   "defaultMember": "Member {{n}}",
   "editUserName": "Edit name",
@@ -61,6 +64,7 @@
   "now": "NOW",
 
   "signOut": "Sign Out",
+  "userMenu": "User menu",
   "signInWithGoogle": "Sign in with Google",
   "viewOnGithub": "View on GitHub",
   "sourceCode": "Source Code",
@@ -146,6 +150,8 @@
   "hideShiftAdjustment": "Hide shift configuration",
   "showShiftAdjustment": "Show shift configuration",
   "deletePostsConfirm": "Are you sure you want to delete {{count}} post(s)?",
+  "deletePostConfirm": "Confirm position deletion",
+  "deletePostCancel": "Cancel position deletion",
   "onceDeletedNoUndo": "Once deleted, it can't be undone.",
 
   "addUser": "Add user",
@@ -193,6 +199,9 @@
   "deleteRosterTitle": "Delete the roster \"{{name}}\"?",
   "deleteRosterDescription": "This deletes the roster together with its positions, shifts, assignments and the staff's availability in it. It can't be undone.",
   "deleteRosterConfirm": "Delete roster",
+  "deleteRosterLiveLinkNote": "This roster has a live link. Deleting the roster also stops the link for everyone who has it.",
+  "deleteRosterLiveLinkFailed": "We couldn't stop the live link, so the roster was not deleted. If you delete it anyway, the link stays open until you delete the sheet from the \"Live links\" folder in your Google Drive.",
+  "deleteRosterAnyway": "Delete anyway",
 
   "enterEditMode": "Enter edit mode",
   "exitEditMode": "Exit edit mode",
@@ -255,6 +264,7 @@
   "liveLinkKeepSharing": "Keep sharing",
   "liveLinkErrorExpired": "Your Google sign-in expired. Sign in again to continue.",
   "liveLinkErrorDisabled": "Live link sharing isn't turned on in the app yet. Try again later.",
+  "liveLinkErrorWrongAccount": "This link was created with a different Google account ({{email}}). Sign in with that account to update or stop it.",
   "liveLinkErrorGeneric": "We couldn't update the link. Check your connection and try again.",
   "whatsAppChooseTitle": "What to send on WhatsApp?",
   "whatsAppOptionLink": "Link to the roster",
@@ -461,6 +471,7 @@
   "hintAddStaff": "Add staff members to get started",
   "hintAddPosts": "Add posts to define positions",
   "hintOverCapacity": "Not enough staff: {{capacity}} slots available but {{needed}} needed",
+  "hintAvailability": "The staff's availability cannot cover every shift",
   "hintRunOptimizer": "Press \"Find a schedule\" to create assignments",
   "hintNotOptimized": "The schedule changed. Press \"Find a schedule\" again",
   "hintOptimized": "Schedule is optimized and up to date",

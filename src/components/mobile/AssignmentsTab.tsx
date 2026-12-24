@@ -15,7 +15,7 @@ import { SharePopup } from "../SharePopup";
 import { shiftState, getActiveRosterFromState } from "../../stores/shiftStore";
 import { DayTabStrip } from "../DayTabStrip";
 import { rosterDayMarks } from "../../service/dayMarks";
-import { getDaySlice, getDisplayTime, getShiftEndTime } from "../../service/weeklyScheduleUtils";
+import { getCurrentHourIndex, getDaySlice, getDisplayTime, getShiftEndTime } from "../../service/weeklyScheduleUtils";
 import { canCoverRoster, computeOpHours, rosterDays, staffShortfall } from "../../service/shiftLevels";
 import { getTodayISO } from "../../service/dayLabelUtils";
 import { formatTimeRange } from "../../lib/formatTimeRange";
@@ -139,30 +139,12 @@ export function AssignmentsTab({
   const daySlice = isWeekly ? getDaySlice(hours.length, selectedDay) : { start: 0, end: hours.length };
   const displayHours = hours.slice(daySlice.start, daySlice.end);
 
-  // Determine current time slot
-  const currentHourIndex = useMemo(() => {
-    const now = new Date();
-    const currentMinutes = now.getHours() * 60 + now.getMinutes();
-
-    for (let i = 0; i < hours.length; i++) {
-      const [h, m] = hours[i].value.split(":").map(Number);
-      const slotStart = h * 60 + m;
-
-      let slotEnd: number;
-      if (i + 1 < hours.length) {
-        const [nh, nm] = hours[i + 1].value.split(":").map(Number);
-        slotEnd = nh * 60 + nm;
-      } else {
-        const [eh, em] = endTime.split(":").map(Number);
-        slotEnd = eh * 60 + em;
-      }
-
-      if (currentMinutes >= slotStart && currentMinutes < slotEnd) {
-        return i;
-      }
-    }
-    return -1;
-  }, [hours, endTime]);
+  // Determine current time slot; -1 also while another day's list is shown
+  const indexNow = useMemo(
+    () => getCurrentHourIndex(hours, endTime, startDate || getTodayISO(), new Date()),
+    [hours, endTime, startDate]
+  );
+  const currentHourIndex = indexNow >= daySlice.start && indexNow < daySlice.end ? indexNow : -1;
 
   // Open/closed cards (per card id; ids differ between the two views, so each keeps its own).
   const [overrides, setOverrides] = useState<OpenOverrides>({});

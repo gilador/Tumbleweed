@@ -64,6 +64,10 @@ export function useAssignmentHandlers() {
     /** Set by pickers that choose a real person: two people may share a name. */
     userId?: string
   ) => {
+    if (newUserName === "" && !userId) {
+      handleAssignmentChange(postIndex, hourIndex, null);
+      return;
+    }
     const userToAssign = recoilState.userShiftData?.find((userData) =>
       userId ? userData.user.id === userId : userData.user.name === newUserName
     );

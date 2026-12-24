@@ -1,7 +1,7 @@
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import type { RosterState, UserShiftData } from "@/models";
-import { getDaySlice, getDisplayTime } from "@/service/weeklyScheduleUtils";
+import { getDaySlice, getDisplayTime, getShiftEndTime } from "@/service/weeklyScheduleUtils";
 import { getDayLabel, getTodayISO } from "@/service/dayLabelUtils";
 import { registerFonts } from "./registerFonts";
 import { keepTextVisual, processRtl, shapeHebrew, withFontSafeMarks } from "./rtlText";
@@ -55,9 +55,7 @@ function getAssignmentsForStaff(
         if (userId === staffId) {
           const rawStart = hours[hIdx]?.value || "";
           const start = isWeekly ? getDisplayTime(rawStart) : rawStart;
-          const rawEnd =
-            hIdx + 1 < hours.length ? hours[hIdx + 1].value : endTime || "";
-          const end = isWeekly ? getDisplayTime(rawEnd) : rawEnd;
+          const end = getShiftEndTime(hours, hIdx, endTime);
 
           result.push({
             day: dayLabel,

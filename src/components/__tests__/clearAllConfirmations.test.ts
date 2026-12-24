@@ -16,6 +16,7 @@ const compact = read("../AvailabilityHeatmapCompact.tsx");
 const mobileAvailability = read("../mobile/StaffAvailability.tsx");
 const confirmDialog = read("../BulkAvailabilityConfirmDialog.tsx");
 const rosterSwitcher = read("../RosterSwitcher.tsx");
+const deleteRosterDialog = read("../DeleteRosterDialog.tsx");
 const en = JSON.parse(read("../../locales/en.json"));
 const he = JSON.parse(read("../../locales/he.json"));
 
@@ -218,11 +219,11 @@ describe("deleting a roster asks first", () => {
     const handler = rosterSwitcher.slice(rosterSwitcher.lastIndexOf("onClick={(e) => {", trash), trash);
     expect(handler).toContain("setPendingRemoveRosterId(roster.id);");
     expect(handler).not.toContain("removeRoster(");
-    expect(rosterSwitcher).toContain('data-testid="roster-delete-confirm"');
-    expect(rosterSwitcher).toContain("if (pendingRemoveRoster) removeRoster(pendingRemoveRoster.id);");
-    expect(rosterSwitcher).toContain('t("deleteRosterTitle", { name: pendingRemoveRoster?.name || t("roster") })');
-    expect(rosterSwitcher).toContain('{t("deleteRosterDescription")}');
-    expect(rosterSwitcher).toContain('{t("deleteRosterConfirm")}');
+    expect(rosterSwitcher).toMatch(/<DeleteRosterDialog\s+roster=\{pendingRemoveRoster\}[\s\S]*?onDelete=\{removeRoster\}/);
+    expect(deleteRosterDialog).toContain('data-testid="roster-delete-confirm"');
+    expect(deleteRosterDialog).toContain('t("deleteRosterTitle", { name: roster?.name || t("roster") })');
+    expect(deleteRosterDialog).toContain('{t("deleteRosterDescription")}');
+    expect(deleteRosterDialog).toContain('t("deleteRosterConfirm")');
   });
 });
 
@@ -238,6 +239,9 @@ describe("locales", () => {
         "bulkAvailabilityConfirm",
         "deleteRosterTitle",
         "deleteRosterDescription",
+        "deleteRosterLiveLinkNote",
+        "deleteRosterLiveLinkFailed",
+        "deleteRosterAnyway",
         "deleteRosterConfirm",
       ]) {
         expect(typeof l[k]).toBe("string");

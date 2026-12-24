@@ -54,6 +54,11 @@ export function ContextMenuRoot({ handlers }: ContextMenuRootProps) {
   const menuRef = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   const [focusedIdx, setFocusedIdx] = useState(0);
+  // Closing the menu with the keyboard gives the focus back to the row or cell it was opened from.
+  const openerRef = useRef<Element | null>(null);
+  const refocusOpener = () => {
+    if (openerRef.current instanceof HTMLElement) openerRef.current.focus({ preventScroll: true });
+  };
 
   const items = useMemo<MenuItem[]>(() => {
     if (!state) return [];
@@ -98,6 +103,7 @@ export function ContextMenuRoot({ handlers }: ContextMenuRootProps) {
     }
     const el = menuRef.current;
     if (!el) return;
+    openerRef.current = document.activeElement;
     const rect = el.getBoundingClientRect();
     setPos(
       computeMenuPosition({
@@ -120,6 +126,7 @@ export function ContextMenuRoot({ handlers }: ContextMenuRootProps) {
       if (state.assignPopoverOpen) return;
       if (e.key === "Escape") {
         e.preventDefault();
+        refocusOpener();
         close();
         return;
       }
@@ -136,7 +143,9 @@ export function ContextMenuRoot({ handlers }: ContextMenuRootProps) {
       if (e.key === "Enter") {
         e.preventDefault();
         const item = items[focusedIdx];
-        if (item) runAction(item);
+        if (!item) return;
+        refocusOpener();
+        runAction(item);
       }
     };
     const onMouseDown = (e: MouseEvent) => {
@@ -155,14 +164,15 @@ export function ContextMenuRoot({ handlers }: ContextMenuRootProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state, items, focusedIdx]);
 
-  // Auto-focus first item button on open.
+  // Auto-focus first item button on open, only once it is placed: a hidden element cannot take the focus.
+  const placed = pos !== null;
   useEffect(() => {
-    if (!state || !menuRef.current) return;
+    if (!state || !placed || !menuRef.current) return;
     const buttons = menuRef.current.querySelectorAll<HTMLButtonElement>(
       'button[role="menuitem"]'
     );
     buttons[focusedIdx]?.focus();
-  }, [state, focusedIdx]);
+  }, [state, placed, focusedIdx]);
 
   if (!state) {
     return qualificationsOf && (

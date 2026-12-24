@@ -38,15 +38,10 @@ export function spanOf(start: string, end: string): number {
 
 /**
  * The shift counts the app allows for these hours, posts and staff: the feasible levels of the
- * app's `computeLevels`. The app reads the length of the day in two ways (generateDynamicHours, which
- * cuts the shifts, counts minutes; useLevels and the slider count whole hours, computeOpHours); a
- * count is offered only when both agree it is feasible, so the slider shows the chosen count and
- * never re-cuts the roster on its own. On whole-hour hours the two are the same.
+ * app's `computeLevels`, as the slider offers them.
  */
 export function allowedLevels(start: string, end: string, posts: number, staff: number): ShiftLevel[] {
-  const cut = computeLevels(spanOf(start, end) / 60, posts, staff).filter((l) => l.feasible);
-  const slider = new Set(computeLevels(computeOpHours(start, end), posts, staff).filter((l) => l.feasible).map((l) => l.shifts));
-  return cut.filter((l) => slider.has(l.shifts));
+  return computeLevels(computeOpHours(start, end), posts, staff).filter((l) => l.feasible);
 }
 
 export interface Layout {

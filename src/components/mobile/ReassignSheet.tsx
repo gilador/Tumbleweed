@@ -48,6 +48,7 @@ export function ReassignSheet({
 
       {/* Sheet */}
       <div
+        data-testid="reassign-sheet"
         className="relative mx-auto w-full max-w-2xl bg-background rounded-t-2xl max-h-[70vh] flex flex-col animate-in slide-in-from-bottom duration-200"
         onClick={(e) => e.stopPropagation()}
       >

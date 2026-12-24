@@ -39,6 +39,7 @@ import { ScheduleSectionHeader, ScheduleStats, ScheduleViewToggle } from "./Sche
 import { RosterTabs } from "./RosterTabs";
 import { StaffSectionHeader } from "./StaffSectionHeader";
 import { BulkSelectionBar } from "./BulkSelectionBar";
+import { DevChip } from "./DevChip";
 import { ShiftInfoSettingsView } from "./ShiftInfoSettingsView";
 import { SplitScreen } from "./SplitScreen";
 import { SyncStatusIcon } from "./SyncStatusIcon";
@@ -281,7 +282,9 @@ export function ShiftManager() {
   useEffect(() => {
     if (!showShiftSettings) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") handleCloseShiftSettings();
+      // already handled: a dialog or menu over the panel took it
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      handleCloseShiftSettings();
     };
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
@@ -480,11 +483,13 @@ export function ShiftManager() {
   // The header's parts: the brand, the sync icon and the profile menu (with the one user menu).
   const brandMark = (
     <>
-      <img
-        src={tumbleweedIcon}
-        alt="Tumbleweed Icon"
-        className={`${slimHeader ? "w-7 h-7" : "w-16 h-full"} dark-invert`}
-      />
+      <DevChip>
+        <img
+          src={tumbleweedIcon}
+          alt="Tumbleweed Icon"
+          className={`${slimHeader ? "w-7 h-7" : "w-16 h-full"} dark-invert`}
+        />
+      </DevChip>
       <div className={`flex flex-col${slimHeader ? " min-w-0" : ""}`}>
         {slimHeader ? (
           <h1 className="text-base font-bold whitespace-nowrap truncate">{t("tumbleweed")}</h1>
@@ -508,6 +513,7 @@ export function ShiftManager() {
         <div className="relative" ref={userMenuRef}>
           <button
             onClick={() => setShowUserMenu((v) => !v)}
+            aria-label={t("userMenu")}
             className="flex items-center gap-2 rounded-full hover:opacity-80 transition-opacity"
           >
             {isAuthenticated && user?.picture ? (

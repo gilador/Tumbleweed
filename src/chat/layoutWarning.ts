@@ -11,7 +11,7 @@
  * - hooks/useLevels.ts then re-cuts when `shouldAutoApplyLevel` holds; a signature blocks it.
  */
 import { shouldAutoApplyLevel } from "../hooks/useLevels";
-import { computeLevels } from "../service/shiftLevels";
+import { computeLevels, computeOpHours } from "../service/shiftLevels";
 import { buildOptimizationSignature, normalizeSavedSignature, signatureInputsPart } from "../service/optimizationSignature";
 import { getActiveRosterFromState, type ShiftState } from "../stores/shiftStore";
 import { applyChanges, InvalidChangeError } from "./applyCard";
@@ -52,12 +52,7 @@ function recuts(state: ShiftState): boolean {
   const roster = getActiveRosterFromState(state);
   const staff = state.userShiftData.length;
   const posts = roster.posts.length;
-  const [sh] = (roster.startTime || "08:00").split(":").map(Number);
-  const [eh] = (roster.endTime || "18:00").split(":").map(Number);
-  let opHours = eh - sh;
-  if (opHours <= 0) opHours += 24;
-
-  const feasible = computeLevels(opHours, posts, staff).filter((l) => l.feasible);
+  const feasible = computeLevels(computeOpHours(roster.startTime, roster.endTime), posts, staff).filter((l) => l.feasible);
   const chosen = state.selectedShiftCount;
   const selected =
     (chosen !== null && chosen !== undefined ? feasible.find((l) => l.shifts === chosen) : undefined) ??

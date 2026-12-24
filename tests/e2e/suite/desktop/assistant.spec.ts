@@ -1,0 +1,266 @@
+import type { Page } from "@playwright/test";
+import { fakeModel, heldDownload, sendCommand, turnOnDataSaver } from "../assistant";
+import { expect, test } from "../fixtures";
+import { solvableRoster } from "../seeds";
+
+const panel = (page: Page) => page.getByTestId("chat-panel");
+const input = (page: Page) => page.getByTestId("chat-input");
+const sendButton = (page: Page) => page.getByTestId("chat-send");
+const modelStatus = (page: Page) => page.getByTestId("chat-model-status");
+const card = (page: Page) => page.getByTestId("chat-card");
+const options = (page: Page) => page.getByTestId("chat-question-options").getByRole("button");
+const people = (page: Page) => page.getByTestId("staff-member");
+const cell = (page: Page, post: number, shift: number) => page.locator(`.who[data-pi="${post}"][data-si="${shift}"]`);
+
+const KITCHEN = 0;
+const BAR = 1;
+const MORNING = 0;
+const NOON = 1;
+const EMPTY = "click to assign";
+
+test.describe("the model's state", () => {
+  test("a blocked download says so, and Retry tries again", async ({ page, openApp }) => {
+    const attempts: string[] = [];
+    page.on("request", (r) => r.url().includes("huggingface.co") && attempts.push(r.url()));
+    await openApp({ seed: solvableRoster() });
+    await expect(modelStatus(page)).toContainText("The model could not be loaded");
+    const before = attempts.length;
+    expect(before).toBeGreaterThan(0);
+    await page.getByTestId("chat-model-retry").click();
+    await expect.poll(() => attempts.length).toBeGreaterThan(before);
+    await expect(modelStatus(page)).toContainText("The model could not be loaded");
+  });
+
+  test("without a model a command changes nothing and says the model is not ready", async ({ page, openApp }) => {
+    await openApp({ seed: solvableRoster() });
+    await expect(modelStatus(page)).toContainText("The model could not be loaded");
+    await input(page).fill("put emma on kitchen in the morning");
+    await sendButton(page).click();
+    await expect(panel(page)).toContainText("The model is still loading. Try again in a moment.");
+    await expect(card(page)).toHaveCount(0);
+  });
+
+  test("while it loads: the progress shows, typing works and Send waits", async ({ page, openApp }) => {
+    const { download, finish } = heldDownload();
+    await fakeModel(page, { download });
+    await openApp({ seed: solvableRoster() });
+    await expect(modelStatus(page)).toHaveText("Loading model… 25%");
+    await expect(input(page)).toHaveAttribute("placeholder", "The model is loading…");
+    await input(page).fill("put emma on kitchen in the morning");
+    await expect(sendButton(page)).toBeDisabled();
+    finish();
+    await expect(sendButton(page)).toBeEnabled({ timeout: 30_000 });
+    await expect(modelStatus(page)).toHaveCount(0);
+  });
+
+  test("Send waits from the first moment, before the model's address is known", async ({ page, openApp }) => {
+    await fakeModel(page);
+    const { download: held, finish } = heldDownload();
+    await page.route("**/src/chat/model/config.ts*", async (route) => {
+      await held();
+      await route.continue();
+    });
+    await openApp({ seed: solvableRoster() });
+    await input(page).fill("put emma on kitchen in the morning");
+    await expect(sendButton(page)).toBeDisabled();
+    finish();
+    await expect(sendButton(page)).toBeEnabled({ timeout: 30_000 });
+  });
+
+  test("Retry after a failed download makes the assistant ready", async ({ page, openApp }) => {
+    let failures = 1;
+    await fakeModel(page, {
+      download: async () => {
+        if (failures-- > 0) throw new Error("connection lost");
+      },
+    });
+    await openApp({ seed: solvableRoster() });
+    await expect(modelStatus(page)).toContainText("The model could not be loaded: connection lost");
+    await page.getByTestId("chat-model-retry").click();
+    await sendCommand(page, "put emma on kitchen in the morning");
+    await expect(card(page)).toBeVisible();
+  });
+
+  test("data saver: an update waits until Download anyway", async ({ page, openApp }) => {
+    await turnOnDataSaver(page);
+    await fakeModel(page, { olderFile: true });
+    await openApp({ seed: solvableRoster() });
+    await expect(modelStatus(page)).toContainText("Data saver is on");
+    await input(page).fill("put emma on kitchen in the morning");
+    await expect(sendButton(page)).toBeDisabled();
+    await page.getByTestId("chat-model-download").click();
+    await expect(sendButton(page)).toBeEnabled({ timeout: 30_000 });
+    await expect(modelStatus(page)).toHaveCount(0);
+  });
+});
+
+test.describe("commands", () => {
+  test.beforeEach(async ({ page, openApp }) => {
+    await fakeModel(page);
+    await openApp({
+      seed: solvableRoster({ staff: ["Emma", { name: "Liam", unavailable: { Bar: [NOON] } }, "Olivia", "Noah"] }),
+    });
+  });
+
+  test("an empty message cannot be sent", async ({ page }) => {
+    await expect(input(page)).toHaveAttribute("placeholder", "Type a message…", { timeout: 30_000 });
+    await expect(sendButton(page)).toBeDisabled();
+    await input(page).fill("   ");
+    await expect(sendButton(page)).toBeDisabled();
+    await input(page).press("Enter");
+    await expect(input(page)).toHaveValue("   ");
+  });
+
+  test("Yes writes the card to the roster, and it survives a reload", async ({ page, reloadApp }) => {
+    await sendCommand(page, "put emma on kitchen in the morning");
+    await expect(input(page)).toHaveValue("");
+    await expect(card(page)).toContainText("Put Emma on Kitchen: morning");
+    await expect(cell(page, KITCHEN, MORNING)).toContainText(EMPTY);
+    await page.getByTestId("chat-yes").click();
+    await expect(card(page)).toHaveAttribute("data-state", "applied");
+    await expect(page.getByTestId("chat-card-outcome")).toHaveText("Applied");
+    await expect(page.getByTestId("chat-card-summary")).toHaveText("Put Emma on Kitchen: morning");
+    await expect(cell(page, KITCHEN, MORNING)).toContainText("Emma");
+    await reloadApp();
+    await expect(cell(page, KITCHEN, MORNING)).toContainText("Emma");
+    await expect(card(page)).toHaveCount(0);
+  });
+
+  test("No cancels the card and the roster stays as it was", async ({ page }) => {
+    await sendCommand(page, "put emma on kitchen in the morning");
+    await page.getByTestId("chat-no").click();
+    await expect(card(page)).toHaveAttribute("data-state", "cancelled");
+    await expect(page.getByTestId("chat-card-outcome")).toHaveText("Cancelled");
+    await expect(cell(page, KITCHEN, MORNING)).toContainText(EMPTY);
+  });
+
+  test("a typed yes answers the card", async ({ page }) => {
+    await sendCommand(page, "put emma on kitchen in the morning");
+    await expect(card(page)).toHaveAttribute("data-state", "open");
+    await input(page).fill("yes");
+    await input(page).press("Enter");
+    await expect(card(page)).toHaveAttribute("data-state", "applied");
+    await expect(cell(page, KITCHEN, MORNING)).toContainText("Emma");
+  });
+
+  test("a new command replaces a card that was not answered", async ({ page }) => {
+    await sendCommand(page, "put emma on kitchen in the morning");
+    await expect(card(page)).toHaveAttribute("data-state", "open");
+    await sendCommand(page, "remove liam, forget the rest");
+    await expect(card(page).first()).toHaveAttribute("data-state", "inactive");
+    await expect(card(page).last()).toContainText("Remove person: Liam");
+    await page.getByTestId("chat-yes").click();
+    await expect(people(page)).toContainText(["Emma", "Noah", "Olivia"]);
+    await expect(cell(page, KITCHEN, MORNING)).toContainText(EMPTY);
+  });
+
+  test("a card is planned again when the roster changed under it", async ({ page }) => {
+    await sendCommand(page, "put emma on kitchen in the morning");
+    await expect(card(page)).toBeVisible();
+    await cell(page, KITCHEN, MORNING).click();
+    await page.getByRole("dialog", { name: "Assign worker" }).getByRole("option", { name: "Olivia" }).click();
+    await expect(cell(page, KITCHEN, MORNING)).toContainText("Olivia");
+    await page.getByTestId("chat-yes").click();
+    await expect(panel(page)).toContainText("The roster changed. Here is the updated card.");
+    await expect(card(page).last()).toContainText("Emma replaces Olivia on Kitchen: morning");
+    await expect(cell(page, KITCHEN, MORNING)).toContainText("Olivia");
+    await page.getByTestId("chat-yes").click();
+    await expect(cell(page, KITCHEN, MORNING)).toContainText("Emma");
+  });
+
+  test("an unknown name: the assistant offers to add the person, then shows the card", async ({ page }) => {
+    await sendCommand(page, "put dana on bar at noon");
+    await expect(panel(page)).toContainText("Dana isn't on the roster. Add them?");
+    await options(page).filter({ hasText: "Add Dana" }).click();
+    await expect(options(page).filter({ hasText: "Add Dana" })).toHaveAttribute("aria-pressed", "true");
+    await expect(card(page)).toContainText("Add person: Dana");
+    await expect(card(page)).toContainText("Put Dana on Bar: noon");
+    await expect(people(page)).toHaveCount(4);
+    await page.getByTestId("chat-yes").click();
+    await expect(people(page).filter({ hasText: "Dana" })).toBeVisible();
+    await expect(cell(page, BAR, NOON)).toContainText("Dana");
+  });
+
+  test("someone unavailable: the card says why and Yes is off", async ({ page }) => {
+    await sendCommand(page, "put liam on bar at noon");
+    await expect(page.getByTestId("chat-card-blocked")).toHaveText("Liam is marked unavailable there (noon).");
+    await expect(page.getByTestId("chat-yes")).toBeDisabled();
+    await page.getByTestId("chat-no").click();
+    await expect(card(page)).toHaveAttribute("data-state", "cancelled");
+    await expect(cell(page, BAR, NOON)).toContainText(EMPTY);
+  });
+
+  test("availability: the marks change on the person", async ({ page }) => {
+    await sendCommand(page, "emma can't work in the morning");
+    await expect(card(page)).toContainText("Emma can't work: morning");
+    await page.getByTestId("chat-yes").click();
+    await expect(card(page)).toHaveAttribute("data-state", "applied");
+    await people(page).filter({ hasText: "Emma" }).click();
+    for (const post of ["Kitchen", "Bar"]) {
+      await expect(page.getByTestId("availability-cell").and(page.getByLabel(new RegExp(`^${post}, 08:00`)))).toHaveAttribute("data-available", "none");
+      await expect(page.getByTestId("availability-cell").and(page.getByLabel(new RegExp(`^${post}, 12:00`)))).toHaveAttribute("data-available", "all");
+    }
+  });
+
+  test("fill the roster: Yes assigns every shift", async ({ page }) => {
+    await sendCommand(page, "fill the roster");
+    await expect(card(page)).toContainText("Fill in the roster automatically");
+    await page.getByTestId("chat-yes").click();
+    await expect(card(page)).toHaveAttribute("data-state", "applied", { timeout: 20_000 });
+    for (const post of [KITCHEN, BAR]) for (const shift of [MORNING, NOON]) await expect(cell(page, post, shift)).not.toContainText(EMPTY);
+  });
+
+  test("a question is answered without a card", async ({ page }) => {
+    await sendCommand(page, "who is on kitchen");
+    await expect(panel(page)).toContainText("Nobody is on a shift there.");
+    await expect(card(page)).toHaveCount(0);
+  });
+
+  test("a request that is not supported gets the reason and no card", async ({ page }) => {
+    await sendCommand(page, "open a late shift from 23:00 to 03:00");
+    await expect(panel(page)).toContainText("Named shifts with their own hours aren't supported yet.");
+    await expect(card(page)).toHaveCount(0);
+  });
+
+  test("a message that is no command is not understood", async ({ page }) => {
+    await sendCommand(page, "what a lovely day");
+    await expect(panel(page)).toContainText("I didn't understand that.");
+    await expect(card(page)).toHaveCount(0);
+  });
+});
+
+test("someone without the post's qualification: the card names what is missing", async ({ page, openApp }) => {
+  await fakeModel(page);
+  await openApp({
+    seed: solvableRoster({
+      staff: ["Emma", { name: "Liam", qualifications: ["Chef"] }, { name: "Olivia", qualifications: ["Chef"] }, "Noah"],
+      posts: [{ name: "Kitchen", required: ["Chef"] }, "Bar"],
+      qualifications: ["Chef"],
+    }),
+  });
+  await sendCommand(page, "put emma on kitchen in the morning");
+  await expect(page.getByTestId("chat-card-blocked")).toHaveText("Emma is not qualified there, missing: Chef.");
+  await expect(page.getByTestId("chat-yes")).toBeDisabled();
+});
+
+test("a name two people share: picking one leads to their card", async ({ page, openApp }) => {
+  await fakeModel(page);
+  await openApp({ seed: solvableRoster({ staff: ["Emma Stone", "Emma Frost", "Olivia", "Noah"] }) });
+  await sendCommand(page, "put emma on kitchen in the morning");
+  await expect(panel(page)).toContainText("Which emma do you mean?");
+  await expect(options(page)).toHaveText(["Emma Stone", "Emma Frost"]);
+  await options(page).filter({ hasText: "Emma Frost" }).click();
+  await expect(card(page)).toContainText("Put Emma Frost on Kitchen: morning");
+  await page.getByTestId("chat-yes").click();
+  await expect(cell(page, KITCHEN, MORNING)).toContainText("Emma Frost");
+});
+
+test("in Hebrew the replies are in Hebrew, right to left", async ({ page, openApp }) => {
+  await fakeModel(page);
+  await openApp({ seed: solvableRoster(), language: "he" });
+  await sendCommand(page, "put emma on kitchen in the morning");
+  await expect(card(page)).toContainText("שיבוץ: Emma ← Kitchen");
+  await expect(card(page)).toHaveAttribute("dir", "rtl");
+  await page.getByTestId("chat-yes").click();
+  await expect(cell(page, KITCHEN, MORNING)).toContainText("Emma");
+});

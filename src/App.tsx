@@ -16,6 +16,7 @@ import { TermsOfServiceDialog } from "./components/TermsOfServiceDialog";
 import { useIsMobile } from "./hooks/useIsMobile";
 import { useIsShort } from "./hooks/useIsShort";
 import { useDrivePersistence } from "./hooks/useDrivePersistence";
+import { useFollowSystemTheme } from "./hooks/useTheme";
 import { DriveConflictDialog } from "./components/DriveConflictDialog";
 import { LocalLoadNotice } from "./components/LocalLoadNotice";
 import { NewerDataScreen } from "./components/NewerDataScreen";
@@ -200,6 +201,7 @@ function SyncOverlay() {
 }
 
 function AppContent() {
+  useFollowSystemTheme();
   const isMobile = useIsMobile();
   // a short viewport (phone held sideways) gets the compact arrangement whatever is stored
   const isShort = useIsShort();

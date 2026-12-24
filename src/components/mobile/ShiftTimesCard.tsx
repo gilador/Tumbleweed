@@ -1,8 +1,7 @@
-import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
-import { useRecoilState } from "recoil";
+import { useRecoilValue } from "recoil";
 import { IconChevronDown } from "@tabler/icons-react";
-import { shiftState, getActiveRosterFromState, updateActiveRoster } from "../../stores/shiftStore";
+import { shiftState, getActiveRosterFromState } from "../../stores/shiftStore";
 import { UniqueString } from "../../models/index";
 import type { ShiftLevel } from "../../service/shiftLevels";
 import { TimeInput } from "../TimeInput";
@@ -11,7 +10,6 @@ import { useQualificationGap } from "../../hooks/useQualificationGap";
 import { useIntensityChange } from "../../hooks/useIntensityChange";
 import { useBackToClose } from "../../hooks/useBackToClose";
 import { useScheduleMode } from "../../hooks/useScheduleMode";
-import { encodeFlatHour } from "../../service/weeklyScheduleUtils";
 import { IntensityPanel, formatHours } from "../IntensityPanel";
 import { useCollapsed } from "./useCollapsed";
 import {
@@ -86,7 +84,7 @@ export function ShiftTimesSummary({
  */
 export function ShiftTimesCard({ showToastWithAction, dismissToast }: ShiftTimesCardProps) {
   const { t } = useTranslation();
-  const [recoilState, setShiftData] = useRecoilState(shiftState);
+  const recoilState = useRecoilValue(shiftState);
   const activeRoster = getActiveRosterFromState(recoilState);
   const posts: UniqueString[] = activeRoster.posts || [];
   const startTime = activeRoster.startTime || "08:00";
@@ -111,88 +109,6 @@ export function ShiftTimesCard({ showToastWithAction, dismissToast }: ShiftTimes
   });
   // Phone back button closes the shift-count confirmation instead of leaving the app.
   useBackToClose(intensity.confirmState.open, intensity.cancelConfirm);
-
-  const updateShiftStateWithNewHours = useCallback(
-    (newStartTime: string, newEndTime: string, _newIntensity: number) => {
-      const newDuration = selectedLevel?.duration ?? 0;
-
-      // Calculate shift starting times
-      const [startH, startM] = newStartTime.split(":").map(Number);
-      const [endH, endM] = newEndTime.split(":").map(Number);
-      const startMin = startH * 60 + startM;
-      const endMin = endH * 60 + endM;
-      const durationMin = newDuration * 60;
-
-      const newShiftTimes: string[] = [];
-      if (durationMin > 0 && endMin > startMin) {
-        let curr = startMin;
-        while (curr < endMin) {
-          const h = Math.floor(curr / 60);
-          const m = curr % 60;
-          newShiftTimes.push(`${h.toString().padStart(2, "0")}:${m.toString().padStart(2, "0")}`);
-          curr += durationMin;
-        }
-      }
-
-      let newHours: UniqueString[];
-      if (scheduleMode === "7d") {
-        newHours = [];
-        for (let day = 0; day < 7; day++) {
-          for (let i = 0; i < newShiftTimes.length; i++) {
-            newHours.push({
-              id: `d${day}-h${i}`,
-              value: encodeFlatHour(day, newShiftTimes[i]),
-            });
-          }
-        }
-      } else {
-        newHours = newShiftTimes.map((time, i) => ({
-          id: `shift-${i}-${time}`,
-          value: time,
-        }));
-      }
-
-      setShiftData((prev) => {
-        const roster = getActiveRosterFromState(prev);
-        const activeRosterId = prev.activeRosterId;
-
-        const updatedUserShiftData = (prev.userShiftData || []).map((userData) => {
-          const updatedConstraints = (roster.posts || []).map((post, postIdx) => {
-            return newHours.map((hour, hourIndex) => {
-              const existing = userData.constraints?.[postIdx]?.[hourIndex];
-              return existing || { postID: post.id, hourID: hour.id, availability: true };
-            });
-          });
-          return {
-            ...userData,
-            constraints: updatedConstraints,
-            constraintsByRoster: {
-              ...userData.constraintsByRoster,
-              [activeRosterId]: updatedConstraints,
-            },
-          };
-        });
-
-        const shouldClearAssignments = roster.hours?.length !== newHours.length;
-        const assignments = shouldClearAssignments
-          ? (roster.posts || []).map(() => newHours.map(() => null))
-          : roster.assignments;
-
-        return {
-          ...updateActiveRoster(prev, (r) => ({
-            ...r,
-            startTime: newStartTime,
-            endTime: newEndTime,
-            hours: newHours,
-            assignments,
-          })),
-          selectedShiftCount: recoilState.selectedShiftCount,
-          userShiftData: updatedUserShiftData,
-        };
-      });
-    },
-    [posts.length, staffCount, setShiftData, scheduleMode]
-  );
 
   const [collapsed, toggle] = useCollapsed(SHIFT_TIMES_COLLAPSED_KEY, true);
 
@@ -289,8 +205,9 @@ export function ShiftTimesCard({ showToastWithAction, dismissToast }: ShiftTimes
                 <span className="flex-none">{t("start")}</span>
                 <span className="min-w-0 flex-1">
                   <TimeInput
+                    label={t("start")}
                     value={startTime}
-                    onChange={(time) => updateShiftStateWithNewHours(time, endTime, 0)}
+                    onChange={(time) => intensity.requestHoursChange(time, endTime)}
                   />
                 </span>
               </label>
@@ -299,8 +216,9 @@ export function ShiftTimesCard({ showToastWithAction, dismissToast }: ShiftTimes
                 <span className="flex-none">{t("end")}</span>
                 <span className="min-w-0 flex-1">
                   <TimeInput
+                    label={t("end")}
                     value={endTime}
-                    onChange={(time) => updateShiftStateWithNewHours(startTime, time, 0)}
+                    onChange={(time) => intensity.requestHoursChange(startTime, time)}
                   />
                 </span>
               </label>
