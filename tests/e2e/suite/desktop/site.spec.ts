@@ -55,7 +55,7 @@ test("the app's service worker is limited to /app/ and does not store the landin
 
 test("Open the app leads from the landing page to the working app", async ({ page }) => {
   await page.goto("/");
-  await expect(headline(page)).toHaveText("Your weekly roster. In your own words");
+  await expect(headline(page)).toHaveText("Stop losing hours to the weekly roster Just say what you need");
 
   const opened = page.waitForEvent("popup");
   await page.getByRole("link", { name: "Open the app", exact: true }).click();
@@ -78,4 +78,51 @@ test("Hebrew shows the Hebrew pictures", async ({ page }) => {
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   await expect(heroScreen(page)).toHaveAttribute("src", /^shots\/he\/ask-/);
   await expect.poll(() => heroScreen(page).evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBeGreaterThan(0);
+
+  const bubbles = page.locator("#ai .said");
+  await expect(bubbles.first()).toHaveText("נועה לא יכולה מחר");
+  await expect(bubbles.first()).toHaveAttribute("dir", "rtl");
+  await expect(page.locator("#ai")).not.toContainText("Emma");
+});
+
+test("#he and #en in the link choose the language, and the switch keeps the link up to date", async ({ page }) => {
+  await page.goto("/#he");
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await expect(headline(page)).toHaveText("מספיק לבזבז שעות על סידור העבודה פשוט כותבים מה צריך");
+  await expect(heroScreen(page)).toHaveAttribute("src", /^shots\/he\/ask-/);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  const entries = await page.evaluate(() => history.length);
+  await page.getByRole("button", { name: "EN", exact: true }).click();
+  await expect(page).toHaveURL(/\/#en$/);
+  await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
+  await page.getByRole("button", { name: "עברית", exact: true }).click();
+  await expect(page).toHaveURL(/\/#he$/);
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  expect(await page.evaluate(() => history.length)).toBe(entries);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+
+  await page.evaluate(() => { location.hash = "#en"; });
+  await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
+});
+
+test("a language in the link wins over the stored choice", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "עברית", exact: true }).click();
+  await page.goto("/#en");
+  await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
+  await page.goto("/#why");
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+});
+
+test("#terms in the link still opens the Terms dialog", async ({ page }) => {
+  await page.goto("/#terms");
+  const terms = page.locator("dialog#terms");
+  await expect(terms).toBeVisible();
+  await terms.locator(".legal-close").click();
+  await expect(terms).toBeHidden();
+  await expect(page).toHaveURL(/\/$/);
 });

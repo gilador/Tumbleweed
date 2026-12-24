@@ -3,7 +3,7 @@
   "homepage": "https://tumbleweed.gor84.com/app",
   "private": true,
   "license": "SEE LICENSE IN LICENSE",
-  "version": "3.5.0",
+  "version": "3.5.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
