@@ -522,6 +522,25 @@
     html { scroll-behavior: auto; }
     *, *::before, *::after { animation: none !important; transition: none !important; }
   }
+
+  /* The one-time question about counting visits */
+  .ask { position: fixed; inset-block-end: 1rem; inset-inline-start: 1rem; z-index: 15; inline-size: min(23rem, calc(100% - 2rem)); padding: 1rem 1.15rem; border: 1px solid var(--line); border-radius: 1.5rem; background: var(--white); box-shadow: var(--shadow); font-size: .9375rem; line-height: 1.35; }
+  .ask[hidden], footer a[hidden] { display: none !important; }
+  .ask h2 { font-size: 1.1rem; font-weight: 700; letter-spacing: 0; line-height: 1.25; }
+  .ask h2 + p { margin-block-start: .3rem; color: var(--ink-soft); }
+  .ask-row { display: flex; align-items: center; gap: .8rem; margin-block-start: .75rem; }
+  .ask-row b { display: block; font-weight: 700; }
+  .ask-row small { display: block; font-size: .8125rem; color: var(--ink-soft); }
+  .ask-switch { position: relative; flex: none; inline-size: 2.75rem; block-size: 1.6rem; border-radius: 99rem; background: #8b90ab; transition: background .2s; }
+  .ask-switch::before { content: ""; position: absolute; inset: -.6rem; }
+  .ask-switch::after { content: ""; position: absolute; inset-block-start: .2rem; inset-inline-start: .2rem; inline-size: 1.2rem; block-size: 1.2rem; border-radius: 50%; background: var(--white); transition: inset-inline-start .2s; }
+  .ask-switch[aria-checked="true"] { background: var(--indigo); }
+  .ask-switch[aria-checked="true"]::after { inset-inline-start: 1.35rem; }
+  .ask-switch:disabled { opacity: .5; cursor: default; }
+  .ask-end { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-block-start: .9rem; }
+  .ask-end a { text-underline-offset: .25em; }
+  .ask-end .pill { min-block-size: 2.5rem; padding-inline: 1.1rem; font-size: .95rem; }
+  .asking footer { padding-block-end: 17rem; }
 </style>
 </head>
 <body>
@@ -694,7 +713,7 @@
         <div class="copy">
           <p class="eyebrow" data-i18n="p_eyebrow">02 · Privacy</p>
           <h3 data-i18n="p_title">Your roster stays on your device</h3>
-          <p data-i18n="p_text">No account and no Tumbleweed server. Names, availability and shifts are saved in your own browser. They go somewhere else only if you choose to sync with your own Google Drive or share the roster. The app may send anonymous usage data, such as which features are used, never names or shifts.</p>
+          <p data-i18n="p_text">No account and no Tumbleweed server. Names, availability and shifts are saved in your own browser. They go somewhere else only if you choose to sync with your own Google Drive or share the roster. If you agree, this page and the app count visits and which features get used, never names, shifts or anything you type.</p>
           <ul class="chips">
             <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span data-i18n="p_f1">No sign-up</span></li>
             <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span data-i18n="p_f2">No Tumbleweed server</span></li>
@@ -821,6 +840,7 @@
       <a href="https://github.com/gilador/Tumbleweed" target="_blank" rel="noopener" data-i18n="foot_source">Source code</a>
       <a href="#privacy-policy" data-legal data-i18n="foot_privacy">Privacy Policy</a>
       <a href="#terms" data-legal data-i18n="foot_terms">Terms of Service</a>
+      <a href="#privacy-choices" id="choices" data-i18n="foot_choices" hidden>Privacy choices</a>
     </div>
   </div>
 </footer>
@@ -833,7 +853,7 @@
   </div>
   <p class="legal-note" data-i18n="legal_en_note"></p>
   <div class="legal-body" lang="en" dir="ltr" tabindex="0">
-    <p class="legal-date">Last updated: March 2026</p>
+    <p class="legal-date">Last updated: December 2026</p>
     <section>
       <h3>1. Information We Collect</h3>
       <p>When you sign in with Google, we receive your name, email address, and profile picture from your Google account. This information is used solely for authentication and displaying your identity within the application.</p>
@@ -861,13 +881,14 @@
       <ul>
         <li><strong>Google OAuth:</strong> Used for authentication. Subject to <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google's Privacy Policy</a>.</li>
         <li><strong>Google Drive API:</strong> Used only when you explicitly enable Drive sync. We request the minimum permissions needed to read and write your schedule files.</li>
-        <li><strong>PostHog Analytics:</strong> Used for anonymous product analytics to understand how features are used and improve the Service. PostHog receives only anonymous event data (e.g. "schedule created" with a count of posts). It does not receive any personally identifiable information — no names, emails, IP addresses, team names, or business data. All analytics data is processed on PostHog's EU servers (Frankfurt). Subject to <a href="https://posthog.com/privacy" target="_blank" rel="noopener noreferrer">PostHog's Privacy Policy</a>.</li>
+        <li><strong>PostHog Analytics:</strong> Used to count visits and see which features are used, so we can improve the Service, and only after you agree. With visits on, PostHog receives page views: the page address, the site you came from, language, screen size, and browser type. With usage on, it also receives which features are used, with plain counts (e.g. "schedule created" with a count of posts). We never send names, emails, team names, shifts, or anything you type. IP addresses are not stored. All analytics data is processed on PostHog's EU servers (Frankfurt). Subject to <a href="https://posthog.com/privacy" target="_blank" rel="noopener noreferrer">PostHog's Privacy Policy</a>.</li>
       </ul>
       <p>The shift optimization engine (HiGHS.js) runs entirely in your browser via WebAssembly. No schedule data is sent to any external server for optimization.</p>
     </section>
     <section>
       <h3>5. Cookies and Tracking</h3>
-      <p>We do not use cookies for tracking purposes. No cookies or persistent browser identifiers are set by our analytics. We collect anonymous usage data (such as which features are used and how often) to improve the Service. This data cannot be used to identify you. We do not use advertising services or share data with advertisers.</p>
+      <p>We do not use cookies for tracking purposes. Nothing is counted until you answer our question about it. After you agree, one random ID is kept in your browser's storage so repeat visits can be counted; our website and the app share it. It is not derived from you, your device, or your account. This data cannot be used to identify you. If you connect Google Drive, the random ID is saved with your preferences in your own Drive so it stays the same across your devices, and Tumbleweed never learns which Google account it belongs to. We do not use advertising services or share data with advertisers.</p>
+      <p>You can change your choice at any time: in the app under Settings, Privacy, or with the Privacy choices link at the bottom of our website. Turning visits off stops all counting and deletes the random ID.</p>
       <p>If your browser has Do Not Track enabled, no analytics data is collected at all.</p>
     </section>
     <section>
@@ -967,6 +988,23 @@
   </div>
 </dialog>
 
+<section class="ask" id="ask" aria-labelledby="askTitle" hidden>
+  <h2 id="askTitle" data-i18n="ask_title">Help make Tumbleweed better</h2>
+  <p data-i18n="ask_text">With your OK we count visits and clicks, and never send names, shifts or anything you type</p>
+  <div class="ask-row">
+    <button type="button" class="ask-switch" id="askVisits" role="switch" aria-checked="true" aria-labelledby="askVisitsName" aria-describedby="askVisitsHint"></button>
+    <span><b id="askVisitsName" data-i18n="ask_visits">Visits</b><small id="askVisitsHint" data-i18n="ask_visits_d">How many people come by, using a random number kept in this browser</small></span>
+  </div>
+  <div class="ask-row">
+    <button type="button" class="ask-switch" id="askUsage" role="switch" aria-checked="true" aria-labelledby="askUsageName" aria-describedby="askUsageHint"></button>
+    <span><b id="askUsageName" data-i18n="ask_usage">Usage</b><small id="askUsageHint" data-i18n="ask_usage_d">Which buttons and features get used, never what you type</small></span>
+  </div>
+  <div class="ask-end">
+    <a href="#privacy-policy" data-legal data-i18n="foot_privacy">Privacy Policy</a>
+    <button type="button" class="pill small" id="askSave" data-i18n="ask_save">Save choice</button>
+  </div>
+</section>
+
 <script>
 (function () {
   "use strict";
@@ -1021,7 +1059,7 @@
       why_title: "Built differently, on purpose",
       p_eyebrow: "02 · Privacy",
       p_title: "Your roster stays on your device",
-      p_text: "No account and no Tumbleweed server. Names, availability and shifts are saved in your own browser. They go somewhere else only if you choose to sync with your own Google Drive or share the roster. The app may send anonymous usage data, such as which features are used, never names or shifts.",
+      p_text: "No account and no Tumbleweed server. Names, availability and shifts are saved in your own browser. They go somewhere else only if you choose to sync with your own Google Drive or share the roster. If you agree, this page and the app count visits and which features get used, never names, shifts or anything you type.",
       p_seal: "Saved on this device",
       p_offline: "No connection needed",
       p_f1: "No sign-up",
@@ -1065,6 +1103,14 @@
       legal_terms_title: "Terms of Service",
       legal_close: "Close",
       legal_en_note: "",
+      ask_title: "Help make Tumbleweed better",
+      ask_text: "With your OK we count visits and clicks, and never send names, shifts or anything you type",
+      ask_visits: "Visits",
+      ask_visits_d: "How many people come by, using a random number kept in this browser",
+      ask_usage: "Usage",
+      ask_usage_d: "Which buttons and features get used, never what you type",
+      ask_save: "Save choice",
+      foot_choices: "Privacy choices",
       play: "Play",
       pause: "Pause",
       alt_hero: "The whole Tumbleweed screen on a laptop: the weekly roster with a name on every shift for Kitchen, Floor, Host and Bar, a button that reads Schedule is optimal, the Staff list, Emma's qualifications, and the assistant chat with the three sentences that set it up",
@@ -1122,7 +1168,7 @@
       why_title: "בנוי אחרת, ובכוונה",
       p_eyebrow: "02 · פרטיות",
       p_title: "הסידור נשאר אצלכם במכשיר",
-      p_text: "בלי חשבון ובלי שרת של Tumbleweed. השמות, הזמינות והמשמרות נשמרים בדפדפן שלכם. הם יוצאים ממנו רק אם בחרתם לסנכרן עם ה-Google Drive שלכם או לשתף את הסידור. האפליקציה עשויה לשלוח נתוני שימוש אנונימיים, למשל באילו יכולות משתמשים, בלי שמות ובלי משמרות.",
+      p_text: "בלי חשבון ובלי שרת של Tumbleweed. השמות, הזמינות והמשמרות נשמרים בדפדפן שלכם. הם יוצאים ממנו רק אם בחרתם לסנכרן עם ה-Google Drive שלכם או לשתף את הסידור. אם תסכימו, הדף הזה והאפליקציה סופרים ביקורים ובאילו יכולות משתמשים, ולעולם לא שמות, משמרות או משהו שהקלדתם.",
       p_seal: "נשמר במכשיר הזה",
       p_offline: "לא צריך חיבור לאינטרנט",
       p_f1: "בלי הרשמה",
@@ -1166,6 +1212,14 @@
       legal_terms_title: "תנאי שימוש",
       legal_close: "סגירה",
       legal_en_note: "המסמך זמין באנגלית בלבד",
+      ask_title: "עוזרים לנו לשפר את Tumbleweed",
+      ask_text: "באישורכם נספור ביקורים ולחיצות, ולעולם לא נשלח שמות, משמרות או משהו שהקלדתם",
+      ask_visits: "ביקורים",
+      ask_visits_d: "כמה אנשים נכנסים, לפי מספר אקראי שנשמר בדפדפן הזה",
+      ask_usage: "שימוש",
+      ask_usage_d: "באילו כפתורים ויכולות משתמשים, אף פעם לא מה שמקלידים",
+      ask_save: "שמירת הבחירה",
+      foot_choices: "בחירות פרטיות",
       play: "הפעלה",
       pause: "השהיה",
       alt_hero: "המסך המלא של Tumbleweed במחשב: סידור שבועי עם שם בכל משמרת במטבח, בשירות, באירוח ובבר, כפתור שמציין שהסידור אופטימלי, רשימת הצוות, ההסמכות של נועה, וצ׳אט העוזר עם שלושת המשפטים שבנו את הסידור",
@@ -1848,6 +1902,221 @@
     else openLegal(location.hash.slice(1));
   });
   openLegal(location.hash.slice(1));
+})();
+</script>
+
+<!-- Counting visits and clicks: docs/telemetry.md. scripts/add-landing-page.mjs fills in the key; without one this does nothing -->
+<script data-key="phc_8GfjFuRsSxdJiQpMEgwzvW9qVO6aqtRiJi1KmM0JKPj" data-host="https://eu.i.posthog.com" data-env="prod">
+(function () {
+  "use strict";
+  var KEY = document.currentScript.getAttribute("data-key");
+  var HOST = document.currentScript.getAttribute("data-host");
+  var ENV = document.currentScript.getAttribute("data-env");
+  var noTrack = [navigator.doNotTrack, window.doNotTrack].some(function (v) { return v === "1" || v === "yes"; });
+  /* posthog-js, in the app, leaves out the same robots */
+  var robot = navigator.webdriver || /bot|crawl|spider|headless|lighthouse/i.test(navigator.userAgent);
+  if (!KEY || noTrack || robot || !window.fetch || !window.IntersectionObserver) return;
+
+  /* The app (src/lib/analyticsConsent.ts) reads and writes the same two entries: change them in both places */
+  var ID_KEY = "tumbleweed-analytics-id";
+  var ANSWER_KEY = "tumbleweed-analytics-consent";
+  var VERSION = 1;
+  var UTM = ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"];
+  function byId(id) { return document.getElementById(id); }
+  function all(selector) { return Array.prototype.slice.call(document.querySelectorAll(selector)); }
+
+  /* ---------- The answer ---------- */
+  function answer() {
+    try {
+      var a = JSON.parse(localStorage.getItem(ANSWER_KEY));
+      return a && typeof a.visits === "boolean" && typeof a.usage === "boolean" ? a : null;
+    } catch (e) { return null; }
+  }
+  function answered() { var a = answer(); return !!a && a.version === VERSION; }
+  function mayCount(layer) {
+    /* Before the visitor answers, nothing is counted */
+    if (!answered()) return false;
+    return answer().visits && answer()[layer];
+  }
+
+  /* ---------- Sending ---------- */
+  function uuid() {
+    return "10000000-1000-4000-8000-100000000000".replace(/[018]/g, function (c) {
+      return (c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (c / 4)))).toString(16);
+    });
+  }
+  function visitorId() {
+    var id = localStorage.getItem(ID_KEY);
+    if (!id) localStorage.setItem(ID_KEY, id = uuid());
+    return id;
+  }
+  /* PostHog groups a visit by a time-ordered id (uuid version 7). It lives only in this page's memory */
+  var time = ("000000000000" + Date.now().toString(16)).slice(-12);
+  var visit = time.slice(0, 8) + "-" + time.slice(8) + "-7" + uuid().slice(15);
+
+  function pageProperties() {
+    var query = new URLSearchParams(location.search);
+    var kept = new URLSearchParams();
+    var from = /^https?:\/\/([^/]+)/.exec(document.referrer);
+    var props = {};
+    UTM.forEach(function (name) {
+      if (query.get(name)) { props[name] = query.get(name); kept.set(name, query.get(name)); }
+    });
+    props.$current_url = location.origin + location.pathname + (String(kept) && "?" + kept);
+    props.$host = location.host;
+    props.$pathname = location.pathname;
+    props.$referrer = from ? from[0] + "/" : "$direct";
+    props.$referring_domain = from ? from[1] : "$direct";
+    props.$browser_language = navigator.language;
+    props.$screen_width = screen.width;
+    props.$screen_height = screen.height;
+    props.$viewport_width = window.innerWidth;
+    props.$viewport_height = window.innerHeight;
+    return props;
+  }
+  function send(event, extra) {
+    if (!mayCount(event.charAt(0) === "$" ? "visits" : "usage")) return;
+    var props = pageProperties();
+    props.app = "tumbleweed";
+    props.surface = "landing";
+    props.env = ENV;
+    props.locale = document.documentElement.lang;
+    props.$session_id = visit;
+    props.$process_person_profile = false;
+    props.$geoip_disable = true;
+    Object.keys(extra || {}).forEach(function (name) { props[name] = extra[name]; });
+    /* keepalive: it still goes out when the page closes. omit: no cookie of PostHog's own goes with it */
+    fetch(HOST + "/i/v0/e/", {
+      method: "POST",
+      keepalive: true,
+      credentials: "omit",
+      body: JSON.stringify({ api_key: KEY, event: event, distinct_id: visitorId(), properties: props })
+    }).catch(function () { /* offline or blocked */ });
+  }
+
+  /* ---------- Visits ---------- */
+  var openedAt = 0;
+  var furthest = 0;
+  var left = false;
+  var scrollTimer = 0;
+  function noteScroll() {
+    var room = document.documentElement.scrollHeight - window.innerHeight;
+    scrollTimer = 0;
+    furthest = Math.max(furthest, room > 0 ? Math.min(1, window.scrollY / room) : 1);
+  }
+  window.addEventListener("scroll", function () {
+    if (!scrollTimer) scrollTimer = setTimeout(noteScroll, 250);
+  }, { passive: true });
+  window.addEventListener("pagehide", function () {
+    if (!openedAt || left) return;
+    left = true;
+    noteScroll();
+    send("$pageleave", {
+      $prev_pageview_pathname: location.pathname,
+      $prev_pageview_duration: Math.round((Date.now() - openedAt) / 1000),
+      $prev_pageview_max_scroll_percentage: Math.round(furthest * 100) / 100
+    });
+  });
+
+  /* ---------- Usage ---------- */
+  var SECTIONS = { hero: ".hero", why: "#why", ai: "#ai", privacy: "#privacy", solver: "#solver", numbers: "#numbers", film: "#film", end: ".end" };
+  var seen = {};
+  var watcher = null;
+  /* Seen: it stayed in the middle half of the window for a second, so scrolling past does not count */
+  function watchSections() {
+    var waiting = {};
+    watcher = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        var name = Object.keys(SECTIONS).filter(function (n) { return entry.target.matches(SECTIONS[n]); })[0];
+        clearTimeout(waiting[name]);
+        if (!entry.isIntersecting || seen[name]) return;
+        waiting[name] = setTimeout(function () {
+          if (!mayCount("usage")) return;
+          seen[name] = true;
+          send("landing_section_viewed", { section: name });
+        }, 1000);
+      });
+    }, { rootMargin: "-25% 0px" });
+    Object.keys(SECTIONS).forEach(function (name) {
+      var el = document.querySelector(SECTIONS[name]);
+      if (el) watcher.observe(el);
+    });
+  }
+
+  all('a.pill[data-app]').forEach(function (link) {
+    function clicked(e) {
+      if (e.type === "auxclick" && e.button !== 1) return;
+      send("landing_cta_clicked", { placement: link.closest(".hero") ? "hero" : "end" });
+    }
+    link.addEventListener("click", clicked);
+    link.addEventListener("auxclick", clicked);
+  });
+  all("#steps button").forEach(function (button, i) {
+    button.addEventListener("click", function () { send("landing_walkthrough_step", { step: i + 1 }); });
+  });
+
+  /* The page changes its language and opens the legal texts in several ways: watch the result, not the clicks */
+  var language = document.documentElement.lang;
+  new MutationObserver(function () {
+    if (document.documentElement.lang === language) return;
+    language = document.documentElement.lang;
+    send("landing_language_switched", { to: language });
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
+  all("dialog.legal").forEach(function (dialog) {
+    new MutationObserver(function () {
+      if (dialog.open) send("landing_legal_opened", { which: dialog.id === "terms" ? "terms" : "privacy" });
+    }).observe(dialog, { attributes: true, attributeFilter: ["open"] });
+  });
+
+  /* ---------- The question ---------- */
+  var ask = byId("ask");
+  var visits = byId("askVisits");
+  var usage = byId("askUsage");
+  function isOn(button) { return button.getAttribute("aria-checked") === "true"; }
+  function setSwitches(v, u) {
+    visits.setAttribute("aria-checked", String(v));
+    usage.setAttribute("aria-checked", String(v && u));
+    usage.disabled = !v;
+  }
+  function show(open) {
+    ask.hidden = !open;
+    document.documentElement.classList.toggle("asking", open);
+  }
+  function start() {
+    if (mayCount("visits") && !openedAt) { openedAt = Date.now(); send("$pageview"); }
+    if (mayCount("usage") && !watcher) watchSections();
+  }
+  function open() {
+    var a = answer();
+    setSwitches(a ? a.visits : true, a ? a.usage : true);
+    show(true);
+  }
+  visits.addEventListener("click", function () { setSwitches(!isOn(visits), !isOn(visits)); });
+  usage.addEventListener("click", function () { setSwitches(true, !isOn(usage)); });
+  byId("askSave").addEventListener("click", function () {
+    try {
+      /* The id comes first: other open tabs start counting as soon as they see the answer, and must find it */
+      if (isOn(visits)) visitorId();
+      else localStorage.removeItem(ID_KEY);
+      localStorage.setItem(ANSWER_KEY, JSON.stringify({ version: VERSION, visits: isOn(visits), usage: isOn(usage) }));
+    } catch (e) { /* storage blocked: there is no answer, so nothing is counted */ }
+    show(false);
+    start();
+  });
+  byId("choices").hidden = false;
+  byId("choices").addEventListener("click", function (e) {
+    e.preventDefault();
+    open();
+    visits.focus();
+  });
+  /* Answered in another tab, or in the app */
+  window.addEventListener("storage", function (e) {
+    if (e.key !== ANSWER_KEY) return;
+    show(!answered());
+    start();
+  });
+  if (!answered()) open();
+  start();
 })();
 </script>
 </body>
