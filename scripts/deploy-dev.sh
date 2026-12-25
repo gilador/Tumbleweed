@@ -24,7 +24,9 @@ echo "==> Building dev site (base $DEV_BASE)"
 rm -rf dist-dev
 # Empty values exported here win over .env / .env.local (Vite never overrides existing process.env).
 export VITE_BASE_PATH="$DEV_BASE" TW_OUT_DIR=dist-dev VITE_FREE_TEXT_MODEL_URL="$MODEL_URL"
-export VITE_API_URL="" VITE_POSTHOG_KEY=""
+export VITE_API_URL=""
+# Analytics: VITE_POSTHOG_KEY (and VITE_POSTHOG_HOST) from the environment or packages/core/.env.local, when set.
+# VITE_DEV_SITE tags what the dev site sends env "dev" (docs/telemetry.md), and shows the Dev sticker.
 export VITE_DEV_SITE=1
 # The dev site's own Google OAuth client (origin https://gilador.github.io); a client id is public.
 export VITE_GOOGLE_CLIENT_ID="${VITE_GOOGLE_CLIENT_ID:-338618277676-a89jmphubk162oegj13fnpeu58qtdqbo.apps.googleusercontent.com}"

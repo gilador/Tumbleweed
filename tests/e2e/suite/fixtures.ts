@@ -9,7 +9,7 @@ export interface OpenAppOptions {
   seed?: PersistedShiftData;
   /** Default "en". */
   language?: "en" | "he";
-  /** More localStorage entries; null leaves a default entry (language, Drive prompt) unset. */
+  /** More localStorage entries; null leaves a default entry (language, Drive notice) unset. */
   storage?: Record<string, string | null>;
   /** The address to open, with its query. Default "/" (the app). */
   path?: string;
@@ -38,12 +38,15 @@ const SHELLS: Record<string, (page: Page) => Locator> = {
   "suite-desktop": desktopShell,
   "suite-phone": (page) => page.getByRole("navigation"),
   "suite-desktop-google": desktopShell,
-  // the cloud sync prompt opens with the app and hides the rest from role queries
+  // a dialog about what is on Drive can open with the app and hides the rest from role queries
   "suite-phone-google": (page) => page.getByRole("navigation", { includeHidden: true }),
   "suite-desktop-dev-site": desktopShell,
-  "suite-phone-dev-site": (page) => page.getByRole("navigation"),
+  // here and on the analytics server the consent dialog opens with the app, with the same effect
+  "suite-phone-dev-site": (page) => page.getByRole("navigation", { includeHidden: true }),
   "suite-desktop-safari-demo": desktopShell,
   "suite-phone-safari-demo": (page) => page.getByRole("navigation"),
+  "suite-desktop-analytics": desktopShell,
+  "suite-phone-analytics": (page) => page.getByRole("navigation", { includeHidden: true }),
   "suite-short": (page) => page.locator('[data-layout="a"][data-compact="true"]'),
 };
 
@@ -115,6 +118,8 @@ export const test = base.extend<SuiteFixtures & SuiteOptions>({
     context.on("weberror", (e) => pageErrors.push(e.error().stack ?? e.error().message));
     // the assistant's model (about 1 GB)
     await context.route("**/huggingface.co/**", (route) => route.abort());
+    // a server's fake key must not reach the real service; the analytics tests answer for it themselves
+    await context.route(/^https:\/\/[^/]*posthog\.com\//, (route) => route.abort());
     // the default buffer is smaller than the number of modules the dev server serves (see moduleUrl)
     await context.addInitScript(() => performance.setResourceTimingBufferSize(10_000));
     await use(context);

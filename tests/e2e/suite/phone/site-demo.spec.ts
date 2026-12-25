@@ -41,7 +41,9 @@ for (const { lang, dir, button, tabs, posts, team } of LANGUAGES) {
 
 test("an installed old release of the app cannot answer for the demo, and the demo's bar leads out of it", async ({ page, context, openApp }) => {
   await context.route(/fonts\.(googleapis|gstatic)\.com/, (route) => route.abort());
-  await openApp({ seed: savedRoster(), path: "/app/", waitForShell: false });
+  // the consent question is answered, so that it does not cover the app
+  const storage = { "tumbleweed-analytics-consent": JSON.stringify({ version: 1, visits: false, usage: false }) };
+  await openApp({ seed: savedRoster(), storage, path: "/app/", waitForShell: false });
   await openTab(page, "Staff");
   await expect(page.locator("[data-staff-row-id]")).toContainText(["Harper", "Oscar", "Ruby", "Zoe"]);
   const before = await installOldRelease(page);

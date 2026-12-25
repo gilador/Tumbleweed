@@ -3,15 +3,8 @@ jest.mock("posthog-js", () => ({
   default: {
     init: jest.fn(),
     capture: jest.fn(),
-    identify: jest.fn(),
-    reset: jest.fn(),
-    set_config: jest.fn(),
     register: jest.fn(),
   },
-}));
-
-jest.mock("@/lib/settings", () => ({
-  getSetting: jest.fn(() => false),
 }));
 
 // Provide import.meta.env for ts-jest (not available in Node)
@@ -30,8 +23,6 @@ jest.mock("@/lib/analytics", () => {
       if (!initialized) return;
       posthog.capture(event, properties);
     },
-    enableDebugMode: jest.fn(),
-    disableDebugMode: jest.fn(),
     setSuperProperties: jest.fn(),
     // Expose for tests
     __setInitialized: (v: boolean) => {

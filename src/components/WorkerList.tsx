@@ -348,7 +348,7 @@ export function WorkerList({
                         onClick={(e) => {
                           e.stopPropagation();
                           startEdit(user);
-                          trackEvent("user-rename-start", { surface: "desktop" });
+                          trackEvent("user-rename-start", { layout: "desktop" });
                         }}
                         aria-label={t("editUserName")}
                         title={t("editUserName")}
@@ -433,7 +433,7 @@ export function WorkerList({
                       onClick={(e) => {
                         e.stopPropagation();
                         startEdit(user);
-                        trackEvent("user-rename-start", { surface: "desktop" });
+                        trackEvent("user-rename-start", { layout: "desktop" });
                       }}
                       // mouse: shown on hover; touch screens (no hover): always shown, beside the counter, 40px
                       className="absolute inset-0 m-auto h-7 w-7 inline-flex items-center justify-center rounded-control text-muted-foreground hover:text-foreground hover:bg-accent transition-opacity opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 [@media(hover:none)]:static [@media(hover:none)]:m-0 [@media(hover:none)]:h-10 [@media(hover:none)]:w-10"

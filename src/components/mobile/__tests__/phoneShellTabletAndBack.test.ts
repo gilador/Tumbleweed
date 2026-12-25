@@ -65,7 +65,6 @@ describe("back button closes overlays in the phone shell", () => {
     ["../AssignmentsTab.tsx", "useBackToClose(isClearDialogOpen, () => setIsClearDialogOpen(false))"],
     ["../MobileTopBar.tsx", "useBackToClose(showUserMenu, () => setShowUserMenu(false))"],
     ["../MobileTopBar.tsx", "useBackToClose(isSettingsOpen, () => setIsSettingsOpen(false))"],
-    ["../MobileTopBar.tsx", "useBackToClose(showDebugDialog, () => setShowDebugDialog(false))"],
     ["../ShiftTimesCard.tsx", "useBackToClose(intensity.confirmState.open, intensity.cancelConfirm)"],
     ["../StaffAvailability.tsx", "useBackToClose(pendingBulk !== null, () => setPendingBulk(null))"],
     // shared with the desktop layout: only in the phone shell

@@ -40,7 +40,7 @@ export function StaffScrollCue({ children, enabled = true }: { children: ReactNo
           aria-label={t("scrollStaffListToTop")}
           title={t("scrollStaffListToTop")}
           onClick={() => {
-            trackEvent("staff-scroll-top", { surface: "desktop" });
+            trackEvent("staff-scroll-top", { layout: "desktop" });
             more.scrollToTop();
           }}
           className="absolute top-0.5 end-1.5 z-10 inline-flex h-7 w-7 items-center justify-center rounded-full border border-border bg-background/95 text-foreground shadow-sm hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"

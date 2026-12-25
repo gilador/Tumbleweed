@@ -153,7 +153,7 @@ export function useShiftManagerInitialization() {
         setLocalLoadState("demo");
         // "idle": nothing is saved or synced here, so nothing would ever end a "syncing".
         setRecoilState(markNonUserWrite<ShiftState>({ ...buildDemoState(demoLanguage), syncStatus: "idle" }));
-        trackEvent("demo-opened", { surface: isFramed ? "inline" : "full", language: demoLanguage });
+        trackEvent("demo-opened", { placement: isFramed ? "inline" : "full", language: demoLanguage });
       }
     } else {
       setupInitialData();

@@ -10,8 +10,8 @@ import { useAssignmentHandlers } from "../../hooks/useAssignmentHandlers";
 import { useToast } from "../../hooks/useToast";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ToastManager } from "../Toast";
+import { usePinnedNotices } from "../usePinnedNotices";
 import { DemoBar } from "../DemoBar";
-import { useAppUpdateNotice } from "../AppUpdateNotice";
 import { MobileTabBar, TabId } from "./MobileTabBar";
 import { MobileTopBar } from "./MobileTopBar";
 import { AssistantDrawer, type AssistantDrawerHandle } from "./AssistantDrawer";
@@ -90,7 +90,7 @@ export function MobileShell() {
 
   useShiftManagerInitialization();
   const { toasts, removeToast, showSuccess, showError, showInfo, showActionable } = useToast();
-  const updateNotice = useAppUpdateNotice();
+  const pinnedNotices = usePinnedNotices();
 
   const {
     optimizeProgress,
@@ -251,7 +251,7 @@ export function MobileShell() {
       document.activeElement.blur();
     }
     handleUserSelect(userId);
-    trackEvent("staff-detail-open", { staffId: userId });
+    trackEvent("staff-detail-open", {});
     setRoute({ screen: "staff-availability", userId });
   };
 
@@ -386,7 +386,7 @@ export function MobileShell() {
         )}
 
         {/* Toasts -- anchored to the bottom of the content area, so they sit above the tab/bulk bars */}
-        <ToastManager toasts={toasts} onRemoveToast={removeToast} anchor="container" aboveFab={route.screen === "assignments"} pinned={updateNotice} />
+        <ToastManager toasts={toasts} onRemoveToast={removeToast} anchor="container" aboveFab={route.screen === "assignments"} pinned={pinnedNotices} />
       </div>
 
       {/* Bulk selection bar -- replaces tab bar while staff multi-select is active */}

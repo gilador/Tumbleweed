@@ -5,6 +5,9 @@ import { solvableRoster } from "../seeds";
 const icon = (page: Page) => page.getByRole("img", { name: "Tumbleweed", exact: true });
 const chip = (page: Page) => page.getByTestId("dev-chip");
 
+// the consent question is answered, so that it does not cover the brand icon
+const storage = { "tumbleweed-analytics-consent": JSON.stringify({ version: 1, visits: false, usage: false }) };
+
 async function iconBox(page: Page) {
   await expect(icon(page)).toBeVisible();
   await expect(icon(page)).toHaveJSProperty("complete", true);
@@ -16,7 +19,7 @@ for (const { language, name } of [
   { language: "he", name: "Hebrew" },
 ] as const) {
   test(`${name}: a Dev sticker sits on the brand icon's top right corner, on screen`, async ({ page, openApp }) => {
-    await openApp({ seed: solvableRoster(), language });
+    await openApp({ seed: solvableRoster(), language, storage });
     await expect(chip(page)).toBeVisible();
     await expect(chip(page)).toHaveText("Dev");
     const brand = await iconBox(page);
@@ -35,7 +38,7 @@ for (const { language, name } of [
   });
 
   test(`${name}: the sticker does not move or resize the brand icon`, async ({ page, openApp }) => {
-    await openApp({ seed: solvableRoster(), language });
+    await openApp({ seed: solvableRoster(), language, storage });
     await expect(chip(page)).toBeVisible();
     const withSticker = await iconBox(page);
 

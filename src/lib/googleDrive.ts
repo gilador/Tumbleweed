@@ -1,18 +1,14 @@
 /**
- * Google Drive persistence for roster data and preferences.
- * Uses the Drive API v3 to read/write JSON files under /Tumbleweed_DO_NOT_DELETE/.
+ * The Google access token and the app's root Drive folder, /Tumbleweed_DO_NOT_DELETE/ (Drive API v3).
+ * The files in it are read and written by driveSyncFiles.ts.
  * Requires the Drive file scope (drive.file — app-created files only).
  */
 
 const FOLDER_NAME = "Tumbleweed_DO_NOT_DELETE";
 const LEGACY_FOLDER_NAME = "Tumbleweed";
-export const DRIVE_FILE_ROSTER = "roster-data.json";
-export const DRIVE_FILE_PREFERENCES = "preferences.json";
 const DRIVE_API = "https://www.googleapis.com/drive/v3";
-const UPLOAD_API = "https://www.googleapis.com/upload/drive/v3";
 
 let cachedFolderId: string | null = null;
-const cachedFileIds = new Map<string, string>();
 
 // --- Core helpers ---
 
@@ -30,9 +26,8 @@ export function clearGoogleAccessToken(): void {
   localStorage.removeItem("tumbleweed_google_access_token");
   // A 401 must not forget a folder this page already resolved. The name search
   // can lag after create, and dropping the id made the retry create a second
-  // root. The in-flight resolve stays shared. Per-file ids still drop.
+  // root. The in-flight resolve stays shared.
   // Sign-out uses clearGoogleDriveOnSignOut, which also drops the folder id.
-  cachedFileIds.clear();
 }
 
 /** Explicit sign-out. Drops the folder id so the next account cannot reuse it. A 401 must not call this. */
@@ -181,104 +176,4 @@ async function findOrCreateFolder(): Promise<string> {
 /** The app's root Drive folder id (found, renamed from the legacy name, or created). */
 export function getAppFolderId(): Promise<string> {
   return findOrCreateFolder();
-}
-
-// --- File operations (parameterized by filename) ---
-
-// Serialize save operations per filename to prevent duplicate file creation
-const saveInProgress = new Map<string, Promise<void>>();
-
-async function findFile(folderId: string, filename: string): Promise<string | null> {
-  const cached = cachedFileIds.get(filename);
-  if (cached) return cached;
-
-  const res = await driveRequest(
-    `${DRIVE_API}/files?q=${encodeURIComponent(
-      `name='${filename}' and '${folderId}' in parents and trashed=false`
-    )}&fields=files(id,name,modifiedTime)`
-  );
-  const data = await res.json();
-
-  if (data.files?.length > 0) {
-    cachedFileIds.set(filename, data.files[0].id);
-    return data.files[0].id;
-  }
-  return null;
-}
-
-export async function getFileMetadata(filename: string): Promise<{ modifiedTime: string } | null> {
-  const folderId = await findOrCreateFolder();
-  const fileId = await findFile(folderId, filename);
-  if (!fileId) return null;
-
-  const metaRes = await driveRequest(`${DRIVE_API}/files/${fileId}?fields=modifiedTime`);
-  const meta = await metaRes.json();
-  return { modifiedTime: meta.modifiedTime };
-}
-
-async function saveToDriveImpl(filename: string, data: unknown): Promise<void> {
-  const folderId = await findOrCreateFolder();
-  const fileId = await findFile(folderId, filename);
-  const body = JSON.stringify(data);
-
-  if (fileId) {
-    await driveRequest(`${UPLOAD_API}/files/${fileId}?uploadType=media`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body,
-    });
-  } else {
-    const metadata = {
-      name: filename,
-      parents: [folderId],
-      mimeType: "application/json",
-    };
-
-    const form = new FormData();
-    form.append(
-      "metadata",
-      new Blob([JSON.stringify(metadata)], { type: "application/json" })
-    );
-    form.append("file", new Blob([body], { type: "application/json" }));
-
-    const res = await driveRequest(`${UPLOAD_API}/files?uploadType=multipart`, {
-      method: "POST",
-      body: form,
-    });
-    const file = await res.json();
-    cachedFileIds.set(filename, file.id);
-  }
-}
-
-export async function saveToDrive(filename: string, data: unknown): Promise<void> {
-  // Wait for any in-progress save of the same file to complete first
-  const pending = saveInProgress.get(filename);
-  if (pending) {
-    await pending.catch(() => {}); // ignore errors from previous save
-  }
-
-  const promise = saveToDriveImpl(filename, data);
-  saveInProgress.set(filename, promise);
-
-  try {
-    await promise;
-  } finally {
-    if (saveInProgress.get(filename) === promise) {
-      saveInProgress.delete(filename);
-    }
-  }
-}
-
-export async function loadFromDrive(filename: string): Promise<{ data: unknown; modifiedTime: string } | null> {
-  const folderId = await findOrCreateFolder();
-  const fileId = await findFile(folderId, filename);
-  if (!fileId) return null;
-
-  const metaRes = await driveRequest(`${DRIVE_API}/files/${fileId}?fields=modifiedTime`);
-  const meta = await metaRes.json();
-
-  const contentRes = await driveRequest(`${DRIVE_API}/files/${fileId}?alt=media`);
-  const data = await contentRes.json();
-
-  return { data, modifiedTime: meta.modifiedTime };
 }

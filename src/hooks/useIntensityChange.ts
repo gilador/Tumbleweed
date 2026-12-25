@@ -233,7 +233,7 @@ export function useIntensityChange(
       trackEvent("intensity-change", {
         from: fromShifts,
         to: cut.shifts,
-        surface,
+        layout: surface,
         confirmed,
       });
 
@@ -247,7 +247,7 @@ export function useIntensityChange(
           trackEvent("intensity-undo-click", {
             from: cut.shifts,
             to: snap.selectedShiftCount ?? cut.shifts,
-            surface,
+            layout: surface,
           });
           setRecoilState((prev) => restoreSnapshot(prev, snap));
           snapshotRef.current = null;
@@ -340,7 +340,7 @@ export function useIntensityChange(
     trackEvent("intensity-confirm-cancel", {
       from: fromShifts,
       to: toShifts,
-      surface,
+      layout: surface,
     });
   }, [confirmState.pending, recoilStateValue.selectedShiftCount, surface]);
 

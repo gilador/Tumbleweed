@@ -27,6 +27,22 @@ export const isFramed = readFramed();
 export const isDemo = isFramed || query.get("demo") === "1";
 export const demoLanguage: DemoLanguage = query.get("lang") === "he" ? "he" : "en";
 
+function readLocalStorage(): Storage | null {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+const storageBeforeSwap = isDemo ? readLocalStorage() : null;
+
+/**
+ * The browser's own localStorage, in the demo too: only for the visitor's answer about analytics and the id that
+ * goes with it (lib/analyticsConsent). Null where the browser blocks it in the demo.
+ */
+export const visitorStorage = (): Storage | null => (isDemo ? storageBeforeSwap : localStorage);
+
 function createMemoryStorage(entries: Record<string, string> = {}): Storage {
   const values = new Map(Object.entries(entries));
   return {

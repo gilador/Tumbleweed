@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { eventually, expect, returnToTab, SECOND_USER, test, USER, waitForSignIn } from "../google";
 import { solvableRoster } from "../seeds";
 
@@ -8,6 +8,10 @@ const RECORDS = "tumbleweed-drive-sync-records";
 const dialog = (page: Page, name: string) => page.getByRole("dialog", { name });
 const answer = (page: Page, title: string, choice: string) =>
   dialog(page, title).getByRole("button", { name: choice }).click();
+const notice = (page: Page) => page.getByTestId("drive-notice");
+const pendingDot = (page: Page) => page.getByTestId("drive-pending-dot");
+const pendingItemDot = (page: Page) =>
+  page.getByRole("button", { name: "Sign in with Google" }).getByTestId("drive-pending-dot-item");
 const userMenu = (page: Page) => page.getByRole("button", { name: "User menu" });
 const syncButton = (page: Page) => page.getByRole("button", { name: "Sync status" });
 const shift = (page: Page, hours: string, name: string) =>
@@ -78,29 +82,143 @@ test.describe("sign-in", () => {
   });
 });
 
-test.describe("the cloud sync prompt", () => {
+test.describe("the cloud sync notice", () => {
   const TITLE = "Enable Cloud Sync";
 
-  test("Not now closes it until the next visit", async ({ page, openApp, reloadApp }) => {
+  test("on a first visit it is a notice, not a dialog, and the app works around it; the X puts it away for good", async ({
+    page,
+    openApp,
+    reloadApp,
+  }) => {
     await openApp({ seed: weekday(), storage: { [DISMISSED]: null } });
-    await answer(page, TITLE, "Not now");
-    await expect(dialog(page, TITLE)).toBeHidden();
+    await expect(notice(page).getByRole("button", { name: "Connect Google Drive" })).toBeVisible();
+    await expect(notice(page).getByText("Keep your schedules safe and synced with Google Drive")).toBeHidden();
+    expect((await notice(page).boundingBox())!.height, "one short row").toBeLessThan(56);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await reassign(page, "Emma", "Olivia");
+    await page.getByRole("navigation").getByRole("button", { name: "Staff" }).click();
+    await page.getByRole("button", { name: "Add staff member" }).click();
+    await expect(page.locator("[data-staff-row-id]")).toHaveCount(5);
+    await expect(notice(page)).toBeVisible();
     await reloadApp();
-    await expect(dialog(page, TITLE)).toBeVisible();
-  });
-
-  test("Don't show this again keeps it away; the sync panel can still connect", async ({ page, google, openApp, reloadApp }) => {
-    await openApp({ seed: weekday(), storage: { [DISMISSED]: null } });
-    await dialog(page, TITLE).getByRole("checkbox", { name: "Don't show this again" }).check();
-    await answer(page, TITLE, "Not now");
+    await notice(page).getByRole("button", { name: "Close" }).click();
+    await expect(notice(page)).toHaveCount(0);
     await reloadApp();
     await waitForSignIn(page);
+    await expect(notice(page)).toHaveCount(0);
+  });
+
+  test("closing the notice leaves a dot on the avatar and on its sign-in item until the person connects", async ({
+    page,
+    openApp,
+    reloadApp,
+  }) => {
+    await openApp({ seed: weekday(), storage: { [DISMISSED]: null } });
+    await expect(notice(page)).toBeVisible();
+    await expect(pendingDot(page)).toHaveCount(0);
+    await notice(page).getByRole("button", { name: "Close" }).click();
+    await expect(pendingDot(page)).toBeVisible();
+    await userMenu(page).click();
+    await expect(pendingItemDot(page)).toBeVisible();
+    await expect(pendingDot(page)).toBeVisible();
+    await reloadApp();
+    await expect(pendingDot(page)).toBeVisible();
+    await waitForSignIn(page);
+    await userMenu(page).click();
+    await expect(pendingItemDot(page)).toBeVisible();
+    await page.getByRole("button", { name: "Sign in with Google" }).click();
+    await expect(userMenu(page).getByRole("img", { name: USER.name })).toBeVisible();
+    await expect(pendingDot(page)).toHaveCount(0);
+  });
+
+  test("Connect signs in and puts the data on Drive", async ({ page, google, openApp }) => {
+    await openApp({ seed: weekday(), storage: { [DISMISSED]: null } });
+    await waitForSignIn(page);
+    await notice(page).getByRole("button", { name: "Connect Google Drive" }).click();
+    await expect(notice(page)).toHaveCount(0);
+    await expect(userMenu(page).getByRole("img", { name: USER.name })).toBeVisible();
+    await eventually.poll(() => google.fileNames()).toContain("team.json");
+  });
+
+  test("asked for from the sync button it is a dialog: Not now closes it, Connect signs in", async ({ page, google, openApp }) => {
+    await openApp({ seed: weekday() });
+    await waitForSignIn(page);
+    await expect(notice(page)).toHaveCount(0);
+    await syncButton(page).click();
+    await page.getByRole("button", { name: "Connect Google Drive" }).click();
+    await expect(dialog(page, TITLE)).toContainText("All data is stored in your private Google Drive");
+    await expect(dialog(page, TITLE).getByRole("checkbox")).toHaveCount(0);
+    await answer(page, TITLE, "Not now");
     await expect(dialog(page, TITLE)).toBeHidden();
     await syncButton(page).click();
     await page.getByRole("button", { name: "Connect Google Drive" }).click();
     await answer(page, TITLE, "Connect Google Drive");
+    await expect(dialog(page, TITLE)).toBeHidden();
     await expect(userMenu(page).getByRole("img", { name: USER.name })).toBeVisible();
     await eventually.poll(() => google.fileNames()).toContain("team.json");
+  });
+
+  test("a session that expires after connecting from the dialog does not open the dialog again", async ({ page, google, openApp }) => {
+    await openApp({ seed: weekday() });
+    await waitForSignIn(page);
+    await syncButton(page).click();
+    await page.getByRole("button", { name: "Connect Google Drive" }).click();
+    await answer(page, TITLE, "Connect Google Drive");
+    await expectSync(page, "synced");
+    google.expireSession();
+    await returnToTab(page);
+    await expectSync(page, "not synced");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  });
+
+  for (const language of ["en", "he"] as const) {
+    test(`in ${language} on a small phone the notice covers no bar and no floating button, also above an update notice`, async ({
+      page,
+      openApp,
+    }) => {
+      await page.setViewportSize({ width: 375, height: 667 });
+      await openApp({ seed: weekday(), language, storage: { [DISMISSED]: null } });
+      const clear = async (floating: Locator) => {
+        await expect(notice(page)).toBeInViewport({ ratio: 1 });
+        const box = (await notice(page).boundingBox())!;
+        expect(box.y + box.height).toBeLessThan((await page.getByTestId("tab-assistant").boundingBox())!.y);
+        const other = (await floating.boundingBox())!;
+        const apart =
+          box.y + box.height <= other.y || box.x + box.width <= other.x || other.x + other.width <= box.x;
+        expect(apart, "the notice and the floating button are apart").toBe(true);
+        for (const button of await notice(page).getByRole("button").all()) {
+          await button.click({ trial: true });
+          expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+        }
+      };
+      await clear(page.getByTestId("find-schedule-button"));
+
+      await page.evaluate(async () => {
+        const url = performance.getEntriesByType("resource").map((e) => e.name).find((name) => name.includes("/src/lib/appUpdate.ts"));
+        const { markUpdateReady }: typeof import("../../../../src/lib/appUpdate") = await import(/* @vite-ignore */ url!);
+        markUpdateReady();
+      });
+      const update = page.getByTestId("app-update-notice");
+      await expect(update).toBeInViewport({ ratio: 1 });
+      await clear(page.getByTestId("find-schedule-button"));
+      const box = (await notice(page).boundingBox())!;
+      expect(box.y + box.height).toBeLessThanOrEqual((await update.boundingBox())!.y);
+
+      await page.getByRole("navigation").getByRole("button").nth(2).click();
+      await clear(page.getByRole("button", { name: language === "en" ? "Add staff member" : "הוספת איש צוות" }));
+    });
+  }
+
+  test("a sheet from the bottom opens over the notice", async ({ page, openApp }) => {
+    await openApp({ seed: weekday(), storage: { [DISMISSED]: null } });
+    await expect(notice(page)).toBeVisible();
+    await shift(page, MORNING, "Emma").click();
+    await expect(page.getByTestId("reassign-sheet")).toBeVisible();
+    const covered = await notice(page).evaluate((el) => {
+      const { x, y, width, height } = el.getBoundingClientRect();
+      return !el.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+    });
+    expect(covered).toBe(true);
   });
 });
 
@@ -154,21 +272,33 @@ test.describe("when Google says no", () => {
     await closeSync(page);
     google.expireSession();
     await reassign(page, "Emma", "Olivia");
-    await eventually(dialog(page, "Google Session Expired")).toBeVisible();
-    await answer(page, "Google Session Expired", "Reconnect");
+    await eventually(notice(page)).toContainText("Google Session Expired");
+    await notice(page).getByRole("button", { name: "Reconnect" }).click();
     await eventually.poll(() => google.roster("roster-1").roster.assignments[0][0]).toBe("staff-3");
-    await expect(dialog(page, "Google Session Expired")).toBeHidden();
+    await expect(notice(page)).toHaveCount(0);
   });
 
   test("no Drive permission: says so, and granting it syncs", async ({ page, google, openApp }) => {
     google.grantsDrive = false;
     await openApp({ seed: weekday(), storage: { ...google.signedIn(), [DISMISSED]: null } });
-    await expect(dialog(page, "Drive Permission Not Granted")).toBeVisible();
+    await expect(notice(page)).toContainText("Drive Permission Not Granted");
     google.grantsDrive = true;
     await waitForSignIn(page);
-    await answer(page, "Drive Permission Not Granted", "Grant Drive Permission");
+    await notice(page).getByRole("button", { name: "Grant Drive Permission" }).click();
     await eventually.poll(() => google.fileNames()).toContain("team.json");
-    await expect(dialog(page, "Drive Permission Not Granted")).toBeHidden();
+    await expect(notice(page)).toHaveCount(0);
+  });
+
+  test("the X puts the notice of an expired session away for this visit only", async ({ page, google, openApp, reloadApp }) => {
+    const storage = google.signedIn();
+    google.expireSession();
+    await openApp({ seed: weekday(), storage: { ...storage, [DISMISSED]: null } });
+    await expect(notice(page)).toContainText("Google Session Expired");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await notice(page).getByRole("button", { name: "Close" }).click();
+    await expect(notice(page)).toHaveCount(0);
+    await reloadApp();
+    await expect(notice(page)).toBeVisible();
   });
 });
 

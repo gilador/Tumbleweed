@@ -7,8 +7,6 @@ const tabs = (page: Page) => page.getByRole("navigation").getByRole("button");
 const openMenu = (page: Page) => page.getByRole("button", { name: "User menu" }).click();
 const settingsItem = (page: Page) => page.getByRole("button", { name: "Settings" });
 const settings = (page: Page) => page.getByRole("dialog", { name: "Settings" });
-const debugInfo = (page: Page) => settings(page).getByRole("checkbox", { name: "Share debug info" });
-const debugConfirm = (page: Page) => page.getByRole("dialog", { name: "Share Debug Information?" });
 
 async function openSettings(page: Page) {
   await openMenu(page);
@@ -37,14 +35,18 @@ test("the phone's back button closes the menu, then the settings, without leavin
   await page.goBack();
   await expect(settingsItem(page)).toBeHidden();
   await openSettings(page);
-  await debugInfo(page).click();
-  await expect(debugConfirm(page)).toBeVisible();
-  await page.goBack();
-  await expect(debugConfirm(page)).toBeHidden();
-  await expect(settings(page)).toBeVisible();
   await page.goBack();
   await expect(settings(page)).toBeHidden();
   await expect(tabs(page)).toHaveCount(4);
+});
+
+test("settings: no debug sharing, and without a PostHog key nothing is asked or counted", async ({ page }) => {
+  await expect(page.getByTestId("analytics-prompt")).toHaveCount(0);
+  await openSettings(page);
+  await expect(settings(page)).toContainText("Nothing is counted in this browser");
+  await expect(settings(page).getByText("debug")).toHaveCount(0);
+  await expect(settings(page).getByRole("switch")).toHaveCount(0);
+  await expect(settings(page).getByRole("checkbox")).toHaveCount(0);
 });
 
 test("language: switching to Hebrew turns the page around, survives a reload, and switches back", async ({
@@ -96,39 +98,6 @@ test("theme: System follows the phone's change with the menu closed", async ({ p
   await expect(settingsItem(page)).toBeHidden();
   await page.emulateMedia({ colorScheme: "dark" });
   await expect(html(page)).toHaveClass(/\bdark\b/);
-});
-
-test("debug info: asks first, then stays on after a reload", async ({ page, reloadApp }) => {
-  await openSettings(page);
-  await expect(debugInfo(page)).not.toBeChecked();
-  await debugInfo(page).click();
-  await expect(debugConfirm(page)).toContainText("Session recordings of your screen");
-  await debugConfirm(page).getByRole("button", { name: "Enable" }).click();
-  await expect(debugConfirm(page)).toBeHidden();
-  await expect(debugInfo(page)).toBeChecked();
-  await reloadApp();
-  await openSettings(page);
-  await expect(debugInfo(page)).toBeChecked();
-});
-
-test("debug info: cancelling the question leaves it off", async ({ page }) => {
-  await openSettings(page);
-  await debugInfo(page).click();
-  await debugConfirm(page).getByRole("button", { name: "Cancel" }).click();
-  await expect(debugConfirm(page)).toBeHidden();
-  await expect(debugInfo(page)).not.toBeChecked();
-});
-
-test("debug info: turning it off needs no question, and it stays off", async ({ page, reloadApp }) => {
-  await openSettings(page);
-  await debugInfo(page).click();
-  await debugConfirm(page).getByRole("button", { name: "Enable" }).click();
-  await debugInfo(page).click();
-  await expect(debugInfo(page)).not.toBeChecked();
-  await expect(debugConfirm(page)).toBeHidden();
-  await reloadApp();
-  await openSettings(page);
-  await expect(debugInfo(page)).not.toBeChecked();
 });
 
 for (const { title, hash, text } of [

@@ -77,6 +77,10 @@ export class FakeGoogle {
   /** Drive answers every request with a server error. */
   down = false;
   revoked: string[] = [];
+  /** The name of every file the app wrote content to, in order. */
+  writes: string[] = [];
+  /** Every request to googleapis.com, in order. */
+  requests: string[] = [];
   unexpected: string[] = [];
 
   private tokens = new Map<string, Token>();
@@ -137,6 +141,11 @@ export class FakeGoogle {
     this.write("team.json", JSON.stringify(team));
   }
 
+  /** Another device changes the theme or the language. */
+  editPreferences(change: Record<string, unknown>) {
+    this.write("preferences.json", JSON.stringify({ ...this.preferences(), ...change }));
+  }
+
   /** Another device changes a roster. */
   editRoster(id: string, change: (roster: RosterFile) => void) {
     const roster = this.roster(id);
@@ -167,6 +176,11 @@ export class FakeGoogle {
 
   roster(id: string): RosterFile {
     return JSON.parse(this.file(`roster-${id}.json`).text);
+  }
+
+  /** What preferences.json holds. */
+  preferences(): Record<string, unknown> {
+    return JSON.parse(this.file("preferences.json").text);
   }
 
   staff(): string[] {
@@ -259,6 +273,7 @@ export class FakeGoogle {
     if (url.href === "https://accounts.google.com/gsi/client") {
       return route.fulfill({ contentType: "text/javascript", body: SIGN_IN_SCRIPT });
     }
+    if (url.hostname.endsWith("googleapis.com")) this.requests.push(`${request.method()} ${url.pathname}${url.search}`);
     const token = this.tokens.get(request.headers()["authorization"]?.replace("Bearer ", "") ?? "");
     const isDrive = /^\/(upload\/)?drive\/v3\//.test(url.pathname) && url.hostname === "www.googleapis.com";
     const isSheets = url.hostname === "sheets.googleapis.com";
@@ -293,7 +308,9 @@ export class FakeGoogle {
       if (method === "GET") return { json: { files: this.search(url.searchParams.get("q") ?? "").map(shown) } };
       if (method === "POST" && upload) {
         const [metadata, text] = multipart(request);
-        return { json: shown(this.create({ ...JSON.parse(metadata), text })) };
+        const file = this.create({ ...JSON.parse(metadata), text });
+        this.writes.push(file.name);
+        return { json: shown(file) };
       }
       if (method === "POST") return { json: shown(this.create(request.postDataJSON())) };
     }
@@ -315,6 +332,7 @@ export class FakeGoogle {
       return url.searchParams.get("alt") === "media" ? { text: file.text } : { json: shown(file) };
     }
     if (sub === undefined && method === "PATCH") {
+      if (upload) this.writes.push(file.name);
       Object.assign(file, upload ? { text: request.postData() ?? "" } : request.postDataJSON(), { modifiedTime: this.now() });
       return { json: shown(file) };
     }
@@ -355,7 +373,7 @@ export async function waitForSignIn(page: Page) {
 /** For what a sync brings: it starts 2 seconds after an edit. */
 export const eventually = expect.configure({ timeout: 15_000 });
 
-/** The user comes back to this tab: the app looks for changes on Drive. */
+/** The user comes back to this tab: the app looks for changes on Drive (on the Google server every time, else at most every 30 seconds). */
 export async function returnToTab(page: Page) {
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
 }
