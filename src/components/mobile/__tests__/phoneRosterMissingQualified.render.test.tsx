@@ -2,6 +2,7 @@
 jest.mock("../../../lib/analytics", () => ({ trackEvent: jest.fn() }));
 jest.mock("../../../../assets/tumbleweed.svg", () => "tumbleweed.svg");
 jest.mock("../../../lib/auth", () => ({ useAuth: () => ({ isAuthenticated: false, user: null, signInWithGoogle: jest.fn(), signOut: jest.fn() }) }));
+jest.mock("../../DemoBar", () => ({ DemoBar: () => null }));
 jest.mock("../../SyncStatusIcon", () => ({ SyncStatusIcon: () => null }));
 jest.mock("react-dom", () => ({ ...jest.requireActual("react-dom"), createPortal: () => null }));
 jest.mock("@/components/ui/tooltip", () => {

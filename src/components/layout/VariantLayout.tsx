@@ -10,7 +10,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode, Ref } from "react";
 import { useTranslation } from "react-i18next";
 import { AssistantResizeHandle } from "./AssistantResizeHandle";
-import { readAssistantWidth, writeAssistantWidth } from "./assistantWidth";
+import { ASSISTANT_MIN_WIDTH, readAssistantWidth, writeAssistantWidth } from "./assistantWidth";
 import { StaffRowResizeHandle } from "./StaffRowResizeHandle";
 import { readStaffRowHeight, writeStaffRowHeight } from "./staffRowHeight";
 import { qualificationsPaneFits } from "./qualificationsPane";
@@ -256,8 +256,8 @@ export function VariantLayout({
         style={{
           width:
             assistantWidth === null
-              ? // nothing chosen yet: halfway between the narrowest (300px) and the widest
-                "calc((300px + max(44%, 420px)) / 2)"
+              ? // nothing chosen yet: the narrowest
+                ASSISTANT_MIN_WIDTH
               : `clamp(300px, ${assistantWidth}px, max(44%, 420px))`,
           ...look.assistantStyle,
         }}

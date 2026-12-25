@@ -8,6 +8,7 @@ import { requirementShortfall, shortfallText, type RequirementShortfall } from "
 import { deriveOptimizeStatus, failedRunInputs } from "../service/optimizeStatus";
 import { runFindSchedule } from "../service/findScheduleRun";
 import { waitForPaint } from "../lib/waitForPaint";
+import { trackDemoAction } from "../lib/demoActions";
 
 export function formatOptimizationDuration(ms: number): string {
   const rounded = Math.max(0, ms);
@@ -199,6 +200,7 @@ export function useShiftOptimization(
     // stop pressed while the busy button is first drawn is not lost.
     const stop = new AbortController();
     runStop.current = stop;
+    trackDemoAction("find-schedule");
     setOptimizingRosterId(activeRoster.id);
     try {
       await runFindSchedule({

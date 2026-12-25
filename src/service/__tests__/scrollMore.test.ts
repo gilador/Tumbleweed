@@ -1,4 +1,5 @@
 import {
+  centredScrollTop,
   chevronPointing,
   computeHorizontalScrollMore,
   computeVerticalScrollMore,
@@ -147,5 +148,18 @@ describe("pageDownDelta", () => {
   it("scrolls most of a page, never less than a row-ish step", () => {
     expect(pageDownDelta(400)).toBe(360);
     expect(pageDownDelta(10)).toBe(24);
+  });
+});
+
+describe("centredScrollTop", () => {
+  const row = { scrollTop: 100, clientHeight: 200, scrollerTop: 50, rowTop: 450, rowHeight: 40 };
+
+  it("puts the row in the middle, wherever the scroller is on the page", () => {
+    expect(centredScrollTop(row)).toBe(420);
+    expect(centredScrollTop({ ...row, scrollerTop: 0, rowTop: 400 })).toBe(420);
+  });
+
+  it("stays at the top for a row near the start", () => {
+    expect(centredScrollTop({ ...row, scrollTop: 0, rowTop: 60 })).toBe(0);
   });
 });

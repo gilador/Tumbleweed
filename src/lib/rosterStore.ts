@@ -7,6 +7,8 @@
  * Writes resolve only on transaction `complete` (durable and atomic), never on request success.
  */
 
+import { isDemo } from "./demoMode";
+
 export const ROSTER_DB_NAME = "tumbleweed";
 export const ROSTER_DB_VERSION = 1;
 export const ROSTER_STORE_NAME = "kv";
@@ -23,6 +25,7 @@ export class RosterStoreUnavailableError extends Error {
 let dbPromise: Promise<IDBDatabase> | null = null;
 
 function getIndexedDB(): IDBFactory | undefined {
+  if (isDemo) return undefined;
   try {
     return typeof indexedDB === "undefined" ? undefined : indexedDB;
   } catch {

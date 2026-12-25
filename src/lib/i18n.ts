@@ -30,6 +30,12 @@ function syncLanguageToServer(lng: string) {
   });
 }
 
+/** The landing page passes its language on in the address. It counts only when none is stored; `init` then stores it. */
+function languageFromAddress(): string | null {
+  const lng = new URLSearchParams(window.location.search).get("lang");
+  return lng === "en" || lng === "he" ? lng : null;
+}
+
 i18n
   .use(LanguageDetector)
   .use(initReactI18next)
@@ -39,7 +45,7 @@ i18n
       he: { translation: he },
     },
     fallbackLng: "he",
-    lng: localStorage.getItem("tumbleweed-lang") || "he",
+    lng: localStorage.getItem("tumbleweed-lang") || languageFromAddress() || "he",
     interpolation: {
       escapeValue: false,
     },

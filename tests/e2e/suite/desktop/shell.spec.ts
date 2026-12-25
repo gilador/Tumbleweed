@@ -89,6 +89,10 @@ test("drag the staff line: the staff area grows, and keeps its size after a relo
   await expectSize(staffLine(page), before + 60);
 });
 
+test("a first visit opens the assistant at its smallest size", async ({ page }) => {
+  await expectSize(assistantLine(page), Number(await assistantLine(page).getAttribute("aria-valuemin")));
+});
+
 test("drag the assistant line: the assistant widens, and keeps its size after a reload", async ({ page, reloadApp }) => {
   const before = await sizeOf(assistantLine(page));
   await drag(page, assistantLine(page), -80, 0);

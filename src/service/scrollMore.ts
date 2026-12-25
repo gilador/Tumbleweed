@@ -91,6 +91,20 @@ export function pageDownDelta(clientHeight: number): number {
   return Math.max(24, Math.round(clientHeight * 0.9));
 }
 
+export interface RowInScroller {
+  scrollTop: number;
+  clientHeight: number;
+  /** Top edges in the viewport, as getBoundingClientRect gives them. */
+  scrollerTop: number;
+  rowTop: number;
+  rowHeight: number;
+}
+
+/** The scrollTop that puts a row in the middle of its scroller (the browser clamps it to the ends). */
+export function centredScrollTop(m: RowInScroller): number {
+  return Math.max(0, m.scrollTop + m.rowTop - m.scrollerTop - (m.clientHeight - m.rowHeight) / 2);
+}
+
 /**
  * The mask that fades a horizontal scroller's inline edges that have more content behind them, or
  * "" for none. The inline start is the left edge in LTR and the right edge in RTL.

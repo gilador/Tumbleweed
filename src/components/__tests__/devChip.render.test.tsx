@@ -1,7 +1,14 @@
 jest.mock("react-i18next", () => {
   const en = jest.requireActual("../../locales/en.json");
-  return { useTranslation: () => ({ t: (key: string) => String(en[key] ?? key) }) };
+  return { useTranslation: () => ({ t: (key: string) => String(en[key] ?? en.demo[key.replace("demo.", "")]) }) };
 });
+
+jest.mock("../../lib/demoMode", () => ({
+  get isDemo() {
+    return mockDemo;
+  },
+}));
+let mockDemo = false;
 
 import { renderToStaticMarkup } from "react-dom/server";
 import { DevChip } from "../DevChip";
@@ -10,6 +17,7 @@ import { DevChip } from "../DevChip";
 const build = globalThis as { __DEV_SITE_BUILD__?: boolean };
 afterEach(() => {
   delete build.__DEV_SITE_BUILD__;
+  mockDemo = false;
 });
 
 const icon = <img alt="icon" />;
@@ -25,4 +33,12 @@ it("adds the sticker to the icon in a dev-site build", () => {
 it.each([false, undefined])("is the icon alone otherwise (flag: %p)", (flag) => {
   build.__DEV_SITE_BUILD__ = flag;
   expect(renderToStaticMarkup(<DevChip>{icon}</DevChip>)).toBe(iconMarkup);
+});
+
+it.each([false, true])("says Demo in the demo, on the dev site too (flag: %p)", (flag) => {
+  mockDemo = true;
+  build.__DEV_SITE_BUILD__ = flag;
+  const html = renderToStaticMarkup(<DevChip>{icon}</DevChip>);
+  expect(html).toMatch(/data-testid="demo-chip"[^>]*>Demo</);
+  expect(html).not.toContain("dev-chip");
 });

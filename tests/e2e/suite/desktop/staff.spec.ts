@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "../fixtures";
-import { HEBREW_NAME, seedRoster, solvableRoster } from "../seeds";
+import { HEBREW_NAME, LONG_TEAM, seedRoster, solvableRoster } from "../seeds";
 
 const TEAM = ["Emma", "Liam", "Olivia", HEBREW_NAME];
 
@@ -222,5 +222,61 @@ test.describe("with assignments", () => {
     await page.getByTestId("staff-delete-confirm").click();
     await expectPeople(page, ["Liam", "Olivia", HEBREW_NAME]);
     await expect(page.getByRole("button", { name: "Share Schedule" })).toBeDisabled();
+  });
+});
+
+test.describe("a long team", () => {
+  test.beforeEach(async ({ openApp }) => {
+    await openApp({ seed: solvableRoster({ staff: LONG_TEAM }) });
+  });
+
+  test("add: the list goes to the new person and marks them for a moment", async ({ page }) => {
+    await expect(people(page).last()).not.toBeInViewport();
+    await page.getByTestId("staff-add").click();
+    await expect(person(page, "Member 31")).toHaveAttribute("data-just-added", "true");
+    await expect(person(page, "Member 31")).toBeInViewport();
+    await expect(person(page, "Member 31")).not.toHaveAttribute("data-just-added");
+    await expect(person(page, "Member 31")).toBeInViewport({ ratio: 1 });
+  });
+
+  test("add during a search: the search is cleared and the new person is in view", async ({ page }) => {
+    await page.getByTestId("staff-search-toggle").click();
+    await page.getByTestId("staff-search-input").fill("Alex 05");
+    await expectPeople(page, ["Alex 05"]);
+    await page.getByTestId("staff-add").click();
+    await expect(page.getByTestId("staff-search-input")).toHaveValue("");
+    await expect(people(page)).toHaveCount(31);
+    await expect(person(page, "Member 31")).toBeInViewport({ ratio: 1 });
+  });
+
+  test("back to top sits above the list: on no row, and clear of the more people cue", async ({ page }) => {
+    await people(page).nth(12).scrollIntoViewIfNeeded();
+    const box = async (testId: string) => (await page.getByTestId(testId).boundingBox())!;
+    const [toTop, list, more] = [await box("staff-scroll-top"), await box("staff-section-content"), await box("staff-scroll-more")];
+    expect(toTop.y + toTop.height).toBeLessThanOrEqual(list.y);
+    expect(more.y).toBeGreaterThan(list.y);
+  });
+
+  test("the last person can be renamed", async ({ page }) => {
+    const input = await openRename(page, "Alex 30");
+    await expect(input).toHaveValue("Alex 30");
+  });
+
+  test("back to top: offered only after scrolling, and returns to the first person", async ({ page }) => {
+    const toTop = page.getByRole("button", { name: "Scroll staff list to top" });
+    await expect(people(page).first()).toBeInViewport();
+    await expect(toTop).toBeHidden();
+    await people(page).last().scrollIntoViewIfNeeded();
+    await expect(people(page).first()).not.toBeInViewport();
+    await toTop.click();
+    await expect(people(page).first()).toBeInViewport({ ratio: 1 });
+    await expect(toTop).toBeHidden();
+  });
+
+  test("add: nobody is selected and the roster stays", async ({ page }) => {
+    await page.getByTestId("staff-add").click();
+    await expect(person(page, "Member 31")).toHaveAttribute("data-just-added", "true");
+    await expect(selected(page)).toHaveCount(0);
+    await expect(page.getByTestId("roster-region")).toBeVisible();
   });
 });

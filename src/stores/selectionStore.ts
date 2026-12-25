@@ -35,6 +35,13 @@ export const staffSearchState = atom<string>({
   default: "",
 });
 
+// A person who was just added, by hand or by the assistant: the staff list scrolls to them, marks
+// their row and clears this (hooks/useStaffReveal). On the phone it waits until the Staff tab opens.
+export const revealStaffIdState = atom<string | null>({
+  key: "revealStaffIdState",
+  default: null,
+});
+
 // --- Pure helpers (testable without Recoil) ---
 
 export function inMultiPure(

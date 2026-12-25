@@ -4,6 +4,7 @@ import { useRecoilValue } from "recoil";
 import { shiftState } from "../../stores/shiftStore";
 import { RosterSwitcher } from "../RosterSwitcher";
 import { DevChip } from "../DevChip";
+import { isDemo } from "../../lib/demoMode";
 import { SyncStatusIcon } from "../SyncStatusIcon";
 import { IconUser, IconLogin, IconLogout, IconBrandGithub, IconSettings } from "@tabler/icons-react";
 import { useAuth } from "../../lib/auth";
@@ -48,8 +49,9 @@ export function MobileTopBar() {
         <RosterSwitcher showCount={false} />
       </div>
 
-      <SyncStatusIcon status={recoilState.syncStatus} size={16} />
+      {!isDemo && <SyncStatusIcon status={recoilState.syncStatus} size={16} />}
 
+      {!isDemo && (
       <div className="relative flex-none">
         <button
           onClick={() => setShowUserMenu((v) => !v)}
@@ -129,6 +131,7 @@ export function MobileTopBar() {
           </>
         )}
       </div>
+      )}
 
       {/* Settings Dialog */}
       <Dialog open={isSettingsOpen} onOpenChange={setIsSettingsOpen}>

@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { useRecoilState } from "recoil";
+import { useRecoilState, useRecoilValue } from "recoil";
 import { shiftState, getActiveRosterFromState } from "../../stores/shiftStore";
 import { useShiftManagerInitialization } from "../../hooks/useShiftManagerInitialization";
 import { useShiftOptimization } from "../../hooks/useShiftOptimization";
@@ -10,6 +10,7 @@ import { useAssignmentHandlers } from "../../hooks/useAssignmentHandlers";
 import { useToast } from "../../hooks/useToast";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ToastManager } from "../Toast";
+import { DemoBar } from "../DemoBar";
 import { useAppUpdateNotice } from "../AppUpdateNotice";
 import { MobileTabBar, TabId } from "./MobileTabBar";
 import { MobileTopBar } from "./MobileTopBar";
@@ -26,8 +27,10 @@ import { useQualificationGap } from "../../hooks/useQualificationGap";
 import { progressForRoster } from "../../service/dayMarks";
 import { needsMoreStaffToCover, canCoverRoster, computeOpHours, rosterDays } from "../../service/shiftLevels";
 import { useSetupDone } from "./useSetupDone";
-import { useMultiSelect } from "../../stores/selectionStore";
+import { revealStaffIdState, useMultiSelect } from "../../stores/selectionStore";
 import { trackEvent } from "../../lib/analytics";
+import { scrollRowToCentre } from "../../hooks/useScrollMore";
+import { SCROLL_EPSILON } from "../../service/scrollMore";
 import { useBackToClose } from "../../hooks/useBackToClose";
 
 /**
@@ -129,11 +132,13 @@ export function MobileShell() {
 
   const handleAddPost = useCallback(() => {
     const postName = addPost();
+    if (postName === null) return;
     showSuccess(t("postWasAdded", { name: postName }), 3000, postName);
   }, [addPost, showSuccess, t]);
 
   const handleAddUser = useCallback(() => {
     const userName = addUser();
+    if (userName === null) return;
     showSuccess(t("userWasAddedToStaff", { name: userName }), 3000, userName);
   }, [addUser, showSuccess, t]);
 
@@ -157,17 +162,34 @@ export function MobileShell() {
 
   const staffListRef = useRef<HTMLDivElement | null>(null);
   const staffScrollTopRef = useRef(0);
+  const [staffScrolled, setStaffScrolled] = useState(false);
+  const revealStaffId = useRecoilValue(revealStaffIdState);
+  // Read by the restore below, which must not run again when the reveal is done.
+  const revealPendingRef = useRef(false);
+  revealPendingRef.current =
+    revealStaffId !== null && (recoilState.userShiftData || []).some((u) => u.user.id === revealStaffId);
+
+  const scrollStaffToTop = () => staffListRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+  const centreStaffRow = (userId: string) =>
+    scrollRowToCentre(staffListRef.current, `[data-staff-row-id="${CSS.escape(userId)}"]`);
 
   // Restore staff-list scroll on round-trip back from drill-down. Chromium
   // auto-scrolls a focused descendant into view when its ancestor toggles
   // display:none → block, which clobbers native scrollTop preservation. The
   // ref is updated by the staff list's onScroll listener; the rAF re-applies
-  // the saved value after the browser's auto-scroll has run.
+  // the saved value after the browser's auto-scroll has run. Not while StaffTab is about to go to a
+  // person who was just added: the list then keeps the position that gives.
   useEffect(() => {
     if (route.screen === "staff" && staffListRef.current) {
       const el = staffListRef.current;
+      if (revealPendingRef.current) {
+        staffScrollTopRef.current = el.scrollTop;
+        setStaffScrolled(el.scrollTop > SCROLL_EPSILON);
+        return;
+      }
       const target = staffScrollTopRef.current;
       el.scrollTop = target;
+      setStaffScrolled(el.scrollTop > SCROLL_EPSILON);
       const raf = requestAnimationFrame(() => {
         el.scrollTop = target;
       });
@@ -254,6 +276,7 @@ export function MobileShell() {
   return (
     <TooltipProvider delayDuration={0}>
     <div className="flex flex-col bg-background" style={{ height: "100dvh" }}>
+      <DemoBar />
       {/* Persistent top bar -- on the four tabs, not on the staff drill-down (it has its own header) */}
       {route.screen !== "staff-availability" && <MobileTopBar />}
 
@@ -285,6 +308,7 @@ export function MobileShell() {
             onScroll={(e) => {
               if (route.screen === "staff") {
                 staffScrollTopRef.current = e.currentTarget.scrollTop;
+                setStaffScrolled(e.currentTarget.scrollTop > SCROLL_EPSILON);
               }
             }}
           >
@@ -300,6 +324,9 @@ export function MobileShell() {
                 removeUsers((recoilState.userShiftData || []).map((u) => u.user.id));
                 exitMulti();
               }}
+              scrolled={staffScrolled}
+              onScrollToTop={scrollStaffToTop}
+              onCentreUser={centreStaffRow}
             />
             </div>
           </div>

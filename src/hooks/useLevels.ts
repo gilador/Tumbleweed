@@ -2,6 +2,7 @@ import { useMemo, useCallback, useEffect } from "react";
 import { useRecoilState } from "recoil";
 import { shiftState, getActiveRosterFromState, updateActiveRoster } from "../stores/shiftStore";
 import { computeLevels, computeOpHours, rosterDays, ShiftLevel } from "../service/shiftLevels";
+import { recutAvailability } from "../service/shiftLayout";
 import { generateDynamicHours } from "../service/shiftManagerUtils";
 import { getShiftsPerDay } from "../service/weeklyScheduleUtils";
 
@@ -165,12 +166,7 @@ export function useLevels(): UseLevelsResult {
       if (activeRosterId !== rosterId || (rosterHasAssignments(roster.assignments) && !rosterHasAssignments(activeRoster.assignments))) return prev;
 
       const updatedUserShiftData = (prev.userShiftData || []).map((userData) => {
-        const updatedConstraints = (roster.posts || []).map((post) => {
-          return newHours.map((hour, hourIndex) => {
-            const existingConstraint = userData.constraints?.[roster.posts?.indexOf(post) || 0]?.[hourIndex];
-            return existingConstraint || { postID: post.id, hourID: hour.id, availability: true };
-          });
-        });
+        const updatedConstraints = recutAvailability(userData.constraints, roster, newHours, endTime);
         return {
           ...userData,
           constraints: updatedConstraints,

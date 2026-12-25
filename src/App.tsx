@@ -20,6 +20,9 @@ import { useFollowSystemTheme } from "./hooks/useTheme";
 import { DriveConflictDialog } from "./components/DriveConflictDialog";
 import { LocalLoadNotice } from "./components/LocalLoadNotice";
 import { NewerDataScreen } from "./components/NewerDataScreen";
+import { DemoBar } from "./components/DemoBar";
+import { DemoFullAppDialog } from "./components/DemoFullAppDialog";
+import { isDemo } from "./lib/demoMode";
 import { ManageQualificationsDialogHost } from "./components/qualifications/ManageQualificationsDialog";
 import { DriveFileSyncContext } from "./lib/driveSyncContext";
 import { AuthProvider, useAuth, isGoogleAuthAvailable } from "./lib/auth";
@@ -230,6 +233,7 @@ function AppContent() {
       />
       <DriveConflictDialog conflicts={conflicts} onResolve={resolveConflict} />
       <ManageQualificationsDialogHost />
+      <DemoFullAppDialog />
       <LocalLoadNotice />
       <NewerDataScreen />
       <DriveConnectPrompt
@@ -241,7 +245,7 @@ function AppContent() {
     </>
   );
 
-  const footer = <AppFooter fullWidth={fullWidth} />;
+  const footer = !isDemo && <AppFooter fullWidth={fullWidth} />;
 
   if (isMobile) {
     return (
@@ -265,8 +269,9 @@ function AppContent() {
     <DriveFileSyncContext.Provider value={fileSync}>
     <TriggerSyncContext.Provider value={triggerSync}>
     <ShowDrivePromptContext.Provider value={showDrivePrompt}>
-      <div className={`bg-background flex flex-col h-screen ${isShort ? "pb-2" : "pb-1"}`}>
+      <div className={`bg-background flex flex-col h-screen ${isShort ? "pb-2" : isDemo ? "pb-4" : "pb-1"}`}>
         {isSyncing && <SyncOverlay />}
+        <DemoBar />
         <div className={`${isShort ? "h-2" : fullWidth ? "h-6" : "container h-4"} flex`}></div>
         <main className={`${isShort ? "px-3 min-h-0" : fullWidth ? "px-6 min-h-0" : "container"} flex-1 overflow-hidden`}>
           <ShiftManager />

@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { fakeModel, heldDownload, sendCommand, turnOnDataSaver } from "../assistant";
 import { expect, test } from "../fixtures";
-import { solvableRoster } from "../seeds";
+import { LONG_TEAM, solvableRoster } from "../seeds";
 
 const panel = (page: Page) => page.getByTestId("chat-panel");
 const input = (page: Page) => page.getByTestId("chat-input");
@@ -263,4 +263,13 @@ test("in Hebrew the replies are in Hebrew, right to left", async ({ page, openAp
   await expect(card(page)).toHaveAttribute("dir", "rtl");
   await page.getByTestId("chat-yes").click();
   await expect(cell(page, KITCHEN, MORNING)).toContainText("Emma");
+});
+
+test("a person the assistant adds to a long team is in view in the staff list", async ({ page, openApp }) => {
+  await fakeModel(page);
+  await openApp({ seed: solvableRoster({ staff: LONG_TEAM }) });
+  await sendCommand(page, "add zoe");
+  await page.getByTestId("chat-yes").click();
+  await expect(people(page)).toHaveCount(31);
+  await expect(people(page).filter({ hasText: "Zoe" })).toBeInViewport({ ratio: 1 });
 });

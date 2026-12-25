@@ -14,6 +14,8 @@ import { buildModelTooltip, modelRelease, tooltipText } from "./model/modelInfoL
 import { useFreeTextMode, type FreeTextMode } from "./model/useFreeTextMode";
 import { getLastParse, subscribeLastParse } from "./model/parseDebug";
 import { coiBuild } from "@/coi/coiBuild";
+import { openDemoMessage } from "@/lib/demoActions";
+import { isDemo } from "@/lib/demoMode";
 
 function MessageView({
   message,
@@ -392,7 +394,7 @@ export default function ChatPanel({
   // the model path's texts follow the app's language
   const language = languageOf(i18n.language);
   const T = stringsFor(language);
-  const free = useFreeTextMode(drawer ? undefined : "model");
+  const free = useFreeTextMode(isDemo ? "rules" : drawer ? undefined : "model");
   const model = free.mode === "model";
   const { messages, send, choose, decide, busy } = useChatSession(model ? free.engine : null, language);
   const [text, setText] = useState("");
@@ -403,11 +405,17 @@ export default function ChatPanel({
   const canSend = text.trim() !== "" && !busy && !(model && !free.engine) && !modelLoading && free.status.phase !== "needsDownload";
 
   useEffect(() => {
+    // the demo has no messages, and in the landing page's window scrollIntoView would scroll that page too
+    if (isDemo) return;
     endRef.current?.scrollIntoView?.({ block: "end" });
   }, [messages]);
 
   const submit = () => {
     if (!canSend) return;
+    if (isDemo) {
+      openDemoMessage("assistant");
+      return;
+    }
     send(text);
     setText("");
   };

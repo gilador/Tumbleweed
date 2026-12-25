@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { isFramed } from "../lib/demoMode";
 
 /**
  * Lets the phone's back button (Android back, the browser back gesture) close the top overlay instead of
@@ -14,7 +15,8 @@ import { useEffect, useRef } from "react";
  * repeated opening and closing leaves no stray entries. Opening an overlay while a programmatic traversal is
  * still on its way waits for it (a pushState issued before the traversal lands would be undone by it).
  *
- * Without a window (server-side or unit-test rendering) the hook does nothing.
+ * Without a window (server-side or unit-test rendering) the hook does nothing. Nor inside a frame, whose
+ * history entries are the hosting page's: its Back button must not walk through the app's overlays.
  */
 
 export const BACK_TO_CLOSE_KEY = "__backToClose";
@@ -174,6 +176,7 @@ export function createBackStack(
 let sharedStack: BackStack | null = null;
 
 function getSharedStack(): BackStack | null {
+  if (isFramed) return null;
   if (typeof window === "undefined" || typeof window.history?.pushState !== "function") return null;
   if (sharedStack === null) sharedStack = createBackStack(window as unknown as WindowLike);
   return sharedStack;

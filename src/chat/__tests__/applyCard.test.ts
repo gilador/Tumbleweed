@@ -156,6 +156,20 @@ describe("applyCard", () => {
     expect(active(next).assignments[1][0]).toBe("u_eve");
   });
 
+  it("a person off from 22:00 and then 4-hour shifts: the night stays blocked, not the afternoon", () => {
+    const day = seedState24();
+    const rosterId = day.activeRosterId;
+    const card = cardOf(day, [
+      row(active(day).posts.map((post) => ({ kind: "set_availability", rosterId, userId: "u_eve", postId: post.id, hourId: hourId(day, 2), available: false }))),
+      row([{ kind: "set_shift_layout", rosterId, startTime: "06:00", endTime: "06:00", shifts: 6 }]),
+    ]);
+    const next = applyCard(day, card);
+    expect(active(next).hours.map((h) => h.value)).toEqual(["06:00", "10:00", "14:00", "18:00", "22:00", "02:00"]);
+    for (const grid of [user(next, "u_eve").constraints, user(next, "u_eve").constraintsByRoster![rosterId]]) {
+      expect(grid.map((r) => r.map((c) => c.availability))).toEqual(active(next).posts.map(() => [true, true, true, true, false, false]));
+    }
+  });
+
   it("rejects a stale card and leaves the state untouched", () => {
     const card = cardWith(state, [setCell(state, "post_gate", 0, "u_noa")]);
     const edited = applyChanges(state, [setCell(state, "post_tower", 0, "u_eve")]);

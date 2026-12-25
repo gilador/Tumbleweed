@@ -1,8 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useRecoilValue } from "recoil";
 import { UserShiftData } from "../../models";
-import { IconPlus, IconChevronRight, IconCheck, IconX, IconTrash, IconDotsVertical, IconSearch } from "@tabler/icons-react";
-import { useMultiSelect } from "../../stores/selectionStore";
+import { IconArrowUp, IconPlus, IconChevronRight, IconCheck, IconX, IconTrash, IconDotsVertical, IconSearch } from "@tabler/icons-react";
+import { revealStaffIdState, useMultiSelect } from "../../stores/selectionStore";
+import { useStaffReveal } from "../../hooks/useStaffReveal";
 import { useLongPress } from "../../hooks/useLongPress";
 import { trackEvent } from "../../lib/analytics";
 import { filterStaffBySearch } from "../../service/staffSearch";
@@ -28,6 +30,11 @@ interface StaffTabProps {
   onUpdateUserName: (userId: string, newName: string) => void;
   /** Removes every staff member; the trash button (only with staff) asks first. */
   onClearAll?: () => void;
+  /** The list's scroller belongs to MobileShell: whether it is away from the top, and moving it. */
+  scrolled: boolean;
+  onScrollToTop: () => void;
+  /** False when their row is not on screen (yet). */
+  onCentreUser: (userId: string) => boolean;
 }
 
 export function StaffTab({
@@ -37,6 +44,9 @@ export function StaffTab({
   onAddUser,
   onUpdateUserName,
   onClearAll,
+  scrolled,
+  onScrollToTop,
+  onCentreUser,
 }: StaffTabProps) {
   const { t } = useTranslation();
   const [editingUserId, setEditingUserId] = useState<string | null>(null);
@@ -59,6 +69,16 @@ export function StaffTab({
     staffSort
   ).map((r) => r.data);
   const visibleStaff = filterStaffBySearch(sortedStaff, search, (u) => u.user.name);
+  const justAddedId = useStaffReveal(onCentreUser);
+  // A person just added whom the search hides: clear it, then the list can go to them.
+  const revealStaffId = useRecoilValue(revealStaffIdState);
+  const revealIsHidden =
+    revealStaffId !== null &&
+    !visibleStaff.some((u) => u.user.id === revealStaffId) &&
+    userShiftData.some((u) => u.user.id === revealStaffId);
+  useEffect(() => {
+    if (revealIsHidden) setSearch("");
+  }, [revealIsHidden]);
   const {
     inMulti,
     isMultiChecked,
@@ -99,7 +119,7 @@ export function StaffTab({
   };
 
   return (
-    <div className="px-4 py-4 space-y-4">
+    <div className="px-4 py-4 pb-24 space-y-4">
       {/* Header */}
       <div className="flex items-center justify-between min-h-[44px]">
         <div className="flex items-center gap-2">
@@ -185,15 +205,17 @@ export function StaffTab({
             const assignmentCount = getAssignmentCount(userData.user.id);
             const isEditing = editingUserId === userData.user.id;
             const isChecked = isMultiChecked(userData.user.id, "staff");
+            const isJustAdded = justAddedId === userData.user.id;
             const containerCls = [
               "flex items-center min-h-[52px] rounded-lg border no-touch-callout select-none",
-              isChecked ? "bg-primary/10 border-primary" : "border-border",
+              isChecked || isJustAdded ? "bg-primary/10 border-primary" : "border-border",
             ].join(" ");
 
             return (
               <div
                 key={userData.user.id}
                 data-staff-row-id={userData.user.id}
+                data-just-added={isJustAdded ? "true" : undefined}
                 className={containerCls}
                 onPointerDown={isEditing ? undefined : longPress.onPointerDown}
                 onPointerMove={isEditing ? undefined : longPress.onPointerMove}
@@ -336,6 +358,23 @@ export function StaffTab({
         <p data-testid="staff-edit-hint" className="px-1 pt-2 text-xs text-muted-foreground">
           {t("staffLongPressHint")}
         </p>
+      )}
+
+      {/* Back to top: centred over the add button, 12px above it */}
+      {scrolled && (
+        <button
+          type="button"
+          data-testid="staff-scroll-top"
+          aria-label={t("scrollStaffListToTop")}
+          title={t("scrollStaffListToTop")}
+          onClick={() => {
+            trackEvent("staff-scroll-top", { surface: "mobile" });
+            onScrollToTop();
+          }}
+          className="fixed bottom-[calc(188px+env(safe-area-inset-bottom,0px))] end-[22px] w-11 h-11 flex items-center justify-center rounded-full border border-border bg-background/95 text-foreground shadow-sm hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring z-10"
+        >
+          <IconArrowUp size={20} aria-hidden="true" />
+        </button>
       )}
 
       {/* Add soldier FAB */}

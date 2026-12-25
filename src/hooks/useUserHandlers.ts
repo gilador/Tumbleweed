@@ -1,20 +1,24 @@
 import { useTranslation } from "react-i18next";
-import { useRecoilState } from "recoil";
+import { useRecoilState, useSetRecoilState } from "recoil";
 import { shiftState, getActiveRosterFromState } from "../stores/shiftStore";
-import { selectedStaffIdState } from "../stores/selectionStore";
+import { revealStaffIdState, selectedStaffIdState } from "../stores/selectionStore";
 import { UserShiftData, Constraint } from "../models";
 import { defaultHours } from "../constants/shiftManagerConstants";
 import { getDefaultConstraints } from "../service/shiftManagerUtils";
 import { trackEvent } from "../lib/analytics";
+import { demoLimitReached, limitDemoName, trackDemoAction } from "../lib/demoActions";
 import { removeStaffFromState } from "../service/removeStaff";
 
 export function useUserHandlers() {
   const { t } = useTranslation();
   const [recoilState, setRecoilState] = useRecoilState(shiftState);
   const [selectedUserId, setSelectedUserId] = useRecoilState(selectedStaffIdState);
+  const setRevealStaffId = useSetRecoilState(revealStaffIdState);
 
-  const addUser = () => {
+  /** Returns the new person's name (null at the demo's limit). */
+  const addUser = (): string | null => {
     const currentUserCount = recoilState.userShiftData?.length || 0;
+    if (demoLimitReached("people", currentUserCount)) return null;
     const userName = t("defaultMember", { n: currentUserCount + 1 });
 
     // Build constraintsByRoster for ALL rosters
@@ -43,7 +47,9 @@ export function useUserHandlers() {
       ...prev,
       userShiftData: [newUser, ...(prev.userShiftData || [])],
     }));
+    setRevealStaffId(newUser.user.id);
 
+    trackDemoAction("add-person");
     return userName; // Return the user name for toast notification
   };
 
@@ -51,6 +57,7 @@ export function useUserHandlers() {
     userId: string,
     newConstraints: Constraint[][]
   ) => {
+    trackDemoAction("edit-availability");
     // Print only the user availability object
     console.log(JSON.stringify(newConstraints, null, 2));
 
@@ -71,7 +78,8 @@ export function useUserHandlers() {
     }));
   };
 
-  const updateUserName = (userId: string, newName: string) => {
+  const updateUserName = (userId: string, typedName: string) => {
+    const newName = limitDemoName(typedName);
     console.log("1 - newName: ", newName);
     setRecoilState((prev) => ({
       ...prev,
@@ -100,6 +108,7 @@ export function useUserHandlers() {
   };
 
   const resetAvailabilityForUsers = (userIds: string[]) => {
+    trackDemoAction("edit-availability");
     setRecoilState((prev) => {
       const idSet = new Set(userIds);
       const activeRoster = getActiveRosterFromState(prev);

@@ -1,6 +1,13 @@
 /** The hook the qualification screens read and write through, over a real Recoil store. */
 jest.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 jest.mock("../../lib/analytics", () => ({ trackEvent: jest.fn() }));
+let mockDemo = false;
+jest.mock("../../lib/demoMode", () => ({
+  ...jest.requireActual("../../lib/demoMode"),
+  get isDemo() {
+    return mockDemo;
+  },
+}));
 
 import { renderToStaticMarkup } from "react-dom/server";
 import { trackEvent } from "../../lib/analytics";
@@ -86,6 +93,19 @@ describe("changing", () => {
     expect(hook.add(" ")).toEqual({ id: null, error: "empty" });
     expect(hook.add("א".repeat(25))).toEqual({ id: null, error: "tooLong" });
     expect(state()).toBe(before);
+  });
+
+  it("add stops at the demo's five, with no name error", () => {
+    mockDemo = true;
+    try {
+      const { hook, state } = open();
+      expect(hook.add("מלצר").error).toBeNull();
+      expect(hook.add("נהג")).toEqual({ id: null, error: "duplicate" });
+      expect(hook.add("טבח")).toEqual({ id: null, error: null });
+      expect(state().qualifications).toHaveLength(5);
+    } finally {
+      mockDemo = false;
+    }
   });
 
   it("rename says what is wrong, or null", () => {

@@ -11,6 +11,8 @@ export interface OpenAppOptions {
   language?: "en" | "he";
   /** More localStorage entries; null leaves a default entry (language, Drive prompt) unset. */
   storage?: Record<string, string | null>;
+  /** The address to open, with its query. Default "/" (the app). */
+  path?: string;
   /** false: do not wait for the layout (a test of a screen shown instead of it). */
   waitForShell?: boolean;
 }
@@ -40,6 +42,8 @@ const SHELLS: Record<string, (page: Page) => Locator> = {
   "suite-phone-google": (page) => page.getByRole("navigation", { includeHidden: true }),
   "suite-desktop-dev-site": desktopShell,
   "suite-phone-dev-site": (page) => page.getByRole("navigation"),
+  "suite-desktop-safari-demo": desktopShell,
+  "suite-phone-safari-demo": (page) => page.getByRole("navigation"),
   "suite-short": (page) => page.locator('[data-layout="a"][data-compact="true"]'),
 };
 
@@ -118,7 +122,7 @@ export const test = base.extend<SuiteFixtures & SuiteOptions>({
   },
 
   openApp: async ({ page, context }, use, testInfo) => {
-    await use(async ({ seed, language = "en", storage = {}, waitForShell = true } = {}) => {
+    await use(async ({ seed, language = "en", storage = {}, path = "/", waitForShell = true } = {}) => {
       const entries: Record<string, string | null> = {
         "tumbleweed-lang": language,
         "tumbleweed-drive-connect-dismissed": "true",
@@ -134,7 +138,7 @@ export const test = base.extend<SuiteFixtures & SuiteOptions>({
         },
         { entries, seededKey: SEEDED_KEY }
       );
-      await page.goto("/");
+      await page.goto(path);
       if (!waitForShell) return;
       await expect(SHELLS[testInfo.project.name](page)).toBeVisible();
       await waitUntilLoaded(page);

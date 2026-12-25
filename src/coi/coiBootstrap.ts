@@ -40,9 +40,12 @@ export interface CoiEnv {
 }
 
 function browserEnv(): CoiEnv {
+  // The demo (src/lib/demoMode.ts) leaves the real storage alone. Without storage there is no reload either,
+  // which would drop the visitor's edits; the demo has no model that needs the isolation.
+  const demo = window.self !== window.top || new URLSearchParams(location.search).get("demo") === "1";
   let storage: StorageLike | undefined;
   try {
-    storage = window.sessionStorage;
+    storage = demo ? undefined : window.sessionStorage;
   } catch {
     storage = undefined;
   }

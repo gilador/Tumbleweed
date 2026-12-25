@@ -31,7 +31,7 @@ describe("staff selection look (source)", () => {
   });
 
   it("WorkerList uses staff-select-row for view-selected rows", () => {
-    expect(workerList).toContain('isViewSelected ? "staff-select-row" : "bg-background border-border"');
+    expect(workerList).toContain('isViewSelected || isJustAdded ? "staff-select-row" : "bg-background border-border"');
     expect(workerList).not.toContain("bg-primary/10 border-primary");
   });
 

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
+  centredScrollTop,
   computeHorizontalScrollMore,
   computeVerticalScrollMore,
   horizontalStep,
@@ -30,6 +31,7 @@ export interface ScrollMoreOptions {
 export interface ScrollMoreState extends VerticalScrollMore, HorizontalScrollMore {
   /** Scrolls one page down. */
   pageDown: () => void;
+  scrollToTop: () => void;
   /** Scrolls most of a view toward the inline start or end (RTL-aware). */
   scrollToward: (side: "start" | "end") => void;
 }
@@ -50,6 +52,26 @@ function same(a: VerticalScrollMore & HorizontalScrollMore, b: VerticalScrollMor
     a.canScrollStart === b.canScrollStart &&
     a.canScrollEnd === b.canScrollEnd
   );
+}
+
+/**
+ * Smoothly centres a row in its scroller. Not `scrollIntoView`: that also scrolls everything around
+ * the scroller, up to the page an iframe of the app sits in. False when there is no such row, or the
+ * scroller is hidden.
+ */
+export function scrollRowToCentre(scroller: HTMLElement | null, rowSelector: string): boolean {
+  const row = scroller?.querySelector(rowSelector);
+  if (!scroller || !row || scroller.clientHeight === 0) return false;
+  const rowRect = row.getBoundingClientRect();
+  const top = centredScrollTop({
+    scrollTop: scroller.scrollTop,
+    clientHeight: scroller.clientHeight,
+    scrollerTop: scroller.getBoundingClientRect().top,
+    rowTop: rowRect.top,
+    rowHeight: rowRect.height,
+  });
+  scroller.scrollTo({ top, behavior: "smooth" });
+  return true;
 }
 
 /**
@@ -149,6 +171,10 @@ export function useScrollMore({
     el.scrollBy({ top: pageDownDelta(el.clientHeight), behavior: "smooth" });
   }, [el]);
 
+  const scrollToTop = useCallback(() => {
+    el?.scrollTo({ top: 0, behavior: "smooth" });
+  }, [el]);
+
   const scrollToward = useCallback(
     (side: "start" | "end") => {
       if (!el) return;
@@ -158,5 +184,5 @@ export function useScrollMore({
     [el]
   );
 
-  return { ...state, pageDown, scrollToward };
+  return { ...state, pageDown, scrollToTop, scrollToward };
 }

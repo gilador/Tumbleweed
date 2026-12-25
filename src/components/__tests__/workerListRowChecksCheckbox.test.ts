@@ -46,7 +46,7 @@ describe("WorkerList row body click toggles the checkbox", () => {
   it("view-selected rows get the staff-selection look; others keep the plain one", () => {
     expect(SOURCE).toMatch(/const isViewSelected = viewSelect && isChecked;/);
     expect(rowOpenMatch![0]).toMatch(
-      /isViewSelected \? "staff-select-row" : "bg-background border-border"/
+      /isViewSelected \|\| isJustAdded \? "staff-select-row" : "bg-background border-border"/
     );
   });
 

@@ -6,6 +6,7 @@ import { useMultiSelect } from "../stores/selectionStore";
 import { UniqueString } from "../models/index";
 import { insertPost, removePosts } from "../service/postRows";
 import { trackEvent } from "../lib/analytics";
+import { demoLimitReached, limitDemoName, trackDemoAction } from "../lib/demoActions";
 
 export function usePostHandlers() {
   const { t } = useTranslation();
@@ -29,10 +30,12 @@ export function usePostHandlers() {
       ? Array.from(multiSelected)
       : [];
 
-  const addPost = () => {
+  /** Returns the new post's name (null at the demo's limit). */
+  const addPost = (): string | null => {
     const activeRoster = getActiveRosterFromState(recoilState);
+    if (demoLimitReached("posts", activeRoster.posts?.length || 0)) return null;
     const postName =
-      newPostName.trim() || t("defaultPost", { n: (activeRoster.posts?.length || 0) + 1 });
+      limitDemoName(newPostName.trim()) || t("defaultPost", { n: (activeRoster.posts?.length || 0) + 1 });
 
     const newPostData: UniqueString = {
       id: `post-${Date.now()}`,
@@ -48,10 +51,12 @@ export function usePostHandlers() {
     trackEvent("post-add", {
       totalAfter: (activeRoster.posts?.length || 0) + 1,
     });
+    trackDemoAction("add-post");
     return postName; // Return the post name for toast notification
   };
 
-  const handlePostEdit = (postId: string, newName: string) => {
+  const handlePostEdit = (postId: string, typedName: string) => {
+    const newName = limitDemoName(typedName);
     const activeRoster = getActiveRosterFromState(recoilState);
     const prevPost = (activeRoster.posts || []).find((p) => p.id === postId);
     if (prevPost && prevPost.value !== newName) {
@@ -69,13 +74,14 @@ export function usePostHandlers() {
 
   const savePostEdit = () => {
     if (!editingPostId || !editingPostName.trim()) return;
+    const newName = limitDemoName(editingPostName.trim());
 
     setRecoilState((prev) =>
       updateActiveRoster(prev, (r) => ({
         ...r,
         posts: (r.posts || []).map((post) =>
           post.id === editingPostId
-            ? { ...post, value: editingPostName.trim() }
+            ? { ...post, value: newName }
             : post
         ),
       }))

@@ -10,11 +10,6 @@ export function maxAssistantWidth(rowWidth: number): number {
   return Math.max(rowWidth * ASSISTANT_MAX_FRACTION, ASSISTANT_MAX_FLOOR);
 }
 
-/** The width when the user has chosen none: halfway between the narrowest and the widest. */
-export function defaultAssistantWidth(rowWidth: number): number {
-  return (ASSISTANT_MIN_WIDTH + maxAssistantWidth(rowWidth)) / 2;
-}
-
 export function clampAssistantWidth(px: number, rowWidth: number): number {
   return Math.min(Math.max(px, ASSISTANT_MIN_WIDTH), maxAssistantWidth(rowWidth));
 }

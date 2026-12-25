@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Page } from "@playwright/test";
+import { siteDemo, storedData } from "../demo";
 import { expect, test } from "../fixtures";
 
 const DIST = join(dirname(fileURLToPath(import.meta.url)), "../../../../dist");
@@ -15,7 +16,7 @@ test.beforeEach(async ({ context }) => {
   await context.route(/fonts\.(googleapis|gstatic)\.com/, (route) => route.abort());
 });
 
-test("the build has the landing page at the root, the app under /app/ and the domain file", () => {
+test("the build has the landing page at the root, the app under /app/, its page again under /demo/ and the domain file", () => {
   const landing = read("index.html");
   expect(landing).toContain('data-i18n="hero_title"');
   expect(landing).toContain('href="/app/"');
@@ -30,6 +31,8 @@ test("the build has the landing page at the root, the app under /app/ and the do
     expect(existsSync(join(DIST, asset)), asset).toBe(true);
   }
 
+  expect(read("demo/index.html")).toBe(app);
+
   expect(read("CNAME").trim()).toBe("tumbleweed.gor84.com");
   expect(existsSync(join(DIST, "app/CNAME"))).toBe(false);
 });
@@ -39,8 +42,8 @@ test("every picture of the landing page is in the build, in both languages", () 
   const pictures = new Set([...landing.matchAll(/data-file="([^"]+)"/g)].map((m) => m[1]));
   expect(pictures.size).toBeGreaterThan(0);
   const files = [...pictures].flatMap((name) => [`shots/${name}`, `shots/he/${name}`]);
-  const direct = [...landing.matchAll(/(?:src|href)="(shots\/[^"]+|\/app\/[^"]+)"/g)].map((m) => m[1]);
-  expect([...files, ...direct].filter((file) => !existsSync(join(DIST, file)))).toEqual([]);
+  const direct = [...landing.matchAll(/(?:src|href)="(shots\/[^"]+|\/(?:app|demo)\/[^"]+)"/g)].map((m) => m[1]);
+  expect([...files, ...direct].filter((file) => !existsSync(join(DIST, file.split("?")[0])))).toEqual([]);
 });
 
 test("the app's service worker is limited to /app/ and does not store the landing page", () => {
@@ -53,14 +56,14 @@ test("the app's service worker is limited to /app/ and does not store the landin
   expect(worker).not.toContain("../");
 });
 
-test("Open the app leads from the landing page to the working app", async ({ page }) => {
+test("Go to the app leads from the landing page to the working app", async ({ page }) => {
   await page.goto("/");
   await expect(headline(page)).toHaveText("Stop losing hours to the weekly roster Just say what you need");
 
   const opened = page.waitForEvent("popup");
-  await page.getByRole("link", { name: "Open the app", exact: true }).click();
+  await page.getByRole("link", { name: "Go to the app", exact: true }).first().click();
   const app = await opened;
-  await expect(app).toHaveURL(/\/app\/$/);
+  await expect(app).toHaveURL(/\/app\/\?lang=en$/);
   await expect(app.locator('[data-layout="c"]')).toBeVisible();
   await expect(app.getByTestId("staff-member").first()).toBeVisible();
 
@@ -69,6 +72,15 @@ test("Open the app leads from the landing page to the working app", async ({ pag
   await page.reload();
   await expect(headline(page)).toBeVisible();
   expect(await page.evaluate(() => navigator.serviceWorker.controller)).toBeNull();
+});
+
+test("a visit to the demo only registers no service worker and stores nothing", async ({ page }) => {
+  await page.goto(siteDemo("en"));
+  await expect(page.getByRole("tab", { name: "Corner Bistro" })).toBeVisible();
+  await page.getByTestId("find-schedule-button").click();
+  await expect(page.getByTestId("find-schedule-button")).toHaveText("Schedule is optimal", { timeout: 30_000 });
+  expect(await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length)).toBe(0);
+  expect(await storedData(page)).toEqual({ databases: {}, local: {} });
 });
 
 test("Hebrew shows the Hebrew pictures", async ({ page }) => {

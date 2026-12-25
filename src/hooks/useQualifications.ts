@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useRecoilState, useRecoilValue } from "recoil";
 import type { PostRequirement, Qualification, RequirementLevel } from "../models";
 import { trackEvent } from "../lib/analytics";
+import { demoLimitReached, trackDemoAction } from "../lib/demoActions";
 import { shiftState, type PersistedShiftData } from "../stores/shiftStore";
 import { teamQualificationsSelector } from "../stores/assignmentConflictsStore";
 import {
@@ -22,7 +23,8 @@ export interface QualificationUsage {
   preferredBy: number;
 }
 
-export type AddQualificationResult = { id: string; error: null } | { id: null; error: QualificationNameError };
+/** No id and no error: the name is fine, but the demo holds no more. */
+export type AddQualificationResult = { id: string; error: null } | { id: null; error: QualificationNameError | null };
 
 export function qualificationUsage(
   state: Pick<PersistedShiftData, "userShiftData" | "rosters">,
@@ -98,6 +100,10 @@ export function useQualifications() {
       // Recoil runs the updater at once, so the outcome is known when setState returns.
       setState((prev) => {
         const next = addQualification(prev, name);
+        if (next.id !== null && demoLimitReached("qualifications", prev.qualifications?.length ?? 0)) {
+          result = { id: null, error: null };
+          return prev;
+        }
         result =
           next.id !== null
             ? { id: next.id, error: null }
@@ -105,7 +111,10 @@ export function useQualifications() {
         totalAfter = next.state.qualifications?.length ?? 0;
         return next.state;
       });
-      if (result.id !== null) trackEvent("qualification-add", { totalAfter });
+      if (result.id !== null) {
+        trackEvent("qualification-add", { totalAfter });
+        trackDemoAction("add-qualification");
+      }
       return result;
     },
     [setState]
