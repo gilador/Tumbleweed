@@ -2,25 +2,21 @@ import { useEffect, useRef, useCallback, useState, useMemo, useSyncExternalStore
 import { useRecoilState } from "recoil";
 import { shiftState, isPersistenceHeld, type PersistedShiftData, type ShiftState } from "../stores/shiftStore";
 import { persistedPart } from "../stores/persistenceHold";
-import {
-  hasGoogleDriveAccess,
-  saveToDrive,
-  loadFromDrive,
-  DRIVE_FILE_PREFERENCES,
-} from "../lib/googleDrive";
+import { hasGoogleDriveAccess } from "../lib/googleDrive";
 import {
   DRIVE_ROSTER_CHECKSUM_KEY,
-  DRIVE_PREFS_CHECKSUM_KEY,
   LAST_CLOUD_SAVE_KEY,
-  computeChecksum,
   checksumOfJson,
   type DrivePreferences,
 } from "../lib/localStorageUtils";
 import { listSyncFolder, downloadSyncFile, uploadSyncFile, trashSyncFile, getSyncFile } from "../lib/driveSyncFiles";
+import { forgetPreferencesFile, inPreferencesOrder, notePreferencesListing, preferencesIO } from "../lib/drivePreferencesFile";
+import { automaticCheck } from "../lib/automaticCheck";
 import { openSyncRecords, readLastSyncRecords } from "../lib/driveSyncRecords";
 import type { DriveFileSync } from "../lib/driveSyncContext";
 import { getLocalLoadState, localDataSyncable, setLocalLoadState, subscribeLocalLoadState } from "../lib/localLoadState";
 import { markNonUserWrite } from "../lib/persistentStorage";
+import { mayCount, subscribeAnalyticsConsent } from "../lib/analyticsConsent";
 import {
   runSyncRounds,
   type ConflictChoice,
@@ -30,6 +26,7 @@ import {
   type SyncRecords,
 } from "../service/driveSync/engine";
 import { TEAM_KEY, rosterKey } from "../service/driveSync/files";
+import { removeAnalyticsId, syncPreferences as syncPreferencesFile, writePreferences } from "../service/driveSync/preferences";
 import { fileSyncState } from "../service/driveSync/fileState";
 import { hydrateSavedShiftState } from "../service/hydrateShiftState";
 import { migrateSavedState, NewerSavedDataError } from "../service/stateMigrations";
@@ -43,11 +40,17 @@ export type { DriveConflict } from "../service/driveSync/engine";
 const SHIFT_DEBOUNCE_MS = 2000;
 /** While a find-schedule run holds saving, try again this often. */
 const HOLD_RETRY_MS = 1000;
+/** Coming back to the tab checks Drive at most this often. */
+const CHECK_INTERVAL_MS = Number(import.meta.env.VITE_DRIVE_CHECK_INTERVAL_MS || 30_000);
 
 const LOCAL_CHECKSUM_KEY = "tumbleweed-local-checksum";
 
 const driveIO: DriveSyncIO = {
-  list: listSyncFolder,
+  list: async () => {
+    const listing = await listSyncFolder();
+    notePreferencesListing(listing);
+    return listing;
+  },
   download: downloadSyncFile,
   upload: uploadSyncFile,
   trash: trashSyncFile,
@@ -60,21 +63,12 @@ function getLocalPreferences(): DrivePreferences {
   return {
     theme: localStorage.getItem("tumbleweed-theme") || "system",
     lang: localStorage.getItem("tumbleweed-lang") || "en",
-    settings: (() => {
-      try {
-        const raw = localStorage.getItem("tumbleweed-settings");
-        return raw ? JSON.parse(raw) : { shareDebugInfo: false };
-      } catch {
-        return { shareDebugInfo: false };
-      }
-    })(),
   };
 }
 
 function applyPreferences(prefs: DrivePreferences) {
   localStorage.setItem("tumbleweed-theme", prefs.theme);
   localStorage.setItem("tumbleweed-lang", prefs.lang);
-  localStorage.setItem("tumbleweed-settings", JSON.stringify(prefs.settings));
 
   const resolved = prefs.theme === "system"
     ? (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")
@@ -141,27 +135,19 @@ export function useDrivePersistence() {
 
   const connected = isAuthenticated && hasGoogleDriveAccess();
 
-  // --- Preferences (always auto-sync, no prompt; unchanged from the single-file sync) ---
+  // --- Preferences (always auto-sync, no prompt), from the listing the pass just made ---
   const syncPreferences = useCallback(async () => {
-    const catchNonFatal = (err: unknown) => {
-      if (err instanceof Error && (err.message === "DRIVE_TOKEN_EXPIRED" || err.message === "DRIVE_PERMISSION_ERROR")) {
-        throw err;
-      }
-      return null;
+    const apply = (prefs: DrivePreferences) => {
+      // First: changing the language announces a changed preference, and these are Drive's own.
+      lastSavedPrefsRef.current = JSON.stringify({ theme: prefs.theme, lang: prefs.lang });
+      applyPreferences(prefs);
     };
-    const prefsResult = await loadFromDrive(DRIVE_FILE_PREFERENCES).catch(catchNonFatal);
-    const storedPrefsChecksum = localStorage.getItem(DRIVE_PREFS_CHECKSUM_KEY);
-    if (prefsResult?.data) {
-      const driveChecksum = await computeChecksum(prefsResult.data);
-      if (!storedPrefsChecksum || driveChecksum !== storedPrefsChecksum) {
-        localStorage.setItem(DRIVE_PREFS_CHECKSUM_KEY, driveChecksum);
-        applyPreferences(prefsResult.data as DrivePreferences);
-      }
-    } else {
-      const prefs = getLocalPreferences();
-      await saveToDrive(DRIVE_FILE_PREFERENCES, prefs);
-      localStorage.setItem(DRIVE_PREFS_CHECKSUM_KEY, await computeChecksum(prefs));
-      localStorage.setItem(LAST_CLOUD_SAVE_KEY, new Date().toISOString());
+    try {
+      const wrote = await inPreferencesOrder(() => syncPreferencesFile(preferencesIO, getLocalPreferences, apply));
+      if (wrote) localStorage.setItem(LAST_CLOUD_SAVE_KEY, new Date().toISOString());
+    } catch (err) {
+      // Any other failure is not the rosters': nothing was marked as seen, so the next check tries again.
+      if (classifyDriveError(err) !== "error") throw err;
     }
   }, []);
 
@@ -283,6 +269,7 @@ export function useDrivePersistence() {
     if (isAuthenticated) return;
     clearTimeout(retryTimerRef.current);
     folderIdRef.current = null;
+    forgetPreferencesFile();
     resolutionsRef.current = {};
     declinedUploadRef.current = false;
     setConflicts([]);
@@ -308,24 +295,35 @@ export function useDrivePersistence() {
     };
   }, [isAuthenticated, syncReady, state.hasInitialized, loadState, runPass]);
 
-  // --- Check on tab focus / visibility, and once reconnected (one handler, removed exactly as added) ---
+  // --- Check on tab focus / visibility (at most one per CHECK_INTERVAL_MS), and at once when reconnected ---
   // Added also while the session is expired (runPass checks the access): Reconnect re-runs no effect.
   useEffect(() => {
     if (!syncReady || !isAuthenticated) return;
-    const handleFocus = () => {
-      if (conflictsRef.current.length > 0) return;
-      void runPass();
-    };
+    const isVisible = () => document.visibilityState === "visible";
+    const check = automaticCheck(
+      () => {
+        if (conflictsRef.current.length > 0) return false;
+        void runPass();
+        return true;
+      },
+      CHECK_INTERVAL_MS,
+      isVisible
+    );
     const handleVisibility = () => {
-      if (document.visibilityState === "visible") handleFocus();
+      if (isVisible()) check.request();
+    };
+    const handleReconnected = () => {
+      forgetPreferencesFile();
+      check.now();
     };
     document.addEventListener("visibilitychange", handleVisibility);
-    window.addEventListener("focus", handleFocus);
-    window.addEventListener("storage-token-renewed", handleFocus);
+    window.addEventListener("focus", check.request);
+    window.addEventListener("storage-token-renewed", handleReconnected);
     return () => {
+      check.cancel();
       document.removeEventListener("visibilitychange", handleVisibility);
-      window.removeEventListener("focus", handleFocus);
-      window.removeEventListener("storage-token-renewed", handleFocus);
+      window.removeEventListener("focus", check.request);
+      window.removeEventListener("storage-token-renewed", handleReconnected);
     };
   }, [syncReady, isAuthenticated, runPass]);
 
@@ -338,8 +336,7 @@ export function useDrivePersistence() {
       const prefs = getLocalPreferences();
       const serialized = JSON.stringify(prefs);
       if (serialized !== lastSavedPrefsRef.current) {
-        await saveToDrive(DRIVE_FILE_PREFERENCES, prefs);
-        localStorage.setItem(DRIVE_PREFS_CHECKSUM_KEY, await computeChecksum(prefs));
+        await inPreferencesOrder(() => writePreferences(preferencesIO, prefs));
         lastSavedPrefsRef.current = serialized;
       }
     } catch (err) {
@@ -377,10 +374,8 @@ export function useDrivePersistence() {
 
     lastSavedPrefsRef.current = serialized;
     setCloudSyncStatus("syncing");
-    saveToDrive(DRIVE_FILE_PREFERENCES, prefs)
-      .then(async () => {
-        const checksum = await computeChecksum(prefs);
-        localStorage.setItem(DRIVE_PREFS_CHECKSUM_KEY, checksum);
+    inPreferencesOrder(() => writePreferences(preferencesIO, prefs))
+      .then(() => {
         localStorage.setItem(LAST_CLOUD_SAVE_KEY, new Date().toISOString());
         setCloudSyncStatus("synced");
       })
@@ -396,6 +391,19 @@ export function useDrivePersistence() {
     window.addEventListener("preferences-changed", handler);
     return () => window.removeEventListener("preferences-changed", handler);
   }, [pushPreferences, syncReady, isAuthenticated]);
+
+  // --- The analytics id follows the visits choice: on takes or writes it, off removes it ---
+  useEffect(() => {
+    if (!syncReady || !isAuthenticated) return;
+    let counted = mayCount("visits");
+    return subscribeAnalyticsConsent(() => {
+      if (mayCount("visits") === counted) return;
+      counted = !counted;
+      if (!hasGoogleDriveAccess()) return;
+      if (counted) void runPass();
+      else inPreferencesOrder(() => removeAnalyticsId(preferencesIO)).catch((err) => setCloudSyncStatus(classifyDriveError(err)));
+    });
+  }, [syncReady, isAuthenticated, runPass]);
 
   // --- Conflict resolution: one answer per file; the pass runs once every open question is answered ---
   const resolveConflict = useCallback(

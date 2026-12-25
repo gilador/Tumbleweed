@@ -6,8 +6,6 @@ const html = (page: Page) => page.locator("html");
 const openMenu = (page: Page) => page.getByRole("button", { name: "User menu" }).click();
 const menuItem = (page: Page, name: string) => page.getByTestId("assistant-column-header").getByRole("button", { name });
 const settings = (page: Page) => page.getByRole("dialog", { name: "Settings" });
-const debugInfo = (page: Page) => settings(page).getByRole("checkbox", { name: "Share debug info" });
-const debugConfirm = (page: Page) => page.getByRole("dialog", { name: "Share Debug Information?" });
 
 async function openSettings(page: Page) {
   await openMenu(page);
@@ -93,40 +91,13 @@ test("theme: System follows the computer's change with the menu closed", async (
   await expect(html(page)).toHaveClass(/\bdark\b/);
 });
 
-test("debug info: asks first, then stays on after a reload", async ({ page, reloadApp }) => {
+test("settings: no debug sharing, and without a PostHog key nothing is asked or counted", async ({ page }) => {
+  await expect(page.getByTestId("analytics-prompt")).toHaveCount(0);
   await openSettings(page);
-  await expect(debugInfo(page)).not.toBeChecked();
-  await debugInfo(page).click();
-  await expect(debugConfirm(page)).toContainText("Session recordings of your screen");
-  await debugConfirm(page).getByRole("button", { name: "Enable" }).click();
-  await expect(debugConfirm(page)).toBeHidden();
-  await expect(debugInfo(page)).toBeChecked();
-  await reloadApp();
-  await openSettings(page);
-  await expect(debugInfo(page)).toBeChecked();
-});
-
-test("debug info: cancelling the question leaves it off", async ({ page, reloadApp }) => {
-  await openSettings(page);
-  await debugInfo(page).click();
-  await debugConfirm(page).getByRole("button", { name: "Cancel" }).click();
-  await expect(debugConfirm(page)).toBeHidden();
-  await expect(debugInfo(page)).not.toBeChecked();
-  await reloadApp();
-  await openSettings(page);
-  await expect(debugInfo(page)).not.toBeChecked();
-});
-
-test("debug info: turning it off needs no question, and it stays off", async ({ page, reloadApp }) => {
-  await openSettings(page);
-  await debugInfo(page).click();
-  await debugConfirm(page).getByRole("button", { name: "Enable" }).click();
-  await debugInfo(page).click();
-  await expect(debugInfo(page)).not.toBeChecked();
-  await expect(debugConfirm(page)).toBeHidden();
-  await reloadApp();
-  await openSettings(page);
-  await expect(debugInfo(page)).not.toBeChecked();
+  await expect(settings(page)).toContainText("Nothing is counted in this browser");
+  await expect(settings(page).getByText("debug")).toHaveCount(0);
+  await expect(settings(page).getByRole("switch")).toHaveCount(0);
+  await expect(settings(page).getByRole("checkbox")).toHaveCount(0);
 });
 
 test("settings: Close closes the dialog", async ({ page }) => {

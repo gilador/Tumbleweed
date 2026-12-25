@@ -60,7 +60,7 @@ export function usePostHandlers() {
     const activeRoster = getActiveRosterFromState(recoilState);
     const prevPost = (activeRoster.posts || []).find((p) => p.id === postId);
     if (prevPost && prevPost.value !== newName) {
-      trackEvent("post-rename", { from: prevPost.value, to: newName });
+      trackEvent("post-rename", {});
     }
     setRecoilState((prev) =>
       updateActiveRoster(prev, (r) => ({

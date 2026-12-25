@@ -32,8 +32,7 @@ import {
   setGoogleAccessToken,
   clearGoogleAccessToken,
   hasGoogleDriveAccess,
-  getFileMetadata,
-  DRIVE_FILE_ROSTER,
+  getAppFolderId,
 } from "../googleDrive";
 
 beforeEach(() => {
@@ -75,7 +74,7 @@ describe("googleDrive", () => {
 
       mockFetch.mockResolvedValueOnce({ status: 401, ok: false });
 
-      await expect(getFileMetadata(DRIVE_FILE_ROSTER)).rejects.toThrow(
+      await expect(getAppFolderId()).rejects.toThrow(
         "DRIVE_TOKEN_EXPIRED"
       );
 
@@ -90,7 +89,7 @@ describe("googleDrive", () => {
 
       mockFetch.mockResolvedValueOnce({ status: 403, ok: false });
 
-      await expect(getFileMetadata(DRIVE_FILE_ROSTER)).rejects.toThrow(
+      await expect(getAppFolderId()).rejects.toThrow(
         "DRIVE_PERMISSION_ERROR"
       );
     });

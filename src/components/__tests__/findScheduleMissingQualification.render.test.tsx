@@ -1,6 +1,6 @@
 /** The find-schedule button on the real screens (desktop, short window, phone) while a required qualification is missing. */
 let mockShort = false;
-jest.mock("../../lib/analytics", () => ({ trackEvent: jest.fn() }));
+jest.mock("../../lib/analytics", () => ({ trackEvent: jest.fn(), analyticsAvailable: () => false }));
 jest.mock("../../../assets/tumbleweed.svg", () => "tumbleweed.svg");
 jest.mock("../../lib/auth", () => ({ useAuth: () => ({ isAuthenticated: false, user: null, signInWithGoogle: jest.fn(), signOut: jest.fn() }) }));
 jest.mock("../DemoBar", () => ({ DemoBar: () => null }));

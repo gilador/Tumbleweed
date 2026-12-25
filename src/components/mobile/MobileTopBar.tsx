@@ -6,11 +6,11 @@ import { RosterSwitcher } from "../RosterSwitcher";
 import { DevChip } from "../DevChip";
 import { isDemo } from "../../lib/demoMode";
 import { SyncStatusIcon } from "../SyncStatusIcon";
+import { DrivePendingDot } from "../DriveConnect";
 import { IconUser, IconLogin, IconLogout, IconBrandGithub, IconSettings } from "@tabler/icons-react";
 import { useAuth } from "../../lib/auth";
 import { LanguageSwitcher } from "../LanguageSwitcher";
-import { getSetting, setSetting } from "../../lib/settings";
-import { enableDebugMode, disableDebugMode } from "../../lib/analytics";
+import { PrivacySettings } from "../AnalyticsChoices";
 import { ThemeSwitcher } from "../ThemeSwitcher";
 import {
   Dialog,
@@ -30,13 +30,10 @@ export function MobileTopBar() {
   const { isAuthenticated, user, signInWithGoogle, signOut } = useAuth();
   const recoilState = useRecoilValue(shiftState);
   const [showUserMenu, setShowUserMenu] = useState(false);
-  const [shareDebugInfo, setShareDebugInfo] = useState(() => getSetting("shareDebugInfo"));
-  const [showDebugDialog, setShowDebugDialog] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   // The phone's back button closes the menu and the dialogs instead of leaving the app.
   useBackToClose(showUserMenu, () => setShowUserMenu(false));
   useBackToClose(isSettingsOpen, () => setIsSettingsOpen(false));
-  useBackToClose(showDebugDialog, () => setShowDebugDialog(false));
 
   return (
     <div className="flex flex-none items-center gap-2 h-14 px-4 bg-background relative z-20">
@@ -56,7 +53,7 @@ export function MobileTopBar() {
         <button
           onClick={() => setShowUserMenu((v) => !v)}
           aria-label={t("userMenu")}
-          className="rounded-full hover:opacity-80 transition-opacity block"
+          className="relative rounded-full hover:opacity-80 transition-opacity block"
         >
           {isAuthenticated && user?.picture ? (
             <img
@@ -70,10 +67,8 @@ export function MobileTopBar() {
               <IconUser size={18} className="text-muted-foreground" />
             </div>
           )}
+          <DrivePendingDot testId="drive-pending-dot" className="absolute top-0 end-0" />
         </button>
-        {shareDebugInfo && (
-          <span className="absolute top-0 right-0 w-3.5 h-3.5 bg-red-500 text-white text-[9px] font-bold rounded-full flex items-center justify-center pointer-events-none z-10">!</span>
-        )}
         {showUserMenu && (
           <>
             <div className="fixed inset-0 z-40" onClick={() => setShowUserMenu(false)} />
@@ -95,9 +90,6 @@ export function MobileTopBar() {
               >
                 <IconSettings size={16} />
                 {t("Settings")}
-                {shareDebugInfo && (
-                  <span className="w-4 h-4 bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center">!</span>
-                )}
               </button>
               <a
                 href="https://github.com/gilador/Tumbleweed"
@@ -124,6 +116,7 @@ export function MobileTopBar() {
                 >
                   <IconLogin size={16} />
                   {t("signInWithGoogle")}
+                  <DrivePendingDot testId="drive-pending-dot-item" />
                 </button>
               )}
               <div className="text-[10px] text-muted-foreground/50 text-center mt-2 select-none">v{__APP_VERSION__} · {__BUILD_ID__}</div>
@@ -143,26 +136,7 @@ export function MobileTopBar() {
             </DialogDescription>
           </DialogHeader>
           <div className="py-2">
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={shareDebugInfo}
-                onChange={() => {
-                  if (!shareDebugInfo) {
-                    setShowDebugDialog(true);
-                  } else {
-                    setSetting("shareDebugInfo", false);
-                    setShareDebugInfo(false);
-                    disableDebugMode();
-                  }
-                }}
-                className="rounded border-border"
-              />
-              <span className="text-sm">{t("shareDebugInfo")}</span>
-              {shareDebugInfo && (
-                <span className="w-4 h-4 bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center">!</span>
-              )}
-            </label>
+            <PrivacySettings />
           </div>
           <DialogFooter>
             <Button
@@ -171,46 +145,6 @@ export function MobileTopBar() {
               size="sm"
             >
               {t("close")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Debug Info Confirmation Dialog */}
-      <Dialog open={showDebugDialog} onOpenChange={setShowDebugDialog}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>{t("shareDebugInfoDialogTitle")}</DialogTitle>
-            <DialogDescription>
-              {t("shareDebugInfoDialogDescription")}
-            </DialogDescription>
-          </DialogHeader>
-          <ul className="list-disc list-inside space-y-1 text-sm text-muted-foreground px-2">
-            <li>{t("shareDebugInfoRisk1")}</li>
-            <li>{t("shareDebugInfoRisk2")}</li>
-            <li>{t("shareDebugInfoRisk3")}</li>
-            <li>{t("shareDebugInfoRisk4")}</li>
-          </ul>
-          <p className="text-xs text-muted-foreground px-2">
-            {t("shareDebugInfoNote")}
-          </p>
-          <DialogFooter className="sm:space-x-0 gap-6 mt-4">
-            <Button variant="outline" className="px-8" onClick={() => setShowDebugDialog(false)}>
-              {t("shareDebugInfoCancel")}
-            </Button>
-            <Button
-              className="px-8"
-              variant="destructive"
-              onClick={() => {
-                setSetting("shareDebugInfo", true);
-                setShareDebugInfo(true);
-                if (user?.email) {
-                  enableDebugMode(user.email, user.email);
-                }
-                setShowDebugDialog(false);
-              }}
-            >
-              {t("shareDebugInfoEnable")}
             </Button>
           </DialogFooter>
         </DialogContent>

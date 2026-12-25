@@ -61,9 +61,9 @@ describe("WorkerList pencil-edit affordance", () => {
       );
     });
 
-    it("pencil button fires trackEvent('user-rename-start', { surface: 'desktop' })", () => {
+    it("pencil button fires trackEvent('user-rename-start', { layout: 'desktop' })", () => {
       expect(SOURCE).toMatch(
-        /trackEvent\("user-rename-start",\s*\{\s*surface:\s*"desktop"\s*\}\)/
+        /trackEvent\("user-rename-start",\s*\{\s*layout:\s*"desktop"\s*\}\)/
       );
     });
 

@@ -368,7 +368,7 @@ export function StaffTab({
           aria-label={t("scrollStaffListToTop")}
           title={t("scrollStaffListToTop")}
           onClick={() => {
-            trackEvent("staff-scroll-top", { surface: "mobile" });
+            trackEvent("staff-scroll-top", { layout: "mobile" });
             onScrollToTop();
           }}
           className="fixed bottom-[calc(188px+env(safe-area-inset-bottom,0px))] end-[22px] w-11 h-11 flex items-center justify-center rounded-full border border-border bg-background/95 text-foreground shadow-sm hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring z-10"

@@ -22,7 +22,7 @@ export function PrivacyPolicyDialog({
         </DialogHeader>
 
         <div className="space-y-6 text-sm text-gray-700 leading-relaxed">
-          <p className="text-xs text-gray-400">Last updated: March 2026</p>
+          <p className="text-xs text-gray-400">Last updated: December 2026</p>
 
           <section>
             <h3 className="font-semibold text-base text-gray-900 mb-2">
@@ -103,13 +103,15 @@ export function PrivacyPolicyDialog({
                 read and write your schedule files.
               </li>
               <li>
-                <strong>PostHog Analytics:</strong> Used for anonymous product
-                analytics to understand how features are used and improve the
-                Service. PostHog receives only anonymous event data (e.g.
-                "schedule created" with a count of posts). It does not receive
-                any personally identifiable information — no names, emails, IP
-                addresses, team names, or business data. All analytics data is
-                processed on PostHog's EU servers (Frankfurt). Subject to{" "}
+                <strong>PostHog Analytics:</strong> Used to count visits and see
+                which features are used, so we can improve the Service, and only
+                after you agree. With visits on, PostHog receives page views:
+                the page address, the site you came from, language, screen size, and browser type. With usage
+                on, it also receives which features are used, with plain counts
+                (e.g. "schedule created" with a count of posts). We never send
+                names, emails, team names, shifts, or anything you type. IP
+                addresses are not stored. All analytics data is processed on
+                PostHog's EU servers (Frankfurt). Subject to{" "}
                 <a
                   href="https://posthog.com/privacy"
                   target="_blank"
@@ -133,12 +135,22 @@ export function PrivacyPolicyDialog({
               5. Cookies and Tracking
             </h3>
             <p>
-              We do not use cookies for tracking purposes. No cookies or
-              persistent browser identifiers are set by our analytics. We
-              collect anonymous usage data (such as which features are used and
-              how often) to improve the Service. This data cannot be used to
-              identify you. We do not use advertising services or share data
-              with advertisers.
+              We do not use cookies for tracking purposes. Nothing is counted
+              until you answer our question about it. After you agree, one random
+              ID is kept in your browser's storage so repeat visits can be
+              counted; our website and the app share it. It is not derived from
+              you, your device, or your account. This data cannot be used to
+              identify you. If you connect Google Drive, the random ID is saved with
+              your preferences in your own Drive so it stays the same across
+              your devices, and Tumbleweed never learns which Google account it
+              belongs to. We do not use advertising services or share data with
+              advertisers.
+            </p>
+            <p className="mt-2">
+              You can change your choice at any time: in the app under Settings,
+              Privacy, or with the Privacy choices link at the bottom of our
+              website. Turning visits off stops all counting and deletes the
+              random ID.
             </p>
             <p className="mt-2">
               If your browser has Do Not Track enabled, no analytics data is

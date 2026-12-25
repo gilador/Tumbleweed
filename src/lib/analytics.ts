@@ -1,5 +1,6 @@
 import posthog from "posthog-js";
-import { getSetting } from "./settings";
+import { doNotTrack, mayCount, subscribeAnalyticsConsent } from "./analyticsConsent";
+import { POSTHOG_OPTIONS } from "./analyticsOptions";
 import { isDemo, type DemoLanguage } from "./demoMode";
 
 export type CoreEventMap = {
@@ -30,7 +31,7 @@ export type CoreEventMap = {
     kind: "staff" | "posts";
     via: "cancel" | "deselect-all" | "kind-switch";
   };
-  "post-rename": { from: string; to: string };
+  "post-rename": Record<string, never>;
   "post-add": { totalAfter: number };
   "post-delete-single": Record<string, never>;
   "post-delete-bulk": { count: number };
@@ -40,32 +41,32 @@ export type CoreEventMap = {
   "intensity-change": {
     from: number;
     to: number;
-    surface: "desktop" | "mobile";
+    layout: "desktop" | "mobile";
     confirmed: boolean;
   };
   "intensity-confirm-cancel": {
     from: number;
     to: number;
-    surface: "desktop" | "mobile";
+    layout: "desktop" | "mobile";
   };
   "intensity-undo-click": {
     from: number;
     to: number;
-    surface: "desktop" | "mobile";
+    layout: "desktop" | "mobile";
   };
   "group-toggle-change": {
     from: "time" | "position";
     to: "time" | "position";
   };
-  "staff-detail-open": { staffId: string };
+  "staff-detail-open": Record<string, never>;
   "staff-detail-back": Record<string, never>;
   "staff-multi-select-entered": { source: "mobile-edit-delete" };
   "staff-bulk-action": {
     action: "all-available" | "all-unavailable" | "weekdays-only" | "weekends-only";
   };
   "reset-availability": { userCount: number };
-  "user-rename-start": { surface: "desktop" | "mobile" };
-  "staff-scroll-top": { surface: "desktop" | "mobile" };
+  "user-rename-start": { layout: "desktop" | "mobile" };
+  "staff-scroll-top": { layout: "desktop" | "mobile" };
   "context-menu-open": { kind: "staff" | "posts" };
   "context-menu-action": {
     kind: "staff" | "posts";
@@ -86,7 +87,7 @@ export type CoreEventMap = {
   "horizontal-scroll-start": Record<string, never>;
   "schedule-grid-chevron-click": { direction: "start" | "end" };
   /** Once per load of the demo; `inline` in the landing page's window, `full` on a page of its own. */
-  "demo-opened": { surface: "inline" | "full"; language: DemoLanguage };
+  "demo-opened": { placement: "inline" | "full"; language: DemoLanguage };
   /** The full-app message opened: which limit, or which feature the demo does not have. */
   "demo-blocked": {
     what: "people" | "posts" | "qualifications" | "rosters" | "name-length" | "share" | "assistant";
@@ -109,62 +110,46 @@ const DEMO_EVENTS: readonly CoreEventName[] = [
 ];
 
 let initialized = false;
+let superProperties: Record<string, string> = {};
 
-export function initAnalytics() {
-  const key = import.meta.env.VITE_POSTHOG_KEY;
-  const host = import.meta.env.VITE_POSTHOG_HOST || "https://eu.i.posthog.com";
+/** Whether this build can count anything here: it has a key, and the browser does not ask not to be tracked. */
+export function analyticsAvailable(): boolean {
+  return Boolean(import.meta.env.VITE_POSTHOG_KEY) && !doNotTrack();
+}
 
-  if (!key) return;
-
-  const debugMode = !isDemo && getSetting("shareDebugInfo");
-
-  posthog.init(key, {
-    api_host: host,
-    ui_host: "https://eu.posthog.com",
-    persistence: debugMode ? "localStorage+cookie" : "memory",
-    ip: debugMode,
-    disable_session_recording: !debugMode,
-    respect_dnt: true,
-    property_denylist: debugMode ? [] : ["$ip"],
-    autocapture: !isDemo,
+// The library is not even started before the visitor agreed. Later changes of mind are checked at every send
+// (analyticsOptions), so it needs no stopping.
+function startIfAllowed() {
+  if (initialized || !analyticsAvailable() || !mayCount(isDemo ? "usage" : "visits")) return;
+  posthog.init(import.meta.env.VITE_POSTHOG_KEY, {
+    ...POSTHOG_OPTIONS,
     capture_pageview: !isDemo,
     capture_pageleave: !isDemo,
+    api_host: import.meta.env.VITE_POSTHOG_HOST || "https://eu.i.posthog.com",
   });
-
+  posthog.register(superProperties);
   initialized = true;
 }
 
-export function enableDebugMode(email: string, teamId: string) {
-  if (!initialized || isDemo) return;
-  posthog.identify(email, { email, teamId });
-  posthog.set_config({
-    persistence: "localStorage+cookie",
-    ip: true,
-    disable_session_recording: false,
-    property_denylist: [],
-  });
-}
-
-export function disableDebugMode() {
-  if (!initialized) return;
-  posthog.reset();
-  posthog.set_config({
-    persistence: "memory",
-    ip: false,
-    disable_session_recording: true,
-    property_denylist: ["$ip"],
-  });
+export function initAnalytics() {
+  startIfAllowed();
+  subscribeAnalyticsConsent(startIfAllowed);
 }
 
 export function setSuperProperties(props: Record<string, string>) {
-  if (!initialized) return;
-  posthog.register(props);
+  superProperties = { ...superProperties, ...props };
+  if (initialized) posthog.register(props);
 }
 
 export function trackEvent<E extends CoreEventName>(
   event: E,
   properties: CoreEventMap[E]
 ) {
-  if (!initialized || (isDemo && !DEMO_EVENTS.includes(event))) return;
+  if (isDemo) {
+    if (!DEMO_EVENTS.includes(event)) return;
+    // an answer given meanwhile on the page around it: demoMode keeps storage events from the listener above
+    startIfAllowed();
+  }
+  if (!initialized) return;
   posthog.capture(event, properties);
 }

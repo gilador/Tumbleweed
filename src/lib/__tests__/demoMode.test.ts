@@ -99,6 +99,21 @@ describe("the storage swap", () => {
     expect([real.local.values, real.session.values]).toEqual(before);
   });
 
+  it("leaves the real storage reachable for the visitor's answer about analytics, and does without where it is blocked", () => {
+    const { real } = openPage("?demo=1");
+    expect(loadDemoMode().visitorStorage()).toBe(real.local);
+
+    const { win } = openPage("?demo=1");
+    Object.defineProperty(win, "localStorage", {
+      configurable: true,
+      get() {
+        throw new Error("blocked");
+      },
+    });
+    expect(loadDemoMode().visitorStorage()).toBeNull();
+    expect(win.localStorage.getItem("tumbleweed-lang")).toBe("en");
+  });
+
   it("behaves like the browser's storage", () => {
     const { win } = openPage("?demo=1");
     loadDemoMode();

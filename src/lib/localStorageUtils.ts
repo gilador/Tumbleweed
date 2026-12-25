@@ -17,6 +17,8 @@ export const LOCAL_STORAGE_KEY = "pakal-shmira-shiftState";
 export const DRIVE_ROSTER_CHECKSUM_KEY = "tumbleweed-drive-roster-checksum";
 // For preferences we always auto-sync, but track to avoid redundant pushes.
 export const DRIVE_PREFS_CHECKSUM_KEY = "tumbleweed-drive-prefs-checksum";
+// Marks the version of preferences.json last seen: it is not downloaded again until Drive lists another one.
+export const DRIVE_PREFS_VERSION_KEY = "tumbleweed-drive-prefs-version";
 
 // Timestamps for sync status display
 export const LAST_LOCAL_SAVE_KEY = "tumbleweed-last-local-save";
@@ -25,7 +27,8 @@ export const LAST_CLOUD_SAVE_KEY = "tumbleweed-last-cloud-save";
 export interface DrivePreferences {
   theme: string;
   lang: string;
-  settings: { shareDebugInfo: boolean };
+  /** The random analytics id, so it stays the same on the user's other devices (service/driveSync/preferences). */
+  analyticsId?: string;
 }
 
 export function notifyPreferencesChanged(): void {

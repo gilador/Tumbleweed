@@ -106,7 +106,7 @@ async function connectAndExpire() {
   mods.drive.setGoogleAccessToken("old-token");
   await expect(mods.drive.getAppFolderId()).resolves.toBe("A");
   state.phase = "expire";
-  await expect(mods.drive.getFileMetadata(mods.drive.DRIVE_FILE_ROSTER)).rejects.toThrow(
+  await expect(mods.drive.getAppFolderId()).rejects.toThrow(
     "DRIVE_TOKEN_EXPIRED"
   );
   expect(mods.drive.hasGoogleDriveAccess()).toBe(false);

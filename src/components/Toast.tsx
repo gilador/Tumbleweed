@@ -217,7 +217,7 @@ export interface ToastManagerProps {
   onRemoveToast: (id: string) => void;
   anchor?: "viewport" | "container";
   aboveFab?: boolean;
-  /** Stays in the stack above the timed toasts (the app-update notice). */
+  /** Stays in the stack above the timed toasts (see usePinnedNotices). */
   pinned?: ReactNode;
 }
 
@@ -232,10 +232,14 @@ export function ToastManager({ toasts, onRemoveToast, anchor, aboveFab, pinned }
       ? aboveFab
         ? "fixed start-4 end-4 bottom-[calc(176px+env(safe-area-inset-bottom,0px))]"
         : "absolute start-4 end-20 bottom-4"
-      : "fixed bottom-4 left-1/2 -translate-x-1/2";
+      : pinned
+        ? "fixed bottom-9 left-1/2 -translate-x-1/2" // a notice that stays leaves the footer's links free
+        : "fixed bottom-4 left-1/2 -translate-x-1/2";
+  // A pinned notice stays for long, so alone it lies under the phone's bottom sheets (z-50).
+  const layer = toasts.length > 0 ? "z-50" : "z-40";
   // One wrapper stacks all toasts: newest last (closest to the anchor), older ones above with an 8px gap.
   return (
-    <div data-testid="toast-stack" className={`${position} z-50 flex flex-col items-center gap-2 pointer-events-none`}>
+    <div data-testid="toast-stack" className={`${position} ${layer} flex flex-col items-center gap-2 pointer-events-none`}>
       {pinned}
       {toasts.map((toast, index) => (
         <Toast

@@ -225,10 +225,12 @@ describe("notice", () => {
     const notice = readFileSync(resolve(__dirname, "../../components/AppUpdateNotice.tsx"), "utf8");
     const manager = readFileSync(resolve(__dirname, "../../components/ShiftManager.tsx"), "utf8");
     const shell = readFileSync(resolve(__dirname, "../../components/mobile/MobileShell.tsx"), "utf8");
+    const pinned = readFileSync(resolve(__dirname, "../../components/usePinnedNotices.tsx"), "utf8");
     expect(notice).toContain("applyUpdate()");
     expect(notice).not.toContain("location.reload");
     expect(notice).not.toContain("setInterval");
-    expect(manager).toContain("pinned={updateNotice}");
-    expect(shell).toContain("pinned={updateNotice}");
+    expect(manager).toContain("pinned={pinnedNotices}");
+    expect(shell).toContain("pinned={pinnedNotices}");
+    expect(pinned).toContain("{updateNotice}");
   });
 });

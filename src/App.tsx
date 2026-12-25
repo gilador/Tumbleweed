@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createContext, useEffect, useState, useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { RecoilRoot } from "recoil";
-import { IconCloudDownload, IconBrandGoogleDrive } from "@tabler/icons-react";
+import { IconCloudDownload } from "@tabler/icons-react";
 
 export type CloudSyncStatus = "idle" | "syncing" | "synced" | "error" | "permission-error" | "token-expired";
 export const CloudSyncContext = createContext<CloudSyncStatus>("idle");
@@ -13,10 +13,12 @@ import { MobileShell } from "./components/mobile/MobileShell";
 import { PrintView } from "./components/PrintView";
 import { PrivacyPolicyDialog } from "./components/PrivacyPolicyDialog";
 import { TermsOfServiceDialog } from "./components/TermsOfServiceDialog";
+import { AnalyticsPrompt, useAnalyticsQuestion } from "./components/AnalyticsChoices";
 import { useIsMobile } from "./hooks/useIsMobile";
 import { useIsShort } from "./hooks/useIsShort";
 import { useDrivePersistence } from "./hooks/useDrivePersistence";
 import { useFollowSystemTheme } from "./hooks/useTheme";
+import { DriveNoticeContext, useDriveConnect } from "./components/DriveConnect";
 import { DriveConflictDialog } from "./components/DriveConflictDialog";
 import { LocalLoadNotice } from "./components/LocalLoadNotice";
 import { NewerDataScreen } from "./components/NewerDataScreen";
@@ -25,17 +27,8 @@ import { DemoFullAppDialog } from "./components/DemoFullAppDialog";
 import { isDemo } from "./lib/demoMode";
 import { ManageQualificationsDialogHost } from "./components/qualifications/ManageQualificationsDialog";
 import { DriveFileSyncContext } from "./lib/driveSyncContext";
-import { AuthProvider, useAuth, isGoogleAuthAvailable } from "./lib/auth";
+import { AuthProvider } from "./lib/auth";
 import { useLayoutVariant } from "./components/layout/layoutVariant";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/elements/dialog";
-import { Button } from "@/components/elements/button";
 
 const queryClient = new QueryClient();
 
@@ -75,122 +68,6 @@ function AppFooter({ fullWidth = false }: { fullWidth?: boolean }) {
   );
 }
 
-const DRIVE_CONNECT_DISMISSED_KEY = "tumbleweed-drive-connect-dismissed";
-
-type DrivePromptReason = "not-connected" | "token-expired" | "permission-error" | null;
-
-function DriveConnectPrompt({ cloudSyncStatus, forceShow, onForceShowHandled, isManual }: {
-  cloudSyncStatus: CloudSyncStatus;
-  forceShow: boolean;
-  onForceShowHandled: () => void;
-  isManual: boolean;
-}) {
-  const { t } = useTranslation();
-  const { isAuthenticated, signInWithGoogle } = useAuth();
-  const [dismissed, setDismissed] = useState(() =>
-    localStorage.getItem(DRIVE_CONNECT_DISMISSED_KEY) === "true"
-  );
-  const [dontShowAgain, setDontShowAgain] = useState(false);
-
-  // Determine the reason to show the prompt
-  let reason: DrivePromptReason = null;
-  if (cloudSyncStatus === "token-expired") {
-    reason = "token-expired";
-  } else if (cloudSyncStatus === "permission-error") {
-    reason = "permission-error";
-  } else if (!isAuthenticated) {
-    reason = "not-connected";
-  }
-
-  // Force show overrides dismiss
-  const shouldShow = forceShow || (reason && !dismissed);
-  if (!isGoogleAuthAvailable || !shouldShow || !reason) return null;
-
-  const handleDismiss = () => {
-    setDismissed(true);
-    onForceShowHandled();
-    if (dontShowAgain) {
-      localStorage.setItem(DRIVE_CONNECT_DISMISSED_KEY, "true");
-    }
-  };
-
-  const config = {
-    "not-connected": {
-      iconColor: "text-primary",
-      title: t("drivePromptTitle"),
-      desc: t("drivePromptDesc"),
-      cta: t("drivePromptConnect"),
-      showPrivacy: true,
-    },
-    "token-expired": {
-      iconColor: "text-amber-500",
-      title: t("driveTokenExpiredTitle"),
-      desc: t("driveTokenExpiredDesc"),
-      cta: t("driveTokenExpiredReconnect"),
-      showPrivacy: false,
-    },
-    "permission-error": {
-      iconColor: "text-red-500",
-      title: t("drivePermissionTitle"),
-      desc: t("drivePermissionDesc"),
-      cta: t("drivePermissionGrant"),
-      showPrivacy: false,
-    },
-  }[reason];
-
-  return (
-    <Dialog open={true} onOpenChange={(open) => { if (!open) handleDismiss(); }}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <div className="flex justify-center mb-2">
-            <IconBrandGoogleDrive size={36} className={config.iconColor} />
-          </div>
-          <DialogTitle className="text-center">
-            {config.title}
-          </DialogTitle>
-          <DialogDescription className="text-center">
-            {config.desc}
-          </DialogDescription>
-        </DialogHeader>
-        <DialogFooter className="flex-col gap-2 sm:flex-row">
-          <Button
-            variant="default"
-            className="px-8"
-            onClick={() => { signInWithGoogle(); localStorage.setItem(DRIVE_CONNECT_DISMISSED_KEY, "true"); setDismissed(true); }}
-          >
-            {config.cta}
-          </Button>
-          <Button
-            variant="outline"
-            className="px-8"
-            onClick={handleDismiss}
-          >
-            {t("drivePromptSkip")}
-          </Button>
-        </DialogFooter>
-        {!isManual && (
-          <div className="flex items-center justify-center gap-2">
-            <label className="flex items-center gap-1.5 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={dontShowAgain}
-                onChange={(e) => setDontShowAgain(e.target.checked)}
-                className="h-3 w-3 rounded border-border"
-              />
-              <span className="text-[11px] text-muted-foreground">{t("drivePromptDontShow")}</span>
-            </label>
-          </div>
-        )}
-        {config.showPrivacy && (
-          <p className="text-[10px] text-muted-foreground/60 text-center">
-            {t("drivePromptPrivacy")}
-          </p>
-        )}
-      </DialogContent>
-    </Dialog>
-  );
-}
-
 function SyncOverlay() {
   const { t } = useTranslation();
   return (
@@ -214,11 +91,13 @@ function AppContent() {
   const { conflicts, resolveConflict, isSyncing, cloudSyncStatus, fileSync, triggerSync } = useDrivePersistence();
   const [privacyOpen, closePrivacy] = useHashRoute("privacy_policy");
   const [tosOpen, closeTos] = useHashRoute("term_of_service");
-  const [forceShowDrivePrompt, setForceShowDrivePrompt] = useState(false);
-  const showDrivePrompt = useCallback(() => setForceShowDrivePrompt(true), []);
+  const { dialog: driveDialog, showDialog: showDrivePrompt, ...drive } = useDriveConnect(cloudSyncStatus);
+  const [askAnalytics, closeAnalyticsQuestion] = useAnalyticsQuestion();
 
   const dialogs = (
     <>
+      {/* before the privacy policy, so that opening it from the question lays it on top */}
+      {askAnalytics && <AnalyticsPrompt onClose={closeAnalyticsQuestion} />}
       <PrivacyPolicyDialog
         open={privacyOpen}
         onOpenChange={(open) => {
@@ -236,12 +115,7 @@ function AppContent() {
       <DemoFullAppDialog />
       <LocalLoadNotice />
       <NewerDataScreen />
-      <DriveConnectPrompt
-        cloudSyncStatus={cloudSyncStatus}
-        forceShow={forceShowDrivePrompt}
-        onForceShowHandled={() => setForceShowDrivePrompt(false)}
-        isManual={forceShowDrivePrompt}
-      />
+      {driveDialog}
     </>
   );
 
@@ -253,10 +127,12 @@ function AppContent() {
       <DriveFileSyncContext.Provider value={fileSync}>
       <TriggerSyncContext.Provider value={triggerSync}>
       <ShowDrivePromptContext.Provider value={showDrivePrompt}>
+      <DriveNoticeContext.Provider value={drive}>
         {isSyncing && <SyncOverlay />}
         <MobileShell />
         <PrintView />
         {dialogs}
+      </DriveNoticeContext.Provider>
       </ShowDrivePromptContext.Provider>
       </TriggerSyncContext.Provider>
       </DriveFileSyncContext.Provider>
@@ -269,6 +145,7 @@ function AppContent() {
     <DriveFileSyncContext.Provider value={fileSync}>
     <TriggerSyncContext.Provider value={triggerSync}>
     <ShowDrivePromptContext.Provider value={showDrivePrompt}>
+    <DriveNoticeContext.Provider value={drive}>
       <div className={`bg-background flex flex-col h-screen ${isShort ? "pb-2" : isDemo ? "pb-4" : "pb-1"}`}>
         {isSyncing && <SyncOverlay />}
         <DemoBar />
@@ -281,6 +158,7 @@ function AppContent() {
         <PrintView />
         {dialogs}
       </div>
+    </DriveNoticeContext.Provider>
     </ShowDrivePromptContext.Provider>
     </TriggerSyncContext.Provider>
     </DriveFileSyncContext.Provider>

@@ -45,6 +45,7 @@ import { isDemo } from "../lib/demoMode";
 import { ShiftInfoSettingsView } from "./ShiftInfoSettingsView";
 import { SplitScreen } from "./SplitScreen";
 import { SyncStatusIcon } from "./SyncStatusIcon";
+import { DrivePendingDot } from "./DriveConnect";
 import { VerticalActionGroup } from "./VerticalActionGroup";
 import { WorkerList } from "./WorkerList";
 import { ContextMenuRoot } from "./schedule/ContextMenu";
@@ -55,16 +56,16 @@ import { usePostHandlers } from "../hooks/usePostHandlers";
 import { useAssignmentHandlers } from "../hooks/useAssignmentHandlers";
 import { useToast } from "../hooks/useToast";
 import { ToastManager } from "./Toast";
-import { useAppUpdateNotice } from "./AppUpdateNotice";
+import { usePinnedNotices } from "./usePinnedNotices";
 import { loadChatPanel } from "../chat/loadChatPanel";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { defaultHours } from "../constants/shiftManagerConstants";
 
 import { useAuth } from "../lib/auth";
+import { PrivacySettings } from "./AnalyticsChoices";
 import { SharePopup } from "./SharePopup";
 import { LanguageSwitcher } from "./LanguageSwitcher";
-import { getSetting, setSetting } from "../lib/settings";
-import { enableDebugMode, disableDebugMode, trackEvent } from "../lib/analytics";
+import { trackEvent } from "../lib/analytics";
 import { ThemeSwitcher } from "./ThemeSwitcher";
 import { getActionHint } from "../service/actionHint";
 import { shortfallFor, shortfallText } from "../service/qualifications";
@@ -157,8 +158,6 @@ export function ShiftManager() {
   const activeRoster = getActiveRosterFromState(recoilState);
   const scheduleInfo = useRecoilValue(shiftScheduleInfoSelector);
   const [showUserMenu, setShowUserMenu] = useState(false);
-  const [shareDebugInfo, setShareDebugInfo] = useState(() => getSetting("shareDebugInfo"));
-  const [showDebugDialog, setShowDebugDialog] = useState(false);
   const userMenuRef = useRef<HTMLDivElement>(null);
 
 
@@ -224,7 +223,7 @@ export function ShiftManager() {
 
   // Use toast system
   const { toasts, removeToast, showSuccess, showError, showInfo, showActionable } = useToast();
-  const updateNotice = useAppUpdateNotice();
+  const pinnedNotices = usePinnedNotices();
   // Bumped on each tap of the "schedule is optimal" button; used as a key to replay the pulse.
   const [optimalPulse, setOptimalPulse] = useState(0);
 
@@ -520,7 +519,7 @@ export function ShiftManager() {
           <button
             onClick={() => setShowUserMenu((v) => !v)}
             aria-label={t("userMenu")}
-            className="flex items-center gap-2 rounded-full hover:opacity-80 transition-opacity"
+            className="relative flex items-center gap-2 rounded-full hover:opacity-80 transition-opacity"
           >
             {isAuthenticated && user?.picture ? (
               <img
@@ -534,10 +533,8 @@ export function ShiftManager() {
                 <IconUser size={18} className="text-muted-foreground" />
               </div>
             )}
+            <DrivePendingDot testId="drive-pending-dot" className="absolute top-0 end-0" />
           </button>
-            {shareDebugInfo && (
-              <span className="absolute top-0 right-0 w-3.5 h-3.5 bg-red-500 text-white text-[9px] font-bold rounded-full flex items-center justify-center pointer-events-none z-10">!</span>
-            )}
           {showUserMenu && (
             <div className="absolute end-0 mt-2 w-48 bg-popover text-popover-foreground rounded-lg shadow-lg border p-3 z-50 text-start">              {isAuthenticated && (
                 <>
@@ -556,9 +553,6 @@ export function ShiftManager() {
               >
                 <IconSettings size={16} />
                 {t("Settings")}
-                {shareDebugInfo && (
-                  <span className="w-4 h-4 bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center">!</span>
-                )}
               </button>
               <a
                 href="https://github.com/gilador/Tumbleweed"
@@ -585,6 +579,7 @@ export function ShiftManager() {
                 >
                   <IconLogin size={16} />
                   {t("signInWithGoogle")}
+                  <DrivePendingDot testId="drive-pending-dot-item" />
                 </button>
               )}
               <div className="text-[10px] text-muted-foreground/50 text-center mt-2 select-none">v{__APP_VERSION__} · {__BUILD_ID__}</div>
@@ -1079,26 +1074,7 @@ export function ShiftManager() {
             </DialogDescription>
           </DialogHeader>
           <div className="py-2">
-            <label className="flex items-center gap-2 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={shareDebugInfo}
-                onChange={() => {
-                  if (!shareDebugInfo) {
-                    setShowDebugDialog(true);
-                  } else {
-                    setSetting("shareDebugInfo", false);
-                    setShareDebugInfo(false);
-                    disableDebugMode();
-                  }
-                }}
-                className="rounded border-gray-300"
-              />
-              <span className="text-sm text-gray-700">{t("shareDebugInfo")}</span>
-              {shareDebugInfo && (
-                <span className="w-4 h-4 bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center">!</span>
-              )}
-            </label>
+            <PrivacySettings />
           </div>
           <DialogFooter>
             <Button
@@ -1577,47 +1553,8 @@ export function ShiftManager() {
               is the "find a schedule" button over the roster cards' bottom-end corner) */}
           {isShort && findScheduleButton({ floating: true })}
           {/* Toast Notifications */}
-          <ToastManager toasts={toasts} onRemoveToast={removeToast} pinned={updateNotice} />
+          <ToastManager toasts={toasts} onRemoveToast={removeToast} pinned={pinnedNotices} />
 
-          {/* Debug Info Confirmation Dialog */}
-          <Dialog open={showDebugDialog} onOpenChange={setShowDebugDialog}>
-            <DialogContent className="max-w-md">
-              <DialogHeader>
-                <DialogTitle>{t("shareDebugInfoDialogTitle")}</DialogTitle>
-                <DialogDescription>
-                  {t("shareDebugInfoDialogDescription")}
-                </DialogDescription>
-              </DialogHeader>
-              <ul className="list-disc list-inside space-y-1 text-sm text-gray-700 px-2">
-                <li>{t("shareDebugInfoRisk1")}</li>
-                <li>{t("shareDebugInfoRisk2")}</li>
-                <li>{t("shareDebugInfoRisk3")}</li>
-                <li>{t("shareDebugInfoRisk4")}</li>
-              </ul>
-              <p className="text-xs text-gray-500 px-2">
-                {t("shareDebugInfoNote")}
-              </p>
-              <DialogFooter className="sm:space-x-0 gap-6 mt-4">
-                <Button variant="outline" className="px-8" onClick={() => setShowDebugDialog(false)}>
-                  {t("shareDebugInfoCancel")}
-                </Button>
-                <Button
-                  className="px-8"
-                  variant="destructive"
-                  onClick={() => {
-                    setSetting("shareDebugInfo", true);
-                    setShareDebugInfo(true);
-                    if (user?.email) {
-                      enableDebugMode(user.email, user.email);
-                    }
-                    setShowDebugDialog(false);
-                  }}
-                >
-                  {t("shareDebugInfoEnable")}
-                </Button>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
           <ContextMenuRoot
             handlers={{
               onCopyName: (kind, targetId) => {
@@ -1717,47 +1654,8 @@ export function ShiftManager() {
       {optimizeButton(true)}
 
       {/* Toast Notifications */}
-      <ToastManager toasts={toasts} onRemoveToast={removeToast} pinned={updateNotice} />
+      <ToastManager toasts={toasts} onRemoveToast={removeToast} pinned={pinnedNotices} />
 
-      {/* Debug Info Confirmation Dialog */}
-      <Dialog open={showDebugDialog} onOpenChange={setShowDebugDialog}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>{t("shareDebugInfoDialogTitle")}</DialogTitle>
-            <DialogDescription>
-              {t("shareDebugInfoDialogDescription")}
-            </DialogDescription>
-          </DialogHeader>
-          <ul className="list-disc list-inside space-y-1 text-sm text-gray-700 px-2">
-            <li>{t("shareDebugInfoRisk1")}</li>
-            <li>{t("shareDebugInfoRisk2")}</li>
-            <li>{t("shareDebugInfoRisk3")}</li>
-            <li>{t("shareDebugInfoRisk4")}</li>
-          </ul>
-          <p className="text-xs text-gray-500 px-2">
-            {t("shareDebugInfoNote")}
-          </p>
-          <DialogFooter className="sm:space-x-0 gap-6 mt-4">
-            <Button variant="outline" className="px-8" onClick={() => setShowDebugDialog(false)}>
-              {t("shareDebugInfoCancel")}
-            </Button>
-            <Button
-              className="px-8"
-              variant="destructive"
-              onClick={() => {
-                setSetting("shareDebugInfo", true);
-                setShareDebugInfo(true);
-                if (user?.email) {
-                  enableDebugMode(user.email, user.email);
-                }
-                setShowDebugDialog(false);
-              }}
-            >
-              {t("shareDebugInfoEnable")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
       <ContextMenuRoot
         handlers={{
           onCopyName: (kind, targetId) => {
