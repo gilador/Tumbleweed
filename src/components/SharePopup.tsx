@@ -22,6 +22,7 @@ import type { RosterState, UserShiftData } from "@/models";
 import { trackEvent } from "@/lib/analytics";
 import { openDemoMessage } from "@/lib/demoActions";
 import { isDemo } from "@/lib/demoMode";
+import { downloadFiles } from "@/lib/downloadFiles";
 import { buildScheduleShareText } from "@/lib/shareSummary";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { useBackToClose } from "@/hooks/useBackToClose";
@@ -172,18 +173,7 @@ export function SharePopup({ disabled }: SharePopupProps) {
   const handleDownload = async () => {
     const pdfs = await generatePdfs();
     trackEvent("pdf-downloaded", { type: viewMode === "staff" ? "staff" : "roster", rosterCount: selectedRosters.length });
-    for (const { filename, blob } of pdfs) {
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      setTimeout(() => {
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-      }, 0);
-    }
+    void downloadFiles(pdfs);
     setOpen(false);
   };
 

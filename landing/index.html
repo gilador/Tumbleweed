@@ -154,11 +154,11 @@
   .stage { container-type: inline-size; }
   .typed { position: absolute; z-index: 2; display: none; align-items: center; overflow: hidden; background: var(--white); color: #020817; font-family: system-ui, sans-serif; white-space: pre; }
   .typed::after { content: ""; flex: none; inline-size: .08em; block-size: 1.2em; background: currentColor; animation: blink 1.1s steps(2, jump-none) infinite; }
-  #heroDesk .typed { left: 69.65%; top: 92.1%; inline-size: 23.4%; block-size: 3.1%; font-size: .875cqw; }
+  :is(#heroDesk, #askStage) .typed { left: 69.65%; top: 92.1%; inline-size: 23.4%; block-size: 3.1%; font-size: .875cqw; }
   #heroPhone .typed { left: 6.9%; top: 94.65%; inline-size: 73.8%; block-size: 3.6%; font-size: 3.883cqw; }
 
   [lang="he"] .typed { direction: rtl; }
-  [lang="he"] #heroDesk .typed { left: 6.9%; inline-size: 23.5%; }
+  [lang="he"] :is(#heroDesk, #askStage) .typed { left: 6.9%; inline-size: 23.5%; }
   [lang="he"] #heroPhone .typed { left: 19.9%; }
 
   /* The same sentence, large enough to read while the whole screen is in view */
@@ -247,10 +247,36 @@
   .hooks li:nth-child(2) a { background: var(--mint); }
   .hooks li:nth-child(3) a { background: var(--lavender); }
 
+  /* Why: the dull way it goes today, and the bright one that takes over */
+  .why { padding-block: clamp(4rem, 7vw, 6.5rem); }
+  /* Just wide enough for the first sentence, in both languages, so the second one gets its own line */
+  .why h2 { margin-block-end: clamp(2rem, 4vw, 3.5rem); }
+  .why h2 span { display: block; }
+  .swaps { display: grid; gap: clamp(1rem, 1.7vw, 1.5rem); }
+  .swap { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); border-radius: var(--radius); background: var(--line); --pad: clamp(1.5rem, 2.8vw, 2.5rem); }
+  .pain { align-self: center; padding: var(--pad); padding-inline-end: calc(var(--pad) + 1.75rem); color: var(--ink-soft); }
+  .pain h3 { display: flex; align-items: center; gap: .7rem; font-size: clamp(1.5rem, 2.1vw, 1.9rem); font-weight: 600; }
+  .relief { position: relative; display: flex; flex-direction: column; justify-content: center; padding: var(--pad); padding-inline-start: calc(var(--pad) + 2.25rem); border-radius: var(--radius); transition: transform .9s var(--snap); }
+  .relief h3 { font-size: clamp(2.1rem, 3.7vw, 3.3rem); }
+  .relief p:last-child { max-width: 36rem; font-size: 1.2rem; line-height: 1.5; }
+  .swap h3 + p { margin-block-start: .75rem; }
+  .swap .eyebrow { margin-block-end: .75rem; }
+  .swap:nth-child(1) .relief { background: var(--yellow); }
+  .swap:nth-child(2) .relief { background: var(--mint); }
+  .swap:nth-child(3) .relief { background: var(--lavender); }
+  .turn { position: absolute; inset-block-start: calc(50% - 1.875rem); inset-inline-start: -1.875rem; display: grid; place-items: center; inline-size: 3.75rem; block-size: 3.75rem; border-radius: 50%; background: var(--ink); color: var(--white); }
+  .turn .icon { inline-size: 1.7rem; block-size: 1.7rem; }
+  .swap.is-empty:nth-child(odd) .relief { transform: translateY(14%) rotate(-4deg); }
+  .swap.is-empty:nth-child(even) .relief { transform: translateY(14%) rotate(4deg); }
+
+  /* How: the walkthrough and the demo are one block, the demo rising out of the walkthrough's colour */
+  .how { background: var(--sky); transition: background-color 1s ease; }
+
   /* Try it: the poster, and after the click the app itself, laid out at 1280x800 and scaled to the window */
-  .try { position: relative; overflow: clip; margin-block-start: clamp(4rem, 7vw, 6.5rem); padding-block: clamp(4rem, 7vw, 6.5rem) clamp(5rem, 8vw, 7.5rem); background: var(--indigo); color: var(--white); }
+  .try { position: relative; overflow: clip; padding-block: clamp(3.5rem, 6vw, 5.5rem) clamp(5rem, 8vw, 7.5rem); border-start-start-radius: calc(var(--radius) * 1.6); border-start-end-radius: calc(var(--radius) * 1.6); background: var(--indigo); color: var(--white); }
   .try :focus-visible { outline-color: var(--yellow); }
   .try-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1rem 3rem; margin-block-end: clamp(2rem, 3.5vw, 3rem); }
+  .try-head h3 { font-size: clamp(2.25rem, 5vw, 4.25rem); }
   .try-head p { max-width: 35rem; font-size: 1.2rem; line-height: 1.45; }
   .try-show { position: relative; }
   .try-show .bar { block-size: 19%; }
@@ -278,9 +304,9 @@
   .opening .try-open { pointer-events: none; }
   .live .try-open { visibility: hidden; }
 
-  /* Why */
-  .why { padding-block: clamp(5rem, 9vw, 8.5rem) clamp(4.5rem, 8vw, 8rem); }
-  .why h2 { max-width: 16ch; margin-block-end: clamp(2rem, 4vw, 3.5rem); }
+  /* Built differently */
+  .different { padding-block: clamp(5rem, 9vw, 8.5rem) clamp(4.5rem, 8vw, 8rem); }
+  .different h2 { max-width: 16ch; margin-block-end: clamp(2rem, 4vw, 3.5rem); }
   .panels { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: clamp(1rem, 1.7vw, 1.5rem); }
   .panel { position: relative; overflow: hidden; border-radius: var(--radius); --pad: clamp(1.5rem, 3.6vw, 3.25rem); }
   .copy { position: relative; z-index: 1; padding: var(--pad); }
@@ -339,39 +365,94 @@
   .numbers { padding-block-end: clamp(5rem, 9vw, 8.5rem); }
   .numbers h2 { margin-block-end: clamp(1.5rem, 3vw, 2.5rem); }
   .figures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(2rem, 6vw, 6rem); }
-  .figures strong { display: block; color: var(--indigo); font: 900 clamp(5.5rem, 13vw, 11.5rem)/1 var(--head); letter-spacing: -.05em; }
+  .figures > div { container-type: inline-size; }
+  .figures strong { display: block; color: var(--indigo); font: 900 min(clamp(5.5rem, 13vw, 11.5rem), 30cqw)/1 var(--head); letter-spacing: -.05em; white-space: nowrap; }
   .figures div + div strong { color: var(--green); }
   /* The time figures carry a star: their note below starts with what it stands for */
   .figures div + div strong::after, .took strong::after { content: "*"; font-size: .45em; vertical-align: top; letter-spacing: 0; }
-  [lang="he"] .figures strong { letter-spacing: -.03em; }
+  [lang="he"] .figures strong { font-size: min(clamp(5.5rem, 13vw, 11.5rem), 28cqw); letter-spacing: -.03em; }
   .figures p { max-width: 24ch; margin-block-start: .75rem; font: 700 clamp(1.3rem, 2vw, 1.7rem)/1.25 var(--head); letter-spacing: -.015em; text-wrap: balance; }
   .figures small { display: block; max-width: 30rem; margin-block-start: .9rem; font-size: 1rem; line-height: 1.5; color: var(--ink-soft); text-wrap: pretty; }
 
+
+  /* The measurements behind the numbers. Every chart is one series, so its card sets one colour */
+  .numbers .source { margin-block-start: 1.5rem; font-size: 1rem; }
+  .numbers .source a { color: var(--indigo-deep); font-weight: 500; text-underline-offset: .25em; }
+  .charts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: auto 1fr auto; column-gap: clamp(1rem, 1.7vw, 1.5rem); margin-block-start: clamp(3rem, 5vw, 4.5rem); }
+  .chart { --series: var(--indigo); --track: #dedafc; --line: #d5d1f7; position: relative; display: grid; grid-row: span 3; grid-template-rows: subgrid; padding: clamp(1.5rem, 2.2vw, 2.1rem); border-radius: var(--radius); background: #f0effd; }
+  #chart1 { --series: var(--green); background: #e4f8ee; }
+  .chart h3 { font-size: clamp(1.4rem, 1.9vw, 1.7rem); line-height: 1.12; letter-spacing: -.025em; }
+  [lang="he"] .chart h3 { letter-spacing: -.01em; }
+  .chart h3 + p { margin-block-start: .6rem; font-size: 1rem; line-height: 1.4; color: var(--ink-soft); }
+  .chart small { font-size: .875rem; line-height: 1.45; color: var(--ink-soft); text-wrap: pretty; }
+  .plot { display: flex; flex-direction: column; justify-content: space-between; gap: .4rem; min-block-size: 18rem; margin-block: 1.5rem 1.4rem; font-size: .9375rem; line-height: 1.3; }
+  .fill { background: var(--series); transition: transform .9s var(--smooth), filter .2s; }
+  .hit { border-radius: 6px; cursor: default; }
+  .hit:is(:hover, :focus-visible) .fill { filter: brightness(1.25); }
+
+  .hit.row { display: grid; gap: .3rem; padding-block: .25rem; }
+  .row-label { display: flex; justify-content: space-between; gap: .75rem; }
+  .row b { font: 700 1rem/1.3 var(--head); white-space: nowrap; }
+  .row-bar { --room: 0rem; display: flex; align-items: center; gap: .5rem; }
+  #chart1 .row-bar { --room: 5.75rem; }
+  #chart2 .row-bar { border-start-end-radius: 4px; border-end-end-radius: 4px; background: var(--track); }
+  .row .fill { flex: none; inline-size: calc((100% - var(--room)) * var(--part)); block-size: 16px; border-start-end-radius: 4px; border-end-end-radius: 4px; transform-origin: 0 50%; }
+  [dir="rtl"] .row .fill { transform-origin: 100% 50%; }
+  .chart.is-empty .row .fill { transform: scaleX(0); }
+  .group-name { font: 700 .9375rem/1.3 var(--head); }
+  .row + .group-name { margin-block-start: .6rem; }
+  .scale { display: flex; justify-content: space-between; font-size: .8125rem; color: var(--ink-soft); }
+
+  .axis-name { font-size: .8125rem; color: var(--ink-soft); }
+  .bins { position: relative; flex: 1; display: flex; margin-block: 1.4rem 1.5rem; margin-inline-start: 1.6rem; }
+  .grid-line { position: absolute; inset-inline: 0; block-size: 1px; background: var(--line); }
+  .grid-line span { position: absolute; right: calc(100% + .4rem); inset-block-start: -.65em; font-size: .8125rem; font-variant-numeric: tabular-nums; color: var(--ink-soft); }
+  .bin { position: relative; flex: 1; display: flex; align-items: flex-end; padding-inline: 1px; }
+  .bin .fill { inline-size: 100%; block-size: calc(100% * var(--part)); border-radius: 4px 4px 0 0; transform-origin: 50% 100%; }
+  .chart.is-empty .bin .fill { transform: scaleY(0); }
+  .bin b { position: absolute; inset-inline: 0; inset-block-end: calc(100% * var(--part) + .15rem); text-align: center; font: 700 .9375rem/1.2 var(--head); }
+  .tick-x { position: absolute; inset-block-start: calc(100% + .3rem); transform: translateX(-50%); font-size: .8125rem; font-variant-numeric: tabular-nums; color: var(--ink-soft); }
+  .median { position: absolute; inset-block: -1.2rem 0; border-left: 1.5px dashed var(--ink-soft); background: #f0effd; pointer-events: none; }
+  .median span { position: absolute; inset-block-start: -.2rem; left: .5rem; font-weight: 700; white-space: nowrap; }
+  .plot > .axis-name:last-child { text-align: center; }
+
+  .chart-tip { position: absolute; z-index: 2; display: grid; max-inline-size: calc(100% - 1rem); inline-size: max-content; padding: .5rem .8rem; border-radius: .8rem; background: var(--ink); color: #c9cdea; font-size: .875rem; line-height: 1.35; pointer-events: none; }
+  .chart-tip strong { color: var(--white); font: 700 1.1rem/1.3 var(--head); }
+  .chart-data { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+
   /* Film */
-  .film { padding-block: clamp(4rem, 7vw, 6.5rem) clamp(4.5rem, 8vw, 7.5rem); background: var(--sky); transition: background-color 1s ease; }
+  .film { padding-block: clamp(4rem, 7vw, 6.5rem) clamp(3.5rem, 6vw, 5.5rem); }
   .film-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: .75rem 2rem; margin-block-end: clamp(1.75rem, 3vw, 2.75rem); }
-  .film-sub { display: flex; align-items: center; gap: 1.25rem; }
-  .film-sub p { font-size: 1.2rem; line-height: 1.4; }
-  .player { display: grid; grid-template-columns: minmax(0, 1fr) minmax(17rem, 21rem); gap: clamp(1.25rem, 2.2vw, 2.25rem); align-items: stretch; }
-  .stage-wrap { position: relative; }
+  .film-sub { max-width: 35rem; font-size: 1.2rem; line-height: 1.4; }
+  .ways { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(1.25rem, 1.9vw, 1.75rem); }
+  .way { min-inline-size: 0; }
+  .way h3 { display: inline-flex; align-items: center; gap: .6rem; min-block-size: 3rem; margin-block-end: 1rem; padding-block: .5rem; padding-inline: 1.1rem 1.4rem; border-radius: 99rem; background: var(--white); font-size: clamp(1.15rem, 1.7vw, 1.45rem); font-weight: 700; letter-spacing: -.02em; line-height: 1.15; }
+  .way:first-child h3 { background: var(--ink); color: var(--yellow); }
+  .way p { min-block-size: 2.8em; margin-block-start: 1.1rem; font-weight: 500; line-height: 1.4; }
   .stage { position: relative; aspect-ratio: 16 / 10; overflow: hidden; background: var(--white); }
   .phone .stage { aspect-ratio: 1236 / 2517; border-radius: 10.5% / 5.2%; }
   .camera { position: absolute; inset: 0; transform-origin: 0 0; transition: transform 1.15s var(--smooth); }
   .camera img { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; border-radius: 0; visibility: hidden; }
   .camera img.under { visibility: visible; }
   .camera img.on { visibility: visible; z-index: 1; }
-  :is(#stage, #solveStage) .cursor { inline-size: clamp(20px, 3vw, 34px); block-size: clamp(20px, 3vw, 34px); }
+  :is(#askStage, #stage, #solveStage) .cursor { inline-size: clamp(20px, 3vw, 34px); block-size: clamp(20px, 3vw, 34px); }
 
-  .side { display: flex; flex-direction: column; }
-  .steps { display: flex; flex-direction: column; justify-content: space-between; flex: 1; gap: .25rem; }
-  .steps button { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: .85rem; inline-size: 100%; min-block-size: 2.75rem; padding: .7rem 1rem .8rem .8rem; border-radius: 1.25rem; text-align: start; overflow: hidden; transition: background .3s; }
-  [dir="rtl"] .steps button { padding: .7rem .8rem .8rem 1rem; }
+  /* Each screen gets half the width, so the group chat is drawn larger */
+  @media (min-width: 700px) {
+    .film .deskchat { font-size: 2cqw; }
+    .film .deskchat .chat { font-size: 2.1cqw; }
+    .film .deskchat :is(.day, .day + .msg + .msg) { display: none; }
+  }
+  #askStage .lens { display: none; }
+
+  .control { display: flex; align-items: center; gap: clamp(.75rem, 1.5vw, 1.25rem); margin-block-start: 1rem; }
+  .steps { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); flex: 1; gap: .35rem; }
+  .steps button { position: relative; display: flex; align-items: center; gap: .7rem; inline-size: 100%; block-size: 100%; min-block-size: 4rem; padding: .6rem .8rem .7rem; border-radius: 1.25rem; text-align: start; overflow: hidden; transition: background .3s; }
   .steps button:hover { background: rgb(255 255 255 / .45); }
   .steps button[aria-current] { background: var(--white); box-shadow: 0 14px 30px -16px rgb(11 16 51 / .5); }
-  .num { grid-row: span 2; display: grid; place-items: center; inline-size: 2rem; block-size: 2rem; border-radius: 50%; border: 2px solid var(--ink); font: 700 1rem/1 var(--head); }
+  .num { display: grid; place-items: center; flex: none; inline-size: 2rem; block-size: 2rem; border-radius: 50%; border: 2px solid var(--ink); font: 700 1rem/1 var(--head); }
   [aria-current] .num { background: var(--indigo); border-color: var(--indigo); color: var(--white); }
-  .steps strong { font: 700 1.125rem/1.3 var(--head); padding-block-start: .2rem; }
-  .steps small { font-size: 1rem; line-height: 1.4; color: #2b3154; }
+  .steps strong { font: 700 1.0625rem/1.2 var(--head); text-wrap: balance; }
   .progress { position: absolute; inset-block-end: 0; inset-inline: 0; block-size: 4px; background: var(--indigo); transform: scaleX(0); transform-origin: 0 50%; }
   [dir="rtl"] .progress { transform-origin: 100% 50%; }
   [aria-current] .progress { transform: scaleX(1); }
@@ -450,8 +531,11 @@
     .solver .copy, .rules { padding-inline: var(--pad); }
     .week { margin-block: 2rem 0; }
     .rules ul { grid-template-columns: repeat(2, minmax(0, auto)); justify-content: start; gap: .8rem 2rem; }
-    .player { grid-template-columns: minmax(0, 1fr); }
-    .steps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-block-start: 1.5rem; }
+    .ways { grid-template-columns: minmax(0, 44rem); justify-content: center; }
+    .charts { grid-template-columns: minmax(0, 44rem); grid-template-rows: none; justify-content: center; row-gap: clamp(1rem, 1.7vw, 1.5rem); }
+    .chart { grid-row: auto; grid-template-rows: none; }
+    .steps button { flex-direction: column; justify-content: center; gap: .4rem; text-align: center; }
+    .steps strong { font-size: 1rem; }
   }
 
   /* Phone */
@@ -478,6 +562,13 @@
     .hooks { grid-template-columns: minmax(0, 1fr); gap: .65rem; margin-block-start: 2rem; }
     .hooks a { min-block-size: 4.25rem; font-size: 1.15rem; padding-block: .5rem; }
     .hooks .dot { inline-size: 3.1rem; block-size: 3.1rem; }
+    .why h2 { text-wrap: balance; }
+    .swap { grid-template-columns: minmax(0, 1fr); }
+    .pain { padding-block-end: calc(var(--pad) + 1.5rem); padding-inline-end: var(--pad); }
+    .relief { padding-block-start: calc(var(--pad) + 1.5rem); padding-inline-start: var(--pad); }
+    .relief p:last-child { font-size: 1.125rem; }
+    .turn { inset-block-start: -1.625rem; inset-inline-start: calc(50% - 1.625rem); inline-size: 3.25rem; block-size: 3.25rem; }
+    .turn .arrow { rotate: 90deg; scale: none; }
     .vault { padding-inline: 1rem; padding-block-end: 2.5rem; }
     .vault .device { padding: 6px; border-radius: 14px; }
     .vault .app img { border-radius: 8px; }
@@ -492,9 +583,11 @@
     .took { grid-template-columns: minmax(0, 1fr); margin-inline: .5rem; }
     .said { font-size: 1.05rem; padding-inline: 1rem; }
     .rules ul { grid-template-columns: minmax(0, 1fr); }
-    .player { gap: 0; }
     .figures { grid-template-columns: minmax(0, 1fr); gap: 2.75rem; }
-    .stage-wrap { margin-inline: calc(var(--gutter) * -.5); }
+    .way .frame { margin-inline: calc(var(--gutter) * -.5); }
+    .way h3 { margin-block-end: .75rem; }
+    .way p { margin-block-start: .75rem; }
+    #askStage .lens { display: block; inset-block-end: 36%; max-inline-size: 90%; font-size: 5cqw; }
     .frame-bar { block-size: 24px; }
     .frame-bar i { inline-size: 8px; block-size: 8px; }
     /* Too small for the whole window, so the list keeps only its pictures */
@@ -504,17 +597,12 @@
     .deskchat .chat { font-size: 3.3cqw; }
     .deskchat .chat-foot { display: none; }
     .deskchat .chat .msg { max-inline-size: 75%; }
-    .now { display: block; order: -1; min-block-size: 9rem; padding-block-start: 1.75rem; }
-    .now strong { display: block; font: 800 1.6rem/1.15 var(--head); letter-spacing: -.02em; }
-    .now span { display: block; margin-block-start: .4rem; }
-    .side { flex-direction: row; flex-wrap: wrap; align-items: center; gap: .75rem; }
-    .now { inline-size: 100%; }
-    .film-sub { inline-size: 100%; justify-content: space-between; }
-    .steps { flex-direction: row; display: flex; gap: 0; margin: 0; }
-    .steps button { display: grid; place-items: center; grid-template-columns: auto; inline-size: 2.75rem; block-size: 2.75rem; padding: 0; border-radius: 50%; }
-    [dir="rtl"] .steps button { padding: 0; }
+    .control { flex-wrap: wrap; justify-content: space-between; margin-block-start: 1.25rem; }
+    .now { display: block; inline-size: 100%; font: 800 1.6rem/1.15 var(--head); letter-spacing: -.02em; }
+    .steps { display: flex; flex: none; gap: 0; }
+    .steps button { display: grid; place-items: center; inline-size: 2.75rem; block-size: 2.75rem; min-block-size: 0; padding: 0; border-radius: 50%; }
     .steps button[aria-current] { background: none; box-shadow: none; }
-    .steps strong, .steps small { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); padding: 0; }
+    .steps strong { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
     .steps button { overflow: visible; }
     .steps .progress { inset-inline: .5rem; inset-block-end: -.35rem; border-radius: 4px; }
   }
@@ -524,23 +612,44 @@
   }
 
   /* The one-time question about counting visits */
-  .ask { position: fixed; inset-block-end: 1rem; inset-inline-start: 1rem; z-index: 15; inline-size: min(23rem, calc(100% - 2rem)); padding: 1rem 1.15rem; border: 1px solid var(--line); border-radius: 1.5rem; background: var(--white); box-shadow: var(--shadow); font-size: .9375rem; line-height: 1.35; }
+  .ask { position: fixed; inset-block-end: 0; inset-inline: 0; z-index: 15; padding-block-end: env(safe-area-inset-bottom); border-block-start: 1px solid var(--line); background: var(--white); box-shadow: 0 -12px 32px -16px rgb(11 16 51 / .35); font-size: .9375rem; line-height: 1.35; animation: ask-in .25s ease-out; }
+  @keyframes ask-in { from { transform: translateY(100%); opacity: 0; } }
   .ask[hidden], footer a[hidden] { display: none !important; }
-  .ask h2 { font-size: 1.1rem; font-weight: 700; letter-spacing: 0; line-height: 1.25; }
-  .ask h2 + p { margin-block-start: .3rem; color: var(--ink-soft); }
-  .ask-row { display: flex; align-items: center; gap: .8rem; margin-block-start: .75rem; }
-  .ask-row b { display: block; font-weight: 700; }
-  .ask-row small { display: block; font-size: .8125rem; color: var(--ink-soft); }
+  .ask .wrap { display: flex; align-items: center; gap: 1.5rem; padding-block: .625rem; }
+  .ask-text { flex: 1; min-inline-size: 0; }
+  .ask h2 { font-size: 1rem; font-weight: 700; letter-spacing: 0; line-height: 1.25; }
+  .ask-text p { color: var(--ink-soft); }
+  .ask-row { display: flex; align-items: center; gap: .5rem; }
+  .ask-row b { font-weight: 700; }
+  .ask-row small { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .ask-switch { position: relative; flex: none; inline-size: 2.75rem; block-size: 1.6rem; border-radius: 99rem; background: #8b90ab; transition: background .2s; }
-  .ask-switch::before { content: ""; position: absolute; inset: -.6rem; }
+  .ask-switch::before { content: ""; position: absolute; inset: -.6rem 0; }
   .ask-switch::after { content: ""; position: absolute; inset-block-start: .2rem; inset-inline-start: .2rem; inline-size: 1.2rem; block-size: 1.2rem; border-radius: 50%; background: var(--white); transition: inset-inline-start .2s; }
   .ask-switch[aria-checked="true"] { background: var(--indigo); }
   .ask-switch[aria-checked="true"]::after { inset-inline-start: 1.35rem; }
   .ask-switch:disabled { opacity: .5; cursor: default; }
-  .ask-end { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-block-start: .9rem; }
-  .ask-end a { text-underline-offset: .25em; }
-  .ask-end .pill { min-block-size: 2.5rem; padding-inline: 1.1rem; font-size: .95rem; }
-  .asking footer { padding-block-end: 17rem; }
+  .ask-end { display: flex; align-items: center; gap: 1.5rem; }
+  .ask-end a { white-space: nowrap; text-underline-offset: .25em; }
+  .ask-end .pill { min-block-size: 2.75rem; padding-inline: 1.1rem; font-size: .95rem; }
+  .asking { scroll-padding-block-end: 5rem; }
+  .asking footer { padding-block-end: calc(5rem + env(safe-area-inset-bottom)); }
+  @media (max-width: 1099px) {
+    .ask .wrap { flex-wrap: wrap; gap: .5rem 1.5rem; }
+    .ask-text { flex-basis: 100%; }
+    .ask-end { flex: 1; justify-content: space-between; }
+    .asking { scroll-padding-block-end: 9rem; }
+    .asking footer { padding-block-end: calc(9rem + env(safe-area-inset-bottom)); }
+  }
+  /* Phone: each switch's name goes under it, so the controls fit one row */
+  @media (max-width: 699px) {
+    .ask { font-size: .875rem; }
+    .ask .wrap { column-gap: .5rem; }
+    .ask h2 { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .ask-row { flex-direction: column; gap: .15rem; min-inline-size: 2.75rem; font-size: .8125rem; }
+    .ask-end { gap: .5rem; }
+    .ask-end a { white-space: normal; text-align: center; }
+    .ask-end .pill { padding-inline: .9rem; }
+  }
 </style>
 </head>
 <body>
@@ -550,7 +659,9 @@
     <a class="brand" href="#top"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMAAAADACAYAAABS3GwHAAAACXBIWXMAAAsTAAALEwEAmpwYAAAgAElEQVR4nO1dB5gURRae2UBUYQHJCBKULCiI5KzEU49wBAEFyVlAkiCiHkhQcpCoBwqCSFJyWrIERVgkLzlIZpe07Pa773+7A8vudHV1z+yk7v++uvPWme6e6npVL/zvPRtZsGBi2Lz9ABYseBOWAFgwNSwBsGBqWAJgwdSwBMCCqWEJgAVTwxIAC6aGJQAWTA1LACyYGpYAWDA1LAGwYGpYAmDB1LAEwIKpYQmABVPDEgALpoYlABZMDUsALJgalgBYMDUsAbBgalgCYMHUsATAgqlhCYAFU8MSAAumhiUAFkwNSwAsmBqWAFgwNSwBcBMUBQP/RfTg/gO6ePEiHTt2jNavX08rlq+gRYsW04QJE2jYsGE0YMAA+vjjj6l///78z1988QVNmzaNfv75Z1q9ejWFh2+hM2fO0D///EP379/n6/K1LbgdlgC4iIcPH9LefXvp2xnfUvdu3ahy5cpUpEgRypgxI6VLl46Cg4LJZrNpDrv9yT8HBwfTc889R5kyZaJixYpT1WpVqXPnzjRy5Ehau3YtXblyxds/O2BgCYAksP9iF751+zaFh4fTZ599RtWqVaNnn31GaoG7c9jtdsqbNy81a9aMJk6cSPv27adbt29Zp4QBWAIggbt379KyZcvovffeozy58/AO7elFLxohISGUJ08eFog5c+bShQsXNH+TJSrxsARABTExMfT7779Tly5dKHfu3Lzrenuhy54OadKkodq1a9Ps2bPp8uXLFBcXF3+CeXtSfRCWACTB7du36YcffqDy5ctTaGio1xe0qyNL5szUunVr2rhhAz169Mjb0+tzsAQgATdu3KDRo0dRoUKF/Ga31zOCQ4KpTJkyNG/ePIqOjvL2dPsMTC8A169fp7Fjx1L2bNndrpenS5+OXnzxRSpatCg1btyEevToQT179qRPPvmERowYQaNHj6YRI0bS4MGDqXv37qxutWnTmsq+/joLYpYsWSgoKMitAmm32algwULskr1z5w6ZHaYVgJiHMTTj2xlUoEABNywsO+XIkZ3eeust9u9Dhdq/fz+dO3eObYnEcDhqxPq4wv/566+/WFhy5szl9hMBQvXyyy/zifDg4UMyK0wnADAIw7duZXXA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" alt=""><span>Tumbleweed</span><span class="alpha-badge nav-alpha" data-i18n="alpha_badge">Alpha</span></a>
     <nav class="links" data-i18n-label="nav_label" aria-label="Page sections">
       <a href="#why" data-i18n="nav_why">Why</a>
-      <a href="#film" data-i18n="nav_film">How</a>
+      <a href="#how" data-i18n="nav_how">How</a>
+      <a href="#try" data-i18n="nav_demo">Demo</a>
+      <a href="#numbers" data-i18n="nav_tested">Tested</a>
     </nav>
     <div class="lang">
       <button type="button" data-lang="en" lang="en" aria-pressed="true">EN</button>
@@ -659,43 +770,173 @@
 
     <div class="wrap">
       <ul class="hooks">
-        <li><a href="#ai"><span class="dot"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2.5"/><path d="M10 10h4v4h-4zM9.5 2.5V6M14.5 2.5V6M9.5 18v3.5M14.5 18v3.5M2.5 9.5H6M2.5 14.5H6M18 9.5h3.5M18 14.5h3.5"/></svg></span><span data-i18n="hook2">A smart, simple model that runs on your device</span><svg class="icon down" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg></a></li>
+        <li><a href="#ai"><span class="dot"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2.5"/><path d="M10 10h4v4h-4zM9.5 2.5V6M14.5 2.5V6M9.5 18v3.5M14.5 18v3.5M2.5 9.5H6M2.5 14.5H6M18 9.5h3.5M18 14.5h3.5"/></svg></span><span data-i18n="hook2">A smart, simple AI model that runs on your device</span><svg class="icon down" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg></a></li>
         <li><a href="#privacy"><span class="dot"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5M12 14.5v2"/></svg></span><span data-i18n="hook1">Private by design</span><svg class="icon down" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg></a></li>
         <li><a href="#solver"><span class="dot"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span data-i18n="hook3">A schedule in seconds</span><svg class="icon down" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg></a></li>
       </ul>
     </div>
   </section>
 
-  <section class="try" id="try">
-    <div class="wrap">
-      <div class="try-head">
-        <h2 data-i18n="try_title">Take it for a spin</h2>
-        <p data-i18n="try_sub">This is the real app, open on a sample restaurant. Add people, change availability, find a schedule. Nothing you do here is saved</p>
+  <section class="why wrap" id="why">
+    <h2>
+      <span data-i18n="why_title">Rostering is a weekly headache</span>
+      <span data-i18n="why_title2">It doesn't have to be…</span>
+    </h2>
+    <ul class="swaps">
+      <li class="swap">
+        <div class="pain">
+          <p class="eyebrow" data-i18n="why_today">Today</p>
+          <h3><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span data-i18n="w1_pain_t">Hours of work</span></h3>
+          <p data-i18n="w1_pain_d">Who can work, who swapped, who's off. Every week you start again, usually in a clunky Excel sheet</p>
+        </div>
+        <div class="relief">
+          <span class="turn"><svg class="icon arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+          <p class="eyebrow" data-i18n="why_with">With Tumbleweed</p>
+          <h3 data-i18n="w1_fix_t">A full week in seconds</h3>
+          <p data-i18n="w1_fix_d">Tumbleweed works out who goes where and fills every shift, in about the time it takes to press a button</p>
+        </div>
+      </li>
+      <li class="swap">
+        <div class="pain">
+          <p class="eyebrow" data-i18n="why_today">Today</p>
+          <h3><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4" width="17" height="7" rx="2"/><rect x="3.5" y="13" width="17" height="7" rx="2"/><path d="M7.5 7.5h.01M7.5 16.5h.01"/></svg><span data-i18n="w2_pain_t">Heavy, clunky and expensive</span></h3>
+          <p data-i18n="w2_pain_d">Most scheduling systems want an account, a subscription and your team's details on their servers. AI costs extra</p>
+        </div>
+        <div class="relief">
+          <span class="turn"><svg class="icon arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+          <p class="eyebrow" data-i18n="why_with">With Tumbleweed</p>
+          <h3 data-i18n="w2_fix_t">Open a page and start</h3>
+          <p data-i18n="w2_fix_d">AI is expensive? Not when it runs on your device. Everything here runs in your browser, free. No sign-up, no cloud costs, and your team's details stay with you</p>
+        </div>
+      </li>
+      <li class="swap">
+        <div class="pain">
+          <p class="eyebrow" data-i18n="why_today">Today</p>
+          <h3><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3.5l14.5 8.2-6.2 1.6-3.2 5.9z"/></svg><span data-i18n="w3_pain_t">A million tiring clicks</span></h3>
+          <p data-i18n="w3_pain_d">Menus, forms and dropdowns for every small change</p>
+        </div>
+        <div class="relief">
+          <span class="turn"><svg class="icon arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+          <p class="eyebrow" data-i18n="why_with">With Tumbleweed</p>
+          <h3 data-i18n="w3_fix_t">That's what AI is for</h3>
+          <p data-i18n="w3_fix_d">Type "Emma can't work tomorrow" and the built-in AI makes the change. Clicks are still there for touch-ups</p>
+        </div>
+      </li>
+    </ul>
+  </section>
+
+  <section class="how" id="how">
+    <div class="film" id="film">
+      <div class="wrap">
+        <div class="film-head">
+          <h2 data-i18n="how_title">How it works</h2>
+          <p class="film-sub" data-i18n="film_sub">The same five steps, two ways. Real screens from the app, with a demo restaurant</p>
+        </div>
+        <div class="ways">
+          <div class="way">
+            <h3><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h14a2 2 0 0 1 2 2v8.5a2 2 0 0 1-2 2h-7.5L7 20.5V17H5a2 2 0 0 1-2-2V6.5a2 2 0 0 1 2-2zM8 9h8M8 12.5h5"/></svg><span data-i18n="way_ai">Text the AI assistant</span></h3>
+            <div class="frame" dir="ltr">
+              <div class="frame-bar" aria-hidden="true"><i></i><i></i><i></i></div>
+              <div class="stage" id="askStage" role="img" data-i18n-label="alt_film_ai" aria-label="The assistant's way, one screen per step: the sentence that adds the Bar post and Emma, Emma marked as a bartender, a bartender required at the Bar, the roster filled after typing Fill the roster, and the share dialog, then a drawing of the link arriving in a group chat">
+                <div class="camera">
+                  <img class="on" data-shot="d01" src="shots/ask-d-01-start.webp" data-file="ask-d-01-start.webp" alt="" loading="lazy">
+                  <img data-shot="d02" data-file="ask-d-02-add-typed.webp" alt="">
+                  <img data-shot="d03" data-file="ask-d-03-add-card.webp" alt="">
+                  <img data-shot="d04" data-file="ask-d-04-add-done.webp" alt="">
+                  <img data-shot="d05" data-file="ask-d-05-emma.webp" alt="">
+                  <img data-shot="d06" data-file="ask-d-06-emma-pick.webp" alt="">
+                  <img data-shot="d07" data-file="ask-d-07-emma-done.webp" alt="">
+                  <img data-shot="d08" data-file="ask-d-08-bar-open.webp" alt="">
+                  <img data-shot="d09" data-file="ask-d-09-bar-set.webp" alt="">
+                  <img data-shot="d12" data-file="ask-d-12-fill-typed.webp" alt="">
+                  <img data-shot="d13" data-file="ask-d-13-fill-card.webp" alt="">
+                  <img data-shot="d14" data-file="ask-d-14-solved.webp" alt="">
+                  <img data-shot="d15" data-file="ask-d-15-share.webp" alt="">
+                  <img data-shot="d16" data-file="ask-d-16-whatsapp.webp" alt="">
+                  <span class="typed" aria-hidden="true"></span>
+                </div>
+                <span class="lens" aria-hidden="true"></span>
+                <span class="cursor" style="opacity:0"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2l16 9.5-7 1.6L9.4 20z" fill="#0b1033" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg></span>
+              </div>
+            </div>
+            <p id="askText">&quot;Add a Bar post and a teammate named Emma&quot;</p>
+          </div>
+          <div class="way">
+            <h3><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3.5l14.5 8.6-6.4 1.5L9.9 19.5z"/></svg><span data-i18n="way_click">Or click your way to the roster</span></h3>
+            <div class="frame" dir="ltr">
+              <div class="frame-bar" aria-hidden="true"><i></i><i></i><i></i></div>
+              <div class="stage" id="stage" role="img" data-i18n-label="alt_film_click" aria-label="The clicking way, one screen per step: adding the Bar post, adding Emma as a bartender, requiring a bartender at the Bar, the roster filled after pressing Find a schedule, and the share dialog, then a drawing of the link arriving in a group chat">
+                <div class="camera">
+                  <img class="on" data-shot="d01" src="shots/flow-d-01-start.webp" data-file="flow-d-01-start.webp" alt="" loading="lazy">
+                  <img data-shot="d02" data-file="flow-d-02-post-new.webp" alt="">
+                  <img data-shot="d03" data-file="flow-d-03-post-typed.webp" alt="">
+                  <img data-shot="d04" data-file="flow-d-04-post-added.webp" alt="">
+                  <img data-shot="d05" data-file="flow-d-05-staff-new.webp" alt="">
+                  <img data-shot="d06" data-file="flow-d-06-staff-typed.webp" alt="">
+                  <img data-shot="d07" data-file="flow-d-07-staff-named.webp" alt="">
+                  <img data-shot="d08" data-file="flow-d-08-qualification-pick.webp" alt="">
+                  <img data-shot="d09" data-file="flow-d-09-qualification-given.webp" alt="">
+                  <img data-shot="d10" data-file="flow-d-10-requirement-open.webp" alt="">
+                  <img data-shot="d11" data-file="flow-d-11-requirement-set.webp" alt="">
+                  <img data-shot="d12" data-file="flow-d-12-requirement-done.webp" alt="">
+                  <img data-shot="d13" data-file="flow-d-13-solved.webp" alt="">
+                  <img data-shot="d14" data-file="flow-d-14-share.webp" alt="">
+                  <img data-shot="d15" data-file="flow-d-15-whatsapp.webp" alt="">
+                </div>
+                <span class="cursor" style="opacity:0"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2l16 9.5-7 1.6L9.4 20z" fill="#0b1033" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg></span>
+              </div>
+            </div>
+            <p id="clickText">Type a name. Kitchen, Bar, Floor, whatever your place has</p>
+          </div>
+        </div>
+        <div class="control">
+          <p class="now" id="nowTitle" aria-hidden="true">Add a post</p>
+          <button type="button" class="toggle" id="toggle" aria-label="Play">
+            <svg class="icon i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>
+            <svg class="icon i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 6v12M15.5 6v12" stroke-width="4"/></svg>
+          </button>
+          <ol class="steps" id="steps">
+            <li><button type="button" aria-current="step"><span class="num">1</span><strong data-i18n="f1_t">Add a post</strong><i class="progress"></i></button></li>
+            <li><button type="button"><span class="num">2</span><strong data-i18n="f2_t">Add a teammate</strong><i class="progress"></i></button></li>
+            <li><button type="button"><span class="num">3</span><strong data-i18n="f3_t">Say what a post needs</strong><i class="progress"></i></button></li>
+            <li><button type="button"><span class="num">4</span><strong data-i18n="f4_t">Find a schedule</strong><i class="progress"></i></button></li>
+            <li><button type="button"><span class="num">5</span><strong data-i18n="f5_t">Share it on WhatsApp</strong><i class="progress"></i></button></li>
+          </ol>
+        </div>
       </div>
-      <div class="try-show is-empty" id="tryShow" dir="ltr">
-        <span class="bar"></span><span class="bar"></span><span class="bar"></span><span class="bar"></span>
-        <div class="try-window frame">
-          <div class="frame-bar" aria-hidden="true"><i></i><i></i><i></i></div>
-          <div class="try-stage" id="tryStage">
-            <a class="try-open" id="tryOpen" href="/demo/?demo=1" data-app="/demo/?demo=1&amp;lang=">
-              <img src="shots/try-demo.webp" data-file="try-demo.webp" width="2560" height="1600" loading="lazy" data-i18n-alt="alt_try" alt="The app open on a sample restaurant: an empty weekly roster for Kitchen, Floor and Host, the staff list, and the assistant chat at the side">
-              <span class="pill"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg><span class="try-go" data-i18n="try_cta">Try it live</span><span class="try-wait" data-i18n="try_wait">Opening the app…</span></span>
-            </a>
+    </div>
+
+    <div class="try" id="try">
+      <div class="wrap">
+        <div class="try-head">
+          <h3 data-i18n="try_title">Now take it for a spin</h3>
+          <p data-i18n="try_sub">This is the real app, open on a sample restaurant. Add people, change availability, find a schedule. Nothing you do here is saved</p>
+        </div>
+        <div class="try-show is-empty" id="tryShow" dir="ltr">
+          <span class="bar"></span><span class="bar"></span><span class="bar"></span><span class="bar"></span>
+          <div class="try-window frame">
+            <div class="frame-bar" aria-hidden="true"><i></i><i></i><i></i></div>
+            <div class="try-stage" id="tryStage">
+              <a class="try-open" id="tryOpen" href="/demo/?demo=1" data-app="/demo/?demo=1&amp;lang=">
+                <img src="shots/try-demo.webp" data-file="try-demo.webp" width="2560" height="1600" loading="lazy" data-i18n-alt="alt_try" alt="The app open on a sample restaurant: an empty weekly roster for Kitchen, Floor and Host, the staff list, and the assistant chat at the side">
+                <span class="pill"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg><span class="try-go" data-i18n="try_cta">Try it live</span><span class="try-wait" data-i18n="try_wait">Opening the app…</span></span>
+              </a>
+            </div>
           </div>
         </div>
       </div>
     </div>
   </section>
 
-  <section class="why wrap" id="why">
-    <h2 data-i18n="why_title">Built differently, on purpose</h2>
+  <section class="different wrap" id="different">
+    <h2 data-i18n="diff_title">Built differently, on purpose</h2>
     <div class="panels">
 
       <article class="panel ai" id="ai">
         <div class="copy">
           <p class="eyebrow" data-i18n="a_eyebrow">01 · The assistant</p>
           <h3 data-i18n="a_title">A smart model, kept simple</h3>
-          <p data-i18n="a_text">It has one job: turning a sentence like "Emma can't work tomorrow" into a roster change. It was trained for rosters, in Hebrew and English. It runs inside your browser, so what you type is not sent to any server.</p>
+          <p data-i18n="a_text">It has one job: turning a sentence like "Emma can't work tomorrow" into a roster change. It was trained for rosters, in Hebrew and English. It runs inside your browser, so what you type is not sent to any server or cloud.</p>
           <ul class="chips">
             <li data-i18n="a_f1">English + Hebrew</li>
             <li data-i18n="a_f2">No cloud AI</li>
@@ -716,7 +957,7 @@
           <p data-i18n="p_text">No account and no Tumbleweed server. Names, availability and shifts are saved in your own browser. They go somewhere else only if you choose to sync with your own Google Drive or share the roster. If you agree, this page and the app count visits and which features get used, never names, shifts or anything you type.</p>
           <ul class="chips">
             <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span data-i18n="p_f1">No sign-up</span></li>
-            <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span data-i18n="p_f2">No Tumbleweed server</span></li>
+            <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span data-i18n="p_f2">No server</span></li>
             <li><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span data-i18n="p_f3">Scheduling works offline</span></li>
           </ul>
         </div>
@@ -770,58 +1011,36 @@
       <div><strong data-i18n="n1_big">87%</strong><p data-i18n="n1_t">of commands understood exactly. Tested on 1,314 commands, in Hebrew and English</p><small data-i18n="n1_d">Our own tests of the model the app ships. Hebrew 92%, English 85%</small></div>
       <div><strong data-i18n="n2_big">~2 s</strong><p data-i18n="n2_t">to schedule a week for 40 people and 15 posts, the first time</p><small data-i18n="n2_d">*On a supported device. About half a second on later visits and after changes. Timed from the click to the filled roster. A phone or an older laptop will take longer</small></div>
     </div>
-  </section>
-
-  <section class="film" id="film">
-    <div class="wrap">
-      <div class="film-head">
-        <h2 data-i18n="film_title">Prefer clicking? It's five steps</h2>
-        <div class="film-sub">
-          <p data-i18n="film_sub">Real screens from the app, with a demo restaurant</p>
-          <button type="button" class="toggle" id="toggle" aria-label="Play">
-          <svg class="icon i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>
-          <svg class="icon i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 6v12M15.5 6v12" stroke-width="4"/></svg>
-        </button>
+    <div class="charts">
+      <article class="chart" id="chart1" aria-labelledby="chart1Title" aria-describedby="chart1Sub">
+        <div>
+          <h3 id="chart1Title" data-i18n="c1_t">A week's roster, filled in</h3>
+          <p id="chart1Sub" data-i18n="c1_sub">Seconds from the click to the filled roster, by team size*</p>
         </div>
-      </div>
-      <div class="player">
-        <div class="stage-wrap" id="stageWrap" dir="ltr">
-          <div class="frame">
-            <div class="frame-bar" aria-hidden="true"><i></i><i></i><i></i></div>
-            <div class="stage" id="stage" role="img" data-i18n-label="alt_film" aria-label="Screens from the app, one per step: adding the Bar post, adding Emma as a bartender, requiring a bartender at the Bar, the filled roster, and the share dialog, then a drawing of the link arriving in a group chat on a computer">
-              <div class="camera">
-                <img class="on" data-shot="d01" src="shots/flow-d-01-start.webp" data-file="flow-d-01-start.webp" alt="" loading="lazy">
-                <img data-shot="d02" data-file="flow-d-02-post-new.webp" alt="">
-                <img data-shot="d03" data-file="flow-d-03-post-typed.webp" alt="">
-                <img data-shot="d04" data-file="flow-d-04-post-added.webp" alt="">
-                <img data-shot="d05" data-file="flow-d-05-staff-new.webp" alt="">
-                <img data-shot="d06" data-file="flow-d-06-staff-typed.webp" alt="">
-                <img data-shot="d07" data-file="flow-d-07-staff-named.webp" alt="">
-                <img data-shot="d08" data-file="flow-d-08-qualification-pick.webp" alt="">
-                <img data-shot="d09" data-file="flow-d-09-qualification-given.webp" alt="">
-                <img data-shot="d10" data-file="flow-d-10-requirement-open.webp" alt="">
-                <img data-shot="d11" data-file="flow-d-11-requirement-set.webp" alt="">
-                <img data-shot="d12" data-file="flow-d-12-requirement-done.webp" alt="">
-                <img data-shot="d13" data-file="flow-d-13-solved.webp" alt="">
-                <img data-shot="d14" data-file="flow-d-14-share.webp" alt="">
-                <img data-shot="d15" data-file="flow-d-15-whatsapp.webp" alt="">
-              </div>
-              <span class="cursor" style="opacity:0"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2l16 9.5-7 1.6L9.4 20z" fill="#0b1033" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg></span>
-            </div>
-          </div>
+        <div class="plot"></div>
+        <small data-i18n="c1_note">*On a supported device, after the solver has run once. Three shifts a day, everyone available, no qualifications</small>
+        <div class="chart-data"></div>
+      </article>
+      <article class="chart" id="chart2" aria-labelledby="chart2Title" aria-describedby="chart2Sub">
+        <div>
+          <h3 id="chart2Title" data-i18n="c2_t">Commands understood exactly</h3>
+          <p id="chart2Sub" data-i18n="c2_sub">Share of the test commands the assistant got exactly right</p>
         </div>
-        <div class="side">
-          <p class="now" aria-hidden="true"><strong id="nowTitle">Add a post</strong><span id="nowText">Type a name. Kitchen, Bar, Floor, whatever your place has</span></p>
-          <ol class="steps" id="steps">
-            <li><button type="button" aria-current="step"><span class="num">1</span><strong data-i18n="f1_t">Add a post</strong><small data-i18n="f1_d">Type a name. Kitchen, Bar, Floor, whatever your place has</small><i class="progress"></i></button></li>
-            <li><button type="button"><span class="num">2</span><strong data-i18n="f2_t">Add a teammate</strong><small data-i18n="f2_d">Give them a qualification, like Bartender</small><i class="progress"></i></button></li>
-            <li><button type="button"><span class="num">3</span><strong data-i18n="f3_t">Say what a post needs</strong><small data-i18n="f3_d">Only bartenders at the Bar</small><i class="progress"></i></button></li>
-            <li><button type="button"><span class="num">4</span><strong data-i18n="f4_t">Press Find a schedule</strong><small data-i18n="f4_d">Every shift is filled</small><i class="progress"></i></button></li>
-            <li><button type="button"><span class="num">5</span><strong data-i18n="f5_t">Share it on WhatsApp</strong><small data-i18n="f5_d">Send a live link to the team's group, and publish again when something changes</small><i class="progress"></i></button></li>
-          </ol>
+        <div class="plot"></div>
+        <small data-i18n="c2_note">The same 1,314 commands, split two ways: by language, and by how many changes the command asks for</small>
+        <div class="chart-data"></div>
+      </article>
+      <article class="chart" id="chart3" aria-labelledby="chart3Title" aria-describedby="chart3Sub">
+        <div>
+          <h3 id="chart3Title" data-i18n="c3_t">How fast the assistant answers</h3>
+          <p id="chart3Sub" data-i18n="c3_sub">73% under 2 s*, over 199 test sentences</p>
         </div>
-      </div>
+        <div class="plot"></div>
+        <small data-i18n="c3_note">*On a supported device with WebGPU, the model running in the browser. Without WebGPU it is far slower</small>
+        <div class="chart-data"></div>
+      </article>
     </div>
+    <p class="source"><a href="https://github.com/gilador/Tumbleweed/blob/main/docs/measurements.md" target="_blank" rel="noopener" data-i18n="n_source">See how these numbers were measured</a></p>
   </section>
 
   <section class="end">
@@ -989,19 +1208,23 @@
 </dialog>
 
 <section class="ask" id="ask" aria-labelledby="askTitle" hidden>
-  <h2 id="askTitle" data-i18n="ask_title">Help make Tumbleweed better</h2>
-  <p data-i18n="ask_text">With your OK we count visits and clicks, and never send names, shifts or anything you type</p>
-  <div class="ask-row">
-    <button type="button" class="ask-switch" id="askVisits" role="switch" aria-checked="true" aria-labelledby="askVisitsName" aria-describedby="askVisitsHint"></button>
-    <span><b id="askVisitsName" data-i18n="ask_visits">Visits</b><small id="askVisitsHint" data-i18n="ask_visits_d">How many people come by, using a random number kept in this browser</small></span>
-  </div>
-  <div class="ask-row">
-    <button type="button" class="ask-switch" id="askUsage" role="switch" aria-checked="true" aria-labelledby="askUsageName" aria-describedby="askUsageHint"></button>
-    <span><b id="askUsageName" data-i18n="ask_usage">Usage</b><small id="askUsageHint" data-i18n="ask_usage_d">Which buttons and features get used, never what you type</small></span>
-  </div>
-  <div class="ask-end">
-    <a href="#privacy-policy" data-legal data-i18n="foot_privacy">Privacy Policy</a>
-    <button type="button" class="pill small" id="askSave" data-i18n="ask_save">Save choice</button>
+  <div class="wrap">
+    <div class="ask-text">
+      <h2 id="askTitle" data-i18n="ask_title">Help make Tumbleweed better</h2>
+      <p data-i18n="ask_text">With your OK we count visits and clicks, and never send names, shifts or anything you type</p>
+    </div>
+    <div class="ask-row" data-i18n-title="ask_visits_d" title="How many people come by, using a random number kept in this browser">
+      <button type="button" class="ask-switch" id="askVisits" role="switch" aria-checked="true" aria-labelledby="askVisitsName" aria-describedby="askVisitsHint"></button>
+      <span><b id="askVisitsName" data-i18n="ask_visits">Visits</b><small id="askVisitsHint" data-i18n="ask_visits_d">How many people come by, using a random number kept in this browser</small></span>
+    </div>
+    <div class="ask-row" data-i18n-title="ask_usage_d" title="Which buttons and features get used, never what you type">
+      <button type="button" class="ask-switch" id="askUsage" role="switch" aria-checked="true" aria-labelledby="askUsageName" aria-describedby="askUsageHint"></button>
+      <span><b id="askUsageName" data-i18n="ask_usage">Usage</b><small id="askUsageHint" data-i18n="ask_usage_d">Which buttons and features get used, never what you type</small></span>
+    </div>
+    <div class="ask-end">
+      <a href="#privacy-policy" data-legal data-i18n="foot_privacy">Privacy Policy</a>
+      <button type="button" class="pill small" id="askSave" data-i18n="ask_save">Save choice</button>
+    </div>
   </div>
 </section>
 
@@ -1014,7 +1237,9 @@
     en: {
       nav_label: "Page sections",
       nav_why: "Why",
-      nav_film: "How",
+      nav_how: "How",
+      nav_demo: "Demo",
+      nav_tested: "Tested",
       hero_label: "AI roster maker · in your browser · no sign-up",
       hero_title: "Stop losing hours to the weekly roster {Just say what you need}",
       hero_sub: "Type it the way you'd say it, in English or Hebrew, and the assistant sets it up. Then touch up by hand if you like. It all happens inside your browser, with 100% privacy.",
@@ -1022,7 +1247,7 @@
       alpha_badge: "Alpha",
       alpha_note: "Still early, so you may run into bugs",
       hook1: "Private by design",
-      hook2: "A smart, simple model that runs on your device",
+      hook2: "A smart, simple AI model that runs on your device",
       hook3: "A schedule in seconds",
       h1_t: "Just ask",
       h2_t: "Touch up by hand",
@@ -1035,6 +1260,28 @@
       n2_big: "~2 s",
       n2_t: "to schedule a week for 40 people and 15 posts, the first time",
       n2_d: "*On a supported device. About half a second on later visits and after changes. Timed from the click to the filled roster. A phone or an older laptop will take longer",
+      c_seconds: "{n} s",
+      c1_t: "A week's roster, filled in",
+      c1_sub: "Seconds from the click to the filled roster, by team size*",
+      c1_note: "*On a supported device, after the solver has run once. Three shifts a day, everyone available, no qualifications",
+      c1_row: "{people} people · {posts} posts",
+      c1_shifts: "{n} shifts to fill",
+      c1_cols: ["People", "Posts", "Shifts to fill", "Seconds"],
+      c2_t: "Commands understood exactly",
+      c2_sub: "Share of the test commands the assistant got exactly right",
+      c2_note: "The same 1,314 commands, split two ways: by language, and by how many changes the command asks for",
+      c2_groups: ["By language", "By kind of command"],
+      c2_rows: ["Hebrew", "English", "One step", "Two or more steps"],
+      c2_count: "{right} of {all} commands",
+      c2_cols: ["Commands", "Right", "Of", "Percent"],
+      c3_t: "How fast the assistant answers",
+      c3_sub: "73% under 2 s*, over 199 test sentences",
+      c3_note: "*On a supported device with WebGPU, the model running in the browser. Without WebGPU it is far slower",
+      n_source: "See how these numbers were measured",
+      c3_x: "Seconds to answer",
+      c3_y: "Sentences",
+      c3_median: "Median",
+      c3_count: "{n} sentences",
       g_name: "Corner Bistro team",
       g_today: "Today",
       g_ask1: "Is next week's roster ready?",
@@ -1050,24 +1297,40 @@
       g_p4: "Ben",
       g_all: "Ava, Ben, Chloe, Emma, Ethan",
       chats: [["Ava", "See you tomorrow", "17:40"], ["Kitchen", "The order is here", "16:05"], ["Ben", "Thanks", "15:20"], ["Suppliers", "Delivery on Sunday", "12:11"], ["Chloe", "On my way", "11:48"], ["Noah", "Sounds good", "09:30"]],
-      try_title: "Take it for a spin",
+      why_title: "Rostering is a weekly headache",
+      why_title2: "It doesn't have to be…",
+      why_today: "Today",
+      why_with: "With Tumbleweed",
+      w1_pain_t: "Hours of work",
+      w1_pain_d: "Who can work, who swapped, who's off. Every week you start again, usually in a clunky Excel sheet",
+      w1_fix_t: "A full week in seconds",
+      w1_fix_d: "Tumbleweed works out who goes where and fills every shift, in about the time it takes to press a button",
+      w2_pain_t: "Heavy, clunky and expensive",
+      w2_pain_d: "Most scheduling systems want an account, a subscription and your team's details on their servers. AI costs extra",
+      w2_fix_t: "Open a page and start",
+      w2_fix_d: "AI is expensive? Not when it runs on your device. Everything here runs in your browser, free. No sign-up, no cloud costs, and your team's details stay with you",
+      w3_pain_t: "A million tiring clicks",
+      w3_pain_d: "Menus, forms and dropdowns for every small change",
+      w3_fix_t: "That's what AI is for",
+      w3_fix_d: "Type \"Emma can't work tomorrow\" and the built-in AI makes the change. Clicks are still there for touch-ups",
+      try_title: "Now take it for a spin",
       try_sub: "This is the real app, open on a sample restaurant. Add people, change availability, find a schedule. Nothing you do here is saved",
       try_cta: "Try it live",
       try_wait: "Opening the app…",
       try_frame: "Tumbleweed demo: the real app with a sample restaurant",
       alt_try: "The app open on a sample restaurant: an empty weekly roster for Kitchen, Floor and Host, the staff list, and the assistant chat at the side",
-      why_title: "Built differently, on purpose",
+      diff_title: "Built differently, on purpose",
       p_eyebrow: "02 · Privacy",
       p_title: "Your roster stays on your device",
       p_text: "No account and no Tumbleweed server. Names, availability and shifts are saved in your own browser. They go somewhere else only if you choose to sync with your own Google Drive or share the roster. If you agree, this page and the app count visits and which features get used, never names, shifts or anything you type.",
       p_seal: "Saved on this device",
       p_offline: "No connection needed",
       p_f1: "No sign-up",
-      p_f2: "No Tumbleweed server",
+      p_f2: "No server",
       p_f3: "Scheduling works offline",
       a_eyebrow: "01 · The assistant",
       a_title: "A smart model, kept simple",
-      a_text: "It has one job: turning a sentence like \"Emma can't work tomorrow\" into a roster change. It was trained for rosters, in Hebrew and English. It runs inside your browser, so what you type is not sent to any server.",
+      a_text: "It has one job: turning a sentence like \"Emma can't work tomorrow\" into a roster change. It was trained for rosters, in Hebrew and English. It runs inside your browser, so what you type is not sent to any server or cloud.",
       a_f1: "English + Hebrew",
       a_f2: "No cloud AI",
       a_say1: "Emma can't work tomorrow",
@@ -1082,18 +1345,25 @@
       s_r3: "One post at a time",
       s_r4: "No two shifts in a row",
       s_r5: "Only people with the required qualification",
-      film_title: "Prefer clicking? It's five steps",
-      film_sub: "Real screens from the app, with a demo restaurant",
+      how_title: "How it works",
+      film_sub: "The same five steps, two ways. Real screens from the app, with a demo restaurant",
+      way_ai: "Text the AI assistant",
+      way_click: "Or click your way to the roster",
       f1_t: "Add a post",
       f1_d: "Type a name. Kitchen, Bar, Floor, whatever your place has",
+      f1_ai: "\"Add a Bar post and a teammate named Emma\"",
       f2_t: "Add a teammate",
       f2_d: "Give them a qualification, like Bartender",
+      f2_ai: "Emma is already in, from that same sentence. Just pick her qualification",
       f3_t: "Say what a post needs",
       f3_d: "Only bartenders at the Bar",
-      f4_t: "Press Find a schedule",
+      f3_ai: "Two clicks: the Bar needs a bartender",
+      f4_t: "Find a schedule",
       f4_d: "Every shift is filled",
+      f4_ai: "\"Fill the roster\"",
       f5_t: "Share it on WhatsApp",
       f5_d: "Send a live link to the team's group, and publish again when something changes",
+      f5_ai: "Sharing works the same, whichever way you built it",
       end_title: "Next week's roster is one sentence away",
       end_cta: "Go to the app",
       foot_source: "Source code",
@@ -1118,12 +1388,15 @@
       alt_dark: "The whole app screen in the dark theme, saved in the browser: Kitchen, Bar and Floor with a name on every shift, the Staff, Availability and Qualifications cards below, and the assistant chat at the side",
       alt_assistant: "The assistant open in the app on a phone",
       alt_week: "A full-screen weekly roster with 15 posts and a name on every shift, and the app's own message: Shift assignments have been optimized successfully (477ms)",
-      alt_film: "Screens from the app, one per step: adding the Bar post, adding Emma as a bartender, requiring a bartender at the Bar, the filled roster, and the share dialog, then a drawing of the link arriving in a group chat on a computer"
+      alt_film_ai: "The assistant's way, one screen per step: the sentence that adds the Bar post and Emma, Emma marked as a bartender, a bartender required at the Bar, the roster filled after typing Fill the roster, and the share dialog, then a drawing of the link arriving in a group chat",
+      alt_film_click: "The clicking way, one screen per step: adding the Bar post, adding Emma as a bartender, requiring a bartender at the Bar, the roster filled after pressing Find a schedule, and the share dialog, then a drawing of the link arriving in a group chat"
     },
     he: {
       nav_label: "חלקי העמוד",
       nav_why: "למה",
-      nav_film: "איך",
+      nav_how: "איך",
+      nav_demo: "דמו",
+      nav_tested: "בדוק",
       hero_label: "סידור עבודה עם AI · רץ בדפדפן · בלי הרשמה",
       hero_title: "מספיק לבזבז שעות על סידור העבודה {פשוט כותבים מה צריך}",
       hero_sub: "כותבים כמו שמדברים, בעברית או באנגלית, והעוזר מסדר. אחר כך אפשר לדייק ביד. וכל זה קורה בתוך הדפדפן תוך 100% שמירה על הפרטיות.",
@@ -1131,7 +1404,7 @@
       alpha_badge: "אלפא",
       alpha_note: "עדיין בתחילת הדרך, אז ייתכנו באגים",
       hook1: "פרטי מהיסוד",
-      hook2: "מודל חכם ופשוט, רץ אצלכם במכשיר",
+      hook2: "מודל AI חכם ופשוט, רץ אצלכם במכשיר",
       hook3: "מציאת סידור תוך שניות",
       h1_t: "פשוט מבקשים",
       h2_t: "מדייקים ביד",
@@ -1144,6 +1417,28 @@
       n2_big: "כ-2 שנ׳",
       n2_t: "למציאת סידור של שבוע ל-40 אנשים ו-15 עמדות, בפעם הראשונה",
       n2_d: "*במכשיר נתמך. כחצי שנייה בביקורים הבאים ואחרי שינויים. נמדד מהלחיצה ועד לסידור מלא. בטלפון או במחשב ישן זה ייקח יותר",
+      c_seconds: "{n} שניות",
+      c1_t: "כמה זמן לוקח למלא שבוע",
+      c1_sub: "שניות מהלחיצה ועד לסידור מלא, לפי גודל הצוות*",
+      c1_note: "*במכשיר נתמך, אחרי שמנוע השיבוץ כבר רץ פעם אחת. שלוש משמרות ביום, כולם זמינים, בלי הסמכות",
+      c1_row: "{people} אנשים · {posts} עמדות",
+      c1_shifts: "{n} משמרות למילוי",
+      c1_cols: ["אנשים", "עמדות", "משמרות למילוי", "שניות"],
+      c2_t: "פקודות שהובנו במדויק",
+      c2_sub: "כמה מפקודות הבדיקה העוזר הבין במדויק",
+      c2_note: "אותן 1,314 פקודות, בשתי חלוקות: לפי שפה, ולפי מספר השינויים שהפקודה מבקשת",
+      c2_groups: ["לפי שפה", "לפי סוג הפקודה"],
+      c2_rows: ["עברית", "אנגלית", "פקודה של צעד אחד", "פקודה של שני צעדים או יותר"],
+      c2_count: "{right} מתוך {all} פקודות",
+      c2_cols: ["פקודות", "הובנו", "מתוך", "אחוז"],
+      c3_t: "כמה מהר העוזר עונה",
+      c3_sub: "73% תוך פחות מ-2 שניות*, על פני 199 משפטי בדיקה",
+      c3_note: "*במכשיר נתמך עם WebGPU, כשהמודל רץ בדפדפן. בלי WebGPU זה איטי בהרבה",
+      n_source: "איך מדדנו את המספרים האלה",
+      c3_x: "שניות עד לתשובה",
+      c3_y: "משפטים",
+      c3_median: "חציון",
+      c3_count: "{n} משפטים",
       g_name: "הצוות של Corner Bistro",
       g_today: "היום",
       g_ask1: "הסידור לשבוע הבא מוכן?",
@@ -1159,24 +1454,40 @@
       g_p4: "בן",
       g_all: "אווה, בן, קלואי, נועה, איתן",
       chats: [["אווה", "נתראה מחר", "17:40"], ["מטבח", "ההזמנה הגיעה", "16:05"], ["בן", "תודה", "15:20"], ["ספקים", "משלוח ביום ראשון", "12:11"], ["קלואי", "אני בדרך", "11:48"], ["נוח", "סבבה", "09:30"]],
-      try_title: "בואו לנסות בעצמכם",
+      why_title: "סידור עבודה הוא כאב ראש שבועי",
+      why_title2: "הוא לא חייב להיות…",
+      why_today: "היום",
+      why_with: "עם Tumbleweed",
+      w1_pain_t: "זה שגוזל שעות",
+      w1_pain_d: "מי יכול, מי התחלף, מי בחופש. כל שבוע מתחילים מחדש, בדרך כלל בטבלת אקסל מסורבלת",
+      w1_fix_t: "שבוע שלם בשניות",
+      w1_fix_d: "Tumbleweed מחשב מי משובץ איפה וממלא את כל המשמרות, בזמן שלוקח ללחוץ על כפתור",
+      w2_pain_t: "כבד, מסורבל ויקר",
+      w2_pain_d: "רוב מערכות הסידור דורשות חשבון, מנוי, ואת פרטי הצוות אצלן בשרתים. ו-AI עולה עוד",
+      w2_fix_t: "פותחים דף ומתחילים",
+      w2_fix_d: "AI זה יקר? לא כשהוא רץ אצלכם במכשיר. הכול כאן רץ בדפדפן, בחינם. בלי הרשמה, בלי עלויות ענן, ופרטי הצוות נשארים אצלכם",
+      w3_pain_t: "מעייף עם מיליון לחיצות",
+      w3_pain_d: "תפריטים, טפסים ורשימות על כל שינוי קטן",
+      w3_fix_t: "בשביל זה יש AI",
+      w3_fix_d: "כותבים \"נועה לא יכולה מחר\" וה-AI המובנה מבצע את השינוי. הלחיצות נשארות לליטושים",
+      try_title: "ועכשיו נסו בעצמכם",
       try_sub: "זו האפליקציה האמיתית, עם מסעדה לדוגמה. אפשר להוסיף אנשים, לשנות זמינות ולמצוא סידור. שום דבר ממה שתעשו כאן לא נשמר",
       try_cta: "לנסות עכשיו",
       try_wait: "האפליקציה נפתחת…",
       try_frame: "הדגמה של Tumbleweed: האפליקציה האמיתית עם מסעדה לדוגמה",
       alt_try: "האפליקציה פתוחה על מסעדה לדוגמה: סידור שבועי ריק למטבח, לשירות ולאירוח, רשימת הצוות, וצ׳אט העוזר בצד",
-      why_title: "בנוי אחרת, ובכוונה",
+      diff_title: "בנוי אחרת, ובכוונה",
       p_eyebrow: "02 · פרטיות",
       p_title: "הסידור נשאר אצלכם במכשיר",
       p_text: "בלי חשבון ובלי שרת של Tumbleweed. השמות, הזמינות והמשמרות נשמרים בדפדפן שלכם. הם יוצאים ממנו רק אם בחרתם לסנכרן עם ה-Google Drive שלכם או לשתף את הסידור. אם תסכימו, הדף הזה והאפליקציה סופרים ביקורים ובאילו יכולות משתמשים, ולעולם לא שמות, משמרות או משהו שהקלדתם.",
       p_seal: "נשמר במכשיר הזה",
       p_offline: "לא צריך חיבור לאינטרנט",
       p_f1: "בלי הרשמה",
-      p_f2: "בלי שרת של Tumbleweed",
+      p_f2: "ללא שרת",
       p_f3: "הסידור עובד גם בלי אינטרנט",
       a_eyebrow: "01 · העוזר",
       a_title: "מודל חכם ופשוט",
-      a_text: "יש לו תפקיד אחד: להפוך משפט כמו ״נועה לא יכולה מחר״ לשינוי בסידור. הוא אומן במיוחד לסידורי עבודה, בעברית ובאנגלית. הוא רץ בתוך הדפדפן, ולכן מה שכתבתם לא נשלח לשום שרת.",
+      a_text: "יש לו תפקיד אחד: להפוך משפט כמו ״נועה לא יכולה מחר״ לשינוי בסידור. הוא אומן במיוחד לסידורי עבודה, בעברית ובאנגלית. הוא רץ בתוך הדפדפן, ולכן מה שכתבתם לא נשלח לשום שרת או ענן.",
       a_f1: "עברית + אנגלית",
       a_f2: "בלי AI בענן",
       a_say1: "נועה לא יכולה מחר",
@@ -1191,18 +1502,25 @@
       s_r3: "עמדה אחת בכל פעם",
       s_r4: "בלי שתי משמרות ברצף",
       s_r5: "רק בעלי ההסמכה הנדרשת",
-      film_title: "מעדיפים ללחוץ? חמישה צעדים",
-      film_sub: "מסכים אמיתיים מהאפליקציה, עם מסעדה לדוגמה",
+      how_title: "איך זה עובד",
+      film_sub: "אותם חמישה צעדים, בשתי דרכים. מסכים אמיתיים מהאפליקציה, עם מסעדה לדוגמה",
+      way_ai: "כותבים לעוזר ה-AI",
+      way_click: "או מקליקים עד לסידור",
       f1_t: "מוסיפים עמדה",
       f1_d: "כותבים שם. מטבח, בר, שירות, מה שיש אצלכם",
+      f1_ai: "\"תוסיף עמדת בר ואת נועה לצוות\"",
       f2_t: "מוסיפים איש צוות",
       f2_d: "נותנים לו הסמכה, למשל ברמן",
+      f2_ai: "נועה כבר בפנים, מאותו משפט. נשאר לבחור לה הסמכה",
       f3_t: "קובעים מה העמדה דורשת",
       f3_d: "רק ברמנים בבר",
-      f4_t: "לוחצים על ״מצא סידור״",
+      f3_ai: "שתי לחיצות: הבר דורש ברמן",
+      f4_t: "מוצאים סידור",
       f4_d: "כל המשמרות מאוישות",
+      f4_ai: "\"תמצא סידור\"",
       f5_t: "משתפים בווטסאפ",
       f5_d: "שולחים קישור חי לקבוצה של הצוות, ומפרסמים שוב כשמשהו משתנה",
+      f5_ai: "השיתוף עובד אותו דבר, בשתי הדרכים",
       end_title: "הסידור של השבוע הבא במרחק משפט",
       end_cta: "מעבר לאפליקציה",
       foot_source: "קוד מקור",
@@ -1227,7 +1545,8 @@
       alt_dark: "המסך המלא של האפליקציה בערכת הצבעים הכהה, שמור בדפדפן: מטבח, בר ושירות עם שם בכל משמרת, כרטיסי הצוות, הזמינות וההסמכות מתחת, וצ׳אט העוזר בצד",
       alt_assistant: "העוזר פתוח באפליקציה בטלפון",
       alt_week: "סידור שבועי במסך מלא עם 15 עמדות ושם בכל משמרת, והודעת האפליקציה שהשיבוצים אופטמו בהצלחה (519ms)",
-      alt_film: "מסכים מהאפליקציה, אחד לכל שלב: הוספת עמדת הבר, הוספת נועה כברמנית, דרישת הסמכת ברמן בבר, סידור מלא וחלון השיתוף, ואחריהם איור של הקישור שמגיע לקבוצה במחשב"
+      alt_film_ai: "הדרך של העוזר, מסך לכל שלב: המשפט שמוסיף את עמדת הבר ואת נועה, נועה מסומנת כברמנית, דרישת ברמן בבר, הסידור המלא אחרי שכותבים תמצא סידור וחלון השיתוף, ואחריהם איור של הקישור שמגיע לקבוצה",
+      alt_film_click: "הדרך של הלחיצות, מסך לכל שלב: הוספת עמדת הבר, הוספת נועה כברמנית, דרישת ברמן בבר, הסידור המלא אחרי לחיצה על מצא סידור וחלון השיתוף, ואחריהם איור של הקישור שמגיע לקבוצה"
     }
   };
 
@@ -1257,8 +1576,19 @@
         el.appendChild(button);
       }
     });
+    all("#why p[data-i18n]").forEach(function (el) {
+      var bits = el.textContent.split(/\bAI\b/);
+      if (bits.length < 2) return;
+      el.textContent = bits[0];
+      bits.slice(1).forEach(function (bit) {
+        var strong = document.createElement("strong");
+        strong.textContent = "AI";
+        el.append(strong, bit);
+      });
+    });
     all("[data-i18n-alt]").forEach(function (el) { el.alt = copy[el.getAttribute("data-i18n-alt")]; });
     all("[data-i18n-label]").forEach(function (el) { el.setAttribute("aria-label", copy[el.getAttribute("data-i18n-label")]); });
+    all("[data-i18n-title]").forEach(function (el) { el.title = copy[el.getAttribute("data-i18n-title")]; });
     all(".chat, .deskchat").forEach(function (el) { el.dir = document.documentElement.dir; });
     /* The assistant's two bubbles: the page's language first, the other one second */
     all(".said").forEach(function (el, i) {
@@ -1266,6 +1596,7 @@
       el.dir = el.lang === "he" ? "rtl" : "ltr";
     });
     listChats();
+    drawCharts();
     all("[data-lang]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-lang") === lang)); });
     updateToggleLabel();
     updateNow();
@@ -1308,7 +1639,7 @@
     return box;
   }
   var heroDeskChat = makeDeskChat(byId("heroDesk"));
-  var filmChat = makeDeskChat(byId("stage"));
+  var filmChats = [makeDeskChat(byId("askStage")), makeDeskChat(byId("stage"))];
   function listChats() {
     var copy = COPY[lang];
     var rows = [[copy.g_name, copy.g_msg, "18:10"]].concat(copy.chats);
@@ -1432,9 +1763,10 @@
       },
       /* Camera rectangles, tight enough that no large blank part of the app is in view */
       filmCam: {
-        posts: [0, 45, 600, 375], needs: [0, 85, 600, 375], staff: [0, 500, 640, 400], person: [270, 470, 806, 504],
+        posts: [0, 45, 600, 375], needs: [0, 85, 600, 375], staff: [0, 500, 640, 400], person: [320, 480, 560, 350],
         find: [440, 60, 640, 400], dialog: [496, 300, 608, 380]
       },
+      askCam: { field: [1468, 944], input: [1080, 675, 520, 325], reply: [1080, 60, 520, 325], fill: [1080, 322, 520, 325], needs: [0, 250, 560, 350] },
       desk: {
         input: [1190, 936], send: [1532, 936], yesAdd: [1142, 262], yesAway: [1142, 340], yesFill: [1142, 430],
         addQualification: [486, 550], bartender: [506, 664], barNeeds: [87, 353], required: [312, 422],
@@ -1455,9 +1787,10 @@
         share: [600, 57], whatsApp: [950, 612], link: [780, 507]
       },
       filmCam: {
-        posts: [1000, 45, 600, 375], needs: [1000, 85, 600, 375], staff: [960, 500, 640, 400], person: [524, 470, 806, 504],
+        posts: [1000, 45, 600, 375], needs: [1000, 85, 600, 375], staff: [960, 500, 640, 400], person: [720, 480, 560, 350],
         find: [520, 60, 640, 400], dialog: [496, 300, 608, 380]
       },
+      askCam: { field: [132, 944], input: [0, 675, 520, 325], reply: [0, 60, 520, 325], fill: [0, 322, 520, 325], needs: [1040, 250, 560, 350] },
       desk: {
         input: [400, 936], send: [65, 936], yesAdd: [464, 262], yesAway: [464, 340], yesFill: [464, 430],
         addQualification: [1108, 550], bartender: [1085, 664], barNeeds: [1519, 353], required: [1281, 422],
@@ -1592,23 +1925,63 @@
   });
 
   /* ---------- Film ----------
-     Each scene is a list of beats: at time t, show an image, frame a rectangle
-     (x, y, w, h in the screenshot's 1600x1000 space), move the cursor, or bring in the phones.
-     Every scene opens on the whole app screen. With reduced motion the camera stays there. */
+     The same five steps on two screens, by asking and by clicking. Each step is a list of beats per screen:
+     at time t, show an image, frame a rectangle (x, y, w, h in the screenshot's 1600x1000 space),
+     move the cursor, type over the text field, or bring in the group chat.
+     With reduced motion the camera stays on the whole app screen. */
   var FULL = [0, 0, 1600, 1000];
   function scenes() {
     var AT = PLACES[lang].film, CAM = PLACES[lang].filmCam;
+    var ON = PLACES[lang].desk, ASK = PLACES[lang].askCam, SAY = PLACES[lang].say;
+    function share(solved, dialog, link) {
+      return [
+        { t: 0, shot: solved, rect: FULL, chat: 0 },
+        { t: 1500, cursor: [760, 200] },
+        { t: 1800, cursor: AT.share },
+        { t: 2900, click: true },
+        { t: 3100, shot: dialog, rect: CAM.dialog },
+        { t: 4900, cursor: AT.whatsApp },
+        { t: 5900, click: true },
+        { t: 6100, shot: link },
+        { t: 6600, cursor: AT.link },
+        { t: 7700, click: true },
+        { t: 8000, hideCursor: true, chat: 1 },
+        { t: 9000, chat: 2 },
+        { t: 10200, chat: 3 },
+        { t: 11100, chat: 4 }
+      ];
+    }
     return [
-      { color: "var(--sky)", time: 8000, beats: [
+      { color: "var(--sky)", time: 9200, ask: [
+        { t: 0, shot: "d01", rect: FULL },
+        { t: 1000, rect: ASK.input, cursor: ASK.field },
+        { t: 1900, click: true },
+        { t: 2000, say: SAY[0], time: 1500 },
+        { t: 3600, shot: "d02", cursor: ON.send },
+        { t: 4400, click: true },
+        { t: 4600, shot: "d03", rect: ASK.reply, cursor: ON.yesAdd },
+        { t: 6000, click: true },
+        { t: 6200, shot: "d04" },
+        { t: 7000, rect: CAM.posts, hideCursor: true }
+      ], click: [
         { t: 0, shot: "d01", rect: FULL },
         { t: 1800, rect: CAM.posts, cursor: [640, 440] },
         { t: 2200, cursor: AT.addPost },
         { t: 3400, click: true },
         { t: 3600, shot: "d02" },
-        { t: 4500, shot: "d03" },
-        { t: 5600, shot: "d04", hideCursor: true }
+        { t: 4800, shot: "d03" },
+        { t: 6200, shot: "d04", hideCursor: true }
       ] },
-      { color: "var(--yellow)", time: 12200, beats: [
+      { color: "var(--yellow)", time: 12200, ask: [
+        { t: 0, shot: "d05", rect: FULL },
+        { t: 1800, rect: ASK.reply },
+        { t: 6800, rect: CAM.person, cursor: ON.addQualification },
+        { t: 7900, click: true },
+        { t: 8100, shot: "d06" },
+        { t: 8500, cursor: ON.bartender },
+        { t: 9500, click: true },
+        { t: 9700, shot: "d07", hideCursor: true }
+      ], click: [
         { t: 0, shot: "d04", rect: FULL },
         { t: 1800, rect: CAM.staff, cursor: [560, 640] },
         { t: 2200, cursor: AT.addStaff },
@@ -1627,7 +2000,17 @@
         { t: 9500, click: true },
         { t: 9700, shot: "d09", rect: CAM.staff, hideCursor: true }
       ] },
-      { color: "var(--mint)", time: 8400, beats: [
+      { color: "var(--mint)", time: 8400, ask: [
+        { t: 0, shot: "d07", rect: FULL },
+        { t: 1800, rect: ASK.needs, cursor: [560, 440] },
+        { t: 2200, cursor: ON.barNeeds },
+        { t: 3400, click: true },
+        { t: 3600, shot: "d08" },
+        { t: 4000, cursor: ON.required },
+        { t: 4900, click: true },
+        { t: 5100, shot: "d09" },
+        { t: 6300, hideCursor: true }
+      ], click: [
         { t: 0, shot: "d09", rect: FULL },
         { t: 1800, rect: CAM.posts, cursor: [560, 440] },
         { t: 2200, cursor: AT.barNeeds },
@@ -1638,36 +2021,33 @@
         { t: 5100, shot: "d11" },
         { t: 6300, shot: "d12", hideCursor: true }
       ] },
-      { color: "var(--lavender)", time: 8600, beats: [
+      /* The assistant's screen opens close on the text field: its chat already holds a request this film leaves out */
+      { color: "var(--lavender)", time: 9200, ask: [
+        { t: 0, shot: "d12", say: "", rect: ASK.input },
+        { t: 700, cursor: ASK.field },
+        { t: 1600, click: true },
+        { t: 1700, say: SAY[2], time: 750 },
+        { t: 2600, shot: "d12", cursor: ON.send },
+        { t: 3400, click: true },
+        { t: 3600, shot: "d13", rect: ASK.fill, cursor: ON.yesFill },
+        { t: 4900, click: true },
+        { t: 5150, shot: "d14", fade: 600 },
+        { t: 5700, rect: CAM.posts, hideCursor: true }
+      ], click: [
         { t: 0, shot: "d12", rect: FULL },
         { t: 1800, rect: CAM.find, cursor: [640, 760] },
-        { t: 2200, cursor: AT.find },
-        { t: 3400, click: true },
-        { t: 3650, shot: "d13", fade: 600 },
-        { t: 4900, rect: CAM.posts, hideCursor: true }
+        { t: 3600, cursor: AT.find },
+        { t: 4900, click: true },
+        { t: 5150, shot: "d13", fade: 600 },
+        { t: 5700, rect: CAM.posts, hideCursor: true }
       ] },
-      { color: "var(--pink)", time: 13800, beats: [
-        { t: 0, shot: "d13", rect: FULL, chat: 0 },
-        { t: 1500, cursor: [760, 200] },
-        { t: 1800, cursor: AT.share },
-        { t: 2900, click: true },
-        { t: 3100, shot: "d14", rect: CAM.dialog },
-        { t: 4900, cursor: AT.whatsApp },
-        { t: 5900, click: true },
-        { t: 6100, shot: "d15" },
-        { t: 6600, cursor: AT.link },
-        { t: 7700, click: true },
-        { t: 8000, hideCursor: true, chat: 1 },
-        { t: 9000, chat: 2 },
-        { t: 10200, chat: 3 },
-        { t: 11100, chat: 4 }
-      ] }
+      { color: "var(--pink)", time: 13800, ask: share("d14", "d15", "d16"), click: share("d13", "d14", "d15") }
     ];
   }
 
   var player = byId("film");
-  var stage = byId("stage");
-  var film = makeScreen(stage, 1600, 1000);
+  var askLens = document.querySelector("#askStage .lens");
+  var films = [makeScreen(byId("askStage"), 1600, 1000), makeScreen(byId("stage"), 1600, 1000)];
   var stepButtons = all("#steps button");
   var current = 0;
   var wantsPlay = !calm.matches;
@@ -1675,18 +2055,30 @@
   var started = false;
   var filmTimers = [];
 
-  function playBeat(beat) {
+  function playBeat(side, beat) {
+    var film = films[side];
     if (beat.shot) film.show(beat.shot, beat.fade || (beat.t ? 0 : 550));
-    if (beat.rect && !(calm.matches && beat.t > 0)) film.frame(beat.rect);
-    if (beat.cursor && !calm.matches) film.point(beat.cursor);
-    if (beat.click && !calm.matches) film.click();
+    if (beat.chat !== undefined) chatTurn(filmChats[side], beat.chat);
+    if (calm.matches) { film.frame(FULL); return; }
+    if (beat.say !== undefined) film.type(beat.say, beat.time);
+    if (beat.rect) film.frame(beat.rect);
+    if (beat.cursor) film.point(beat.cursor);
+    if (beat.click) film.click();
     if (beat.hideCursor) film.hide();
-    if (beat.chat !== undefined) chatTurn(filmChat, beat.chat);
+  }
+
+  function stopFilm() {
+    filmTimers.forEach(clearTimeout);
+    filmTimers = [];
+    films[0].type(null);
+    askLens.textContent = "";
   }
 
   function updateNow() {
-    byId("nowTitle").textContent = COPY[lang]["f" + (current + 1) + "_t"];
-    byId("nowText").textContent = COPY[lang]["f" + (current + 1) + "_d"];
+    var step = "f" + (current + 1);
+    byId("nowTitle").textContent = COPY[lang][step + "_t"];
+    byId("askText").textContent = COPY[lang][step + "_ai"];
+    byId("clickText").textContent = COPY[lang][step + "_d"];
   }
   function updateToggleLabel() {
     byId("toggle").setAttribute("aria-label", COPY[lang][player.classList.contains("running") ? "pause" : "play"]);
@@ -1695,17 +2087,16 @@
   function goTo(index) {
     var scene = scenes()[index];
     var running = wantsPlay && inView;
-    filmTimers.forEach(clearTimeout);
-    filmTimers = [];
+    stopFilm();
     current = index;
     started = true;
 
     stepButtons.forEach(function (b, i) {
       if (i === index) b.setAttribute("aria-current", "step"); else b.removeAttribute("aria-current");
     });
-    player.style.backgroundColor = scene.color;
-    chatTurn(filmChat, 0);
-    film.hide(true);
+    byId("how").style.backgroundColor = scene.color;
+    filmChats.forEach(function (chat) { chatTurn(chat, 0); });
+    films.forEach(function (film) { film.hide(true); });
     player.style.setProperty("--time", scene.time + "ms");
     player.classList.remove("running");
     void player.offsetWidth;
@@ -1713,16 +2104,17 @@
     updateNow();
     updateToggleLabel();
 
-    scene.beats.forEach(function (beat) {
-      if (calm.matches || beat.t === 0) playBeat(beat);
-      else filmTimers.push(setTimeout(function () { playBeat(beat); }, beat.t));
+    [scene.ask, scene.click].forEach(function (beats, side) {
+      beats.forEach(function (beat) {
+        if (calm.matches || beat.t === 0) playBeat(side, beat);
+        else filmTimers.push(setTimeout(function () { playBeat(side, beat); }, beat.t));
+      });
     });
     if (running) filmTimers.push(setTimeout(function () { goTo((index + 1) % stepButtons.length); }, scene.time));
   }
 
   function hold() {
-    filmTimers.forEach(clearTimeout);
-    filmTimers = [];
+    stopFilm();
     player.classList.remove("running");
     updateToggleLabel();
   }
@@ -1735,11 +2127,18 @@
     if (wantsPlay) { inView = true; goTo(current); } else hold();
   });
 
-  new IntersectionObserver(function (entries) {
-    inView = entries[entries.length - 1].intersectionRatio >= .5;
+  /* Plays while at least one of the two screens is mostly visible: stacked, they do not fit together */
+  var filmSeen = {};
+  var filmWatch = new IntersectionObserver(function (entries) {
+    entries.forEach(function (entry) { filmSeen[entry.target.id] = entry.intersectionRatio >= .5; });
+    var seen = Boolean(filmSeen.askStage || filmSeen.stage);
+    if (seen === inView) return;
+    inView = seen;
     if (!wantsPlay) return;
     if (inView) goTo(current); else if (started) hold();
-  }, { threshold: [0, .5] }).observe(stage);
+  }, { threshold: [0, .5] });
+  filmWatch.observe(byId("askStage"));
+  filmWatch.observe(byId("stage"));
 
   /* ---------- Speed: a real solve of a big roster, ending on the app's own message ---------- */
   var solver = makeScreen(byId("solveStage"), 1440, 900);
@@ -1838,6 +2237,197 @@
     if (!demo) openDemo(true);
   });
   new ResizeObserver(fitDemo).observe(tryStage);
+
+  /* ---------- Why: each relief half snaps into place the first time it comes into view ---------- */
+  if (!calm.matches) {
+    var swapSeen = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (!entry.isIntersecting) return;
+        entry.target.classList.remove("is-empty");
+        swapSeen.unobserve(entry.target);
+      });
+    }, { threshold: .35 });
+    all(".swap").forEach(function (swap) {
+      swap.classList.add("is-empty");
+      swapSeen.observe(swap);
+    });
+  }
+
+  /* ---------- The three charts in the numbers section, each with a hidden table of the same figures ---------- */
+  var SOLVE_TIMES = [
+    { people: 9, posts: 3, shifts: 63, seconds: "0.28" },
+    { people: 15, posts: 5, shifts: 105, seconds: "0.54" },
+    { people: 30, posts: 8, shifts: 168, seconds: "0.59" },
+    { people: 60, posts: 12, shifts: 252, seconds: "1.05" },
+    { people: 104, posts: 20, shifts: 420, seconds: "2.16" }
+  ];
+  var UNDERSTOOD = [
+    { right: 467, all: 510, percent: 92 },
+    { right: 682, all: 804, percent: 85 },
+    { right: 853, all: 936, percent: 91 },
+    { right: 296, all: 378, percent: 78 }
+  ];
+  /* Sentences answered in each half second, from 0 to 5.5 */
+  var ANSWERS = [6, 74, 36, 30, 20, 9, 7, 8, 6, 0, 3];
+  var ANSWERS_TOP = 80;
+  var MEDIAN = 1.2;
+
+  function fillIn(text, values) {
+    return text.replace(/\{(\w+)\}/g, function (_, name) { return values[name]; });
+  }
+
+  function add(parent, tag, className, text) {
+    var el = document.createElement(tag);
+    if (className) el.className = className;
+    if (text !== undefined) el.textContent = text;
+    parent.appendChild(el);
+    return el;
+  }
+
+  function drawTable(card, title, columns, rows) {
+    var box = card.querySelector(".chart-data");
+    box.textContent = "";
+    var table = add(box, "table");
+    add(table, "caption", "", title);
+    var head = add(add(table, "thead"), "tr");
+    columns.forEach(function (name) { add(head, "th", "", name).scope = "col"; });
+    var body = add(table, "tbody");
+    rows.forEach(function (row) {
+      var line = add(body, "tr");
+      row.forEach(function (cell, i) {
+        if (i) add(line, "td", "", cell); else add(line, "th", "", cell).scope = "row";
+      });
+    });
+  }
+
+  function hideTip(card) {
+    var tip = card.querySelector(".chart-tip");
+    if (tip) tip.remove();
+  }
+
+  function showTip(card, hit, value, label) {
+    hideTip(card);
+    var tip = add(card, "div", "chart-tip");
+    tip.setAttribute("aria-hidden", "true");
+    add(tip, "strong", "", value);
+    add(tip, "span", "", label);
+    var area = card.getBoundingClientRect();
+    var mark = hit.querySelector(".fill").getBoundingClientRect();
+    var x = mark.left + mark.width / 2 - area.left - tip.offsetWidth / 2;
+    var y = mark.top - area.top - tip.offsetHeight - 8;
+    /* Beside the tallest bin, where above it would cover the median's label */
+    if (hit.classList.contains("bin") && mark.top - tip.offsetHeight < hit.getBoundingClientRect().top) {
+      x = mark.right - area.left + 8;
+      y = mark.top - area.top + 8;
+    }
+    tip.style.left = Math.max(8, Math.min(x, area.width - tip.offsetWidth - 8)) + "px";
+    tip.style.top = y + "px";
+  }
+
+  function addHit(card, parent, className, value, label) {
+    var hit = add(parent, "div", "hit " + className);
+    hit.tabIndex = 0;
+    hit.setAttribute("role", "img");
+    hit.setAttribute("aria-label", label + ": " + value);
+    ["pointerenter", "focus"].forEach(function (type) {
+      hit.addEventListener(type, function () { showTip(card, hit, value, label); });
+    });
+    ["pointerleave", "blur"].forEach(function (type) {
+      hit.addEventListener(type, function () { hideTip(card); });
+    });
+    return hit;
+  }
+
+  function startPlot(card) {
+    hideTip(card);
+    var plot = card.querySelector(".plot");
+    plot.textContent = "";
+    return plot;
+  }
+
+  function drawSolveTimes(copy) {
+    var card = byId("chart1");
+    var plot = startPlot(card);
+    var longest = Number(SOLVE_TIMES[SOLVE_TIMES.length - 1].seconds);
+    SOLVE_TIMES.forEach(function (run) {
+      var name = fillIn(copy.c1_row, run);
+      var time = fillIn(copy.c_seconds, { n: run.seconds });
+      var row = addHit(card, plot, "row", time, name + " · " + fillIn(copy.c1_shifts, { n: run.shifts }));
+      add(row, "span", "row-label", name);
+      var bar = add(row, "div", "row-bar");
+      add(bar, "i", "fill").style.setProperty("--part", run.seconds / longest);
+      add(bar, "b", "", time);
+    });
+    drawTable(card, copy.c1_t, copy.c1_cols, SOLVE_TIMES.map(function (run) { return [run.people, run.posts, run.shifts, run.seconds]; }));
+  }
+
+  function drawUnderstood(copy) {
+    var card = byId("chart2");
+    var plot = startPlot(card);
+    UNDERSTOOD.forEach(function (group, i) {
+      if (i % 2 === 0) add(plot, "p", "group-name", copy.c2_groups[i / 2]);
+      var percent = group.percent + "%";
+      var row = addHit(card, plot, "row", percent, copy.c2_rows[i] + " · " + fillIn(copy.c2_count, group));
+      var label = add(row, "span", "row-label");
+      add(label, "span", "", copy.c2_rows[i]);
+      add(label, "b", "", percent);
+      add(add(row, "div", "row-bar"), "i", "fill").style.setProperty("--part", group.percent / 100);
+    });
+    var scale = add(plot, "div", "scale");
+    scale.setAttribute("aria-hidden", "true");
+    ["0%", "50%", "100%"].forEach(function (mark) { add(scale, "span", "", mark); });
+    drawTable(card, copy.c2_t, copy.c2_cols, UNDERSTOOD.map(function (group, i) { return [copy.c2_rows[i], group.right, group.all, group.percent + "%"]; }));
+  }
+
+  function drawAnswers(copy) {
+    var card = byId("chart3");
+    var plot = startPlot(card);
+    var most = Math.max.apply(null, ANSWERS);
+    var last = ANSWERS.length / 2;
+    /* The isolates keep "0.5–1" in that order inside Hebrew text */
+    var ranges = ANSWERS.map(function (_, i) { return "\u2066" + i / 2 + "–" + (i + 1) / 2 + "\u2069"; });
+    plot.dir = "ltr";
+    add(plot, "span", "axis-name", copy.c3_y);
+    var bins = add(plot, "div", "bins");
+    [0, 20, 40, 60, 80].forEach(function (count) {
+      var line = add(bins, "div", "grid-line");
+      line.style.bottom = count / ANSWERS_TOP * 100 + "%";
+      add(line, "span", "", count);
+    });
+    ANSWERS.forEach(function (count, i) {
+      var bin = addHit(card, bins, "bin", fillIn(copy.c3_count, { n: count }), fillIn(copy.c_seconds, { n: ranges[i] }));
+      bin.style.setProperty("--part", count / ANSWERS_TOP);
+      add(bin, "i", "fill");
+      if (count === most) add(bin, "b", "", count);
+    });
+    for (var second = 0; second < last; second++) add(bins, "span", "tick-x", second).style.left = second / last * 100 + "%";
+    var median = add(bins, "div", "median");
+    median.style.left = MEDIAN / last * 100 + "%";
+    var medianTime = fillIn(copy.c_seconds, { n: MEDIAN });
+    add(median, "span", "", copy.c3_median + " " + medianTime).dir = "auto";
+    add(plot, "span", "axis-name", copy.c3_x);
+    drawTable(card, copy.c3_t, [copy.c3_x, copy.c3_y], ANSWERS.map(function (count, i) { return [ranges[i], count]; }).concat([[copy.c3_median, medianTime]]));
+  }
+
+  function drawCharts() {
+    drawSolveTimes(COPY[lang]);
+    drawUnderstood(COPY[lang]);
+    drawAnswers(COPY[lang]);
+  }
+
+  if (!calm.matches) {
+    var chartSeen = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (!entry.isIntersecting) return;
+        entry.target.classList.remove("is-empty");
+        chartSeen.unobserve(entry.target);
+      });
+    }, { threshold: .35 });
+    all(".chart").forEach(function (card) {
+      card.classList.add("is-empty");
+      chartSeen.observe(card);
+    });
+  }
 
   /* ---------- Closing: the bars fall into line when they come into view ---------- */
   if (!calm.matches) {
