@@ -83,6 +83,42 @@ export async function setFixedTime(page: Page, time: string) {
   });
 }
 
+/**
+ * The device's share sheet: `keep` remembers the files it was given, `refuse` is a user who closes it, `open` one that
+ * stays open, so a second share fails, `missing` a browser without one. Call it after openApp; read it with sharedFiles and sheetsAsked.
+ */
+export async function stubShareSheet(page: Page, kind: "keep" | "refuse" | "open" | "missing") {
+  await page.evaluate((kind) => {
+    const { dataset } = document.documentElement;
+    let isOpen = false;
+    const share = async ({ files = [] }: ShareData) => {
+      dataset.sheets = String(Number(dataset.sheets ?? 0) + 1);
+      if (kind === "refuse") throw new DOMException("closed", "AbortError");
+      if (isOpen) throw new DOMException("share() is already in progress", "InvalidStateError");
+      if (kind === "open") {
+        isOpen = true;
+        await new Promise(() => {});
+      }
+      const shared = files.map(async (f) => ({ name: f.name, type: f.type, bytes: Array.from(new Uint8Array(await f.arrayBuffer())) }));
+      dataset.shared = JSON.stringify(await Promise.all(shared));
+    };
+    const missing = kind === "missing";
+    Object.defineProperty(navigator, "share", { configurable: true, value: missing ? undefined : share });
+    Object.defineProperty(navigator, "canShare", { configurable: true, value: missing ? undefined : () => true });
+  }, kind);
+}
+
+/** The files the share sheet was given last. */
+export async function sharedFiles(page: Page) {
+  const html = page.locator("html");
+  await expect(html).toHaveAttribute("data-shared", /./);
+  const files: { name: string; type: string; bytes: number[] }[] = JSON.parse((await html.getAttribute("data-shared")) ?? "[]");
+  return files.map(({ bytes, ...file }) => ({ ...file, data: Buffer.from(bytes) }));
+}
+
+/** How many times the app asked for the share sheet. A page that was left and loaded again starts from 0. */
+export const sheetsAsked = async (page: Page) => Number((await page.locator("html").getAttribute("data-sheets")) ?? 0);
+
 async function waitUntilLoaded(page: Page) {
   const url = await moduleUrl(page, "/src/lib/localLoadState.ts");
   await page.evaluate(async (url) => {

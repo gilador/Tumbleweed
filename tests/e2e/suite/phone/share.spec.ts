@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import type { Download, Page } from "@playwright/test";
-import { expect, test } from "../fixtures";
+import { expect, sharedFiles, sheetsAsked, stubShareSheet, test } from "../fixtures";
 import { HEBREW_NAME, seedRoster, solvableRoster, solvableWeek } from "../seeds";
 
 const pdfParse: (data: Buffer) => Promise<{ text: string }> = createRequire(import.meta.url)("pdf-parse");
@@ -26,6 +26,7 @@ const twoRosters = () =>
     ],
   });
 
+const onIphone = () => test.info().project.name === "suite-phone-safari-share";
 const dialog = (page: Page) => page.getByRole("dialog", { name: "Share Schedule" });
 const action = (page: Page, name: string) => dialog(page).getByRole("button", { name, exact: true });
 const roster = (page: Page, name: string) => dialog(page).getByRole("checkbox", { name });
@@ -49,25 +50,60 @@ async function downloadFrom(page: Page, button: string) {
   return { name: download.suggestedFilename(), text: await textOf(download) };
 }
 
-/** The phone's share sheet: `keep` remembers the files it was given, `refuse` is a user who closes it, `missing` a browser without one. */
-async function stubShareSheet(page: Page, kind: "keep" | "refuse" | "missing") {
-  await page.evaluate((kind) => {
-    const share = async ({ files = [] }: ShareData) => {
-      if (kind === "refuse") throw new DOMException("closed", "AbortError");
-      const shared = files.map(async (f) => ({ name: f.name, type: f.type, bytes: Array.from(new Uint8Array(await f.arrayBuffer())) }));
-      document.documentElement.dataset.shared = JSON.stringify(await Promise.all(shared));
-    };
-    Object.defineProperty(navigator, "share", { configurable: true, value: kind === "missing" ? undefined : share });
-  }, kind);
+async function sharedPdfs(page: Page) {
+  const files = await sharedFiles(page);
+  return Promise.all(files.map(async ({ name, type, data }) => ({ name, type, text: (await pdfParse(data)).text })));
 }
 
-async function sharedFiles(page: Page) {
-  const html = page.locator("html");
-  await expect(html).toHaveAttribute("data-shared", /./);
-  const files: { name: string; type: string; bytes: number[] }[] = JSON.parse((await html.getAttribute("data-shared")) ?? "[]");
-  return Promise.all(
-    files.map(async ({ name, type, bytes }) => ({ name, type, text: (await pdfParse(Buffer.from(bytes))).text }))
-  );
+/** Download PDF saves the file, and on an iPhone, where Safari cannot save a PDF, hands it to the share sheet. */
+async function savePdf(page: Page) {
+  await stubShareSheet(page, "keep");
+  if (!onIphone()) return downloadFrom(page, "Download PDF");
+  await action(page, "Download PDF").click();
+  const [file, ...others] = await sharedPdfs(page);
+  expect(others).toEqual([]);
+  expect(file.type).toBe("application/pdf");
+  return file;
+}
+
+function downloadNames(page: Page) {
+  const names: string[] = [];
+  page.on("download", (download) => names.push(download.suggestedFilename()));
+  return names;
+}
+
+/** The dialog is there, nothing was downloaded, the page was not left, and `button` can still share. */
+async function expectDialogStillWorks(page: Page, button: string, downloads: string[]) {
+  const asked = await sheetsAsked(page);
+  await expect(dialog(page)).toBeVisible();
+  await stubShareSheet(page, "keep");
+  await action(page, button).click();
+  expect((await sharedPdfs(page)).map((f) => f.name)).toEqual(["Weekend.pdf"]);
+  await expect(dialog(page)).toBeHidden();
+  expect(await sheetsAsked(page)).toBe(asked + 1);
+  expect(downloads).toEqual([]);
+}
+
+/** The user closes the sheet that `button` opened: nothing else happens. */
+async function expectClosedSheetEndsIt(page: Page, button: string) {
+  const downloads = downloadNames(page);
+  await stubShareSheet(page, "refuse");
+  await openShare(page);
+  await action(page, button).click();
+  await expect.poll(() => sheetsAsked(page)).toBe(1);
+  await expectDialogStillWorks(page, button, downloads);
+}
+
+/** `button` is pressed again while its sheet is open: the second press does nothing. */
+async function expectSecondPressDoesNothing(page: Page, button: string) {
+  const downloads = downloadNames(page);
+  await stubShareSheet(page, "open");
+  await openShare(page);
+  await action(page, button).click();
+  await expect.poll(() => sheetsAsked(page)).toBe(1);
+  await action(page, button).click();
+  await expect.poll(() => sheetsAsked(page)).toBe(2);
+  await expectDialogStillWorks(page, button, downloads);
 }
 
 test.describe("the dialog", () => {
@@ -124,7 +160,7 @@ test.describe("Download PDF", () => {
   test("24H: named after the roster, each post with its people under the hours", async ({ page, openApp }) => {
     await openApp({ seed: oneDay() });
     await openShare(page);
-    const { name, text } = await downloadFrom(page, "Download PDF");
+    const { name, text } = await savePdf(page);
     expect(name).toBe("Weekend.pdf");
     expect(text).toContain("08:00–12:0012:00–16:00");
     expect(text).toContain(`${KITCHEN}EmmaLiam`);
@@ -140,7 +176,7 @@ test.describe("Download PDF", () => {
       }),
     });
     await openShare(page);
-    const { name, text } = await downloadFrom(page, "Download PDF");
+    const { name, text } = await savePdf(page);
     expect(name).toBe("May — 03.05-09.05.pdf");
     expect(text).toContain("Sun 05/03Mon 05/04Tue 05/05Wed 05/06Thu 05/07Fri 05/08Sat 05/09");
     expect(text).toContain("KitchenEmmaLiamEmmaLiamEmmaLiamOlivia");
@@ -152,7 +188,7 @@ test.describe("Download PDF", () => {
     await openShare(page);
     await action(page, "Staff Member").click();
     await staffList(page).getByRole("button", { name: HEBREW_NAME }).click();
-    const { name, text } = await downloadFrom(page, "Download PDF");
+    const { name, text } = await savePdf(page);
     expect(name).toBe(`${HEBREW_NAME}.pdf`);
     expect(text).toContain("Bar12:00-16:00");
     expect(text).not.toContain("08:00");
@@ -162,10 +198,41 @@ test.describe("Download PDF", () => {
     await openApp({ seed: twoRosters() });
     await openShare(page);
     await roster(page, "Evening").click();
-    const names: string[] = [];
-    page.on("download", (download) => names.push(download.suggestedFilename()));
+    const names = downloadNames(page);
+    await stubShareSheet(page, "keep");
     await action(page, "Download PDF").click();
-    await expect.poll(() => [...names].sort()).toEqual(["Evening.pdf", "Morning.pdf"]);
+    if (onIphone()) {
+      const files = await sharedPdfs(page);
+      expect(files.map((f) => f.name)).toEqual(["Morning.pdf", "Evening.pdf"]);
+      expect(files[0].text).toContain("KitchenEmmaLiam");
+      expect(files[1].text).toContain("DoorOliviaEmma");
+      await expect(dialog(page)).toBeHidden();
+      expect(await sheetsAsked(page)).toBe(1);
+      expect(names).toEqual([]);
+    } else {
+      await expect.poll(() => [...names].sort()).toEqual(["Evening.pdf", "Morning.pdf"]);
+      expect(await sheetsAsked(page)).toBe(0);
+    }
+  });
+
+  test("iPhone, the share sheet is closed without saving: the dialog stays open", async ({ page, openApp }) => {
+    test.skip(!onIphone(), "Android downloads, without a share sheet");
+    await openApp({ seed: oneDay() });
+    await expectClosedSheetEndsIt(page, "Download PDF");
+  });
+
+  test("iPhone, pressed again while the share sheet is open: nothing more happens", async ({ page, openApp }) => {
+    test.skip(!onIphone(), "Android downloads, without a share sheet");
+    await openApp({ seed: oneDay() });
+    await expectSecondPressDoesNothing(page, "Download PDF");
+  });
+
+  test("a phone without a share sheet: the PDF is downloaded", async ({ page, openApp }) => {
+    await openApp({ seed: oneDay() });
+    await stubShareSheet(page, "missing");
+    await openShare(page);
+    expect((await downloadFrom(page, "Download PDF")).name).toBe("Weekend.pdf");
+    await expect(dialog(page)).toBeHidden();
   });
 });
 
@@ -184,7 +251,7 @@ test.describe("WhatsApp", () => {
     await stubShareSheet(page, "keep");
     await openShare(page);
     await action(page, "WhatsApp").click();
-    const files = await sharedFiles(page);
+    const files = await sharedPdfs(page);
     expect(files).toMatchObject([{ name: "Weekend.pdf", type: "application/pdf" }]);
     expect(files[0].text).toContain(`BarOlivia${HEBREW_NAME}`);
     await expect(dialog(page)).toBeHidden();
@@ -196,7 +263,7 @@ test.describe("WhatsApp", () => {
     await openShare(page);
     await roster(page, "Evening").click();
     await action(page, "WhatsApp").click();
-    expect((await sharedFiles(page)).map((f) => f.name)).toEqual(["Morning.pdf", "Evening.pdf"]);
+    expect((await sharedPdfs(page)).map((f) => f.name)).toEqual(["Morning.pdf", "Evening.pdf"]);
   });
 
   test("Staff Member: shares that person's PDF", async ({ page, openApp }) => {
@@ -206,13 +273,26 @@ test.describe("WhatsApp", () => {
     await action(page, "Staff Member").click();
     await staffList(page).getByRole("button", { name: "Liam" }).click();
     await action(page, "WhatsApp").click();
-    const [file, ...others] = await sharedFiles(page);
+    const [file, ...others] = await sharedPdfs(page);
     expect(others).toEqual([]);
     expect(file.name).toBe("Liam.pdf");
     expect(file.text).toContain(`${KITCHEN}12:00-16:00`);
   });
 
-  test("the share sheet is closed without sharing: the PDF is downloaded instead", async ({ page, openApp }) => {
+  test("iPhone, the share sheet is closed without sharing: the dialog stays open", async ({ page, openApp }) => {
+    test.skip(!onIphone(), "Android downloads the PDF instead");
+    await openApp({ seed: oneDay() });
+    await expectClosedSheetEndsIt(page, "WhatsApp");
+  });
+
+  test("iPhone, pressed again while the share sheet is open: nothing more happens", async ({ page, openApp }) => {
+    test.skip(!onIphone(), "Android downloads the PDF instead");
+    await openApp({ seed: oneDay() });
+    await expectSecondPressDoesNothing(page, "WhatsApp");
+  });
+
+  test("Android, the share sheet is closed without sharing: the PDF is downloaded instead", async ({ page, openApp }) => {
+    test.skip(onIphone(), "on an iPhone the dialog stays open");
     await openApp({ seed: oneDay() });
     await stubShareSheet(page, "refuse");
     await openShare(page);

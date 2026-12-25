@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import type { Download, Page } from "@playwright/test";
-import { expect, test } from "../fixtures";
+import { expect, sharedFiles, sheetsAsked, stubShareSheet, test } from "../fixtures";
 import { HEBREW_NAME, seedRoster, solvableRoster, solvableWeek } from "../seeds";
 
 const pdfParse: (data: Buffer) => Promise<{ text: string; numpages: number }> = createRequire(import.meta.url)("pdf-parse");
@@ -255,6 +255,45 @@ test.describe("Download PDF", () => {
     expect(text).toContain("עמדה\n08:00–12:0012:00–16:00\n");
     expect(text).toContain(`${KITCHEN}EmmaLiam`);
     expect(text).toContain(`BarOlivia${HEBREW_NAME}`);
+  });
+});
+
+// An iPad held sideways gets this layout, and its Safari sends the Mac's user agent.
+test.describe("Download PDF on an iPad", () => {
+  test.beforeEach(async ({ context }) => {
+    test.skip(test.info().project.name !== "suite-desktop-safari-share", "Safari only");
+    await context.addInitScript(() => Object.defineProperty(navigator, "maxTouchPoints", { configurable: true, value: 5 }));
+  });
+
+  /** Presses Download PDF; the files the share sheet got, once the dialog has closed with nothing downloaded. */
+  async function sharePdfs(page: Page) {
+    const downloads: Download[] = [];
+    page.on("download", (download) => downloads.push(download));
+    await stubShareSheet(page, "keep");
+    await action(page, "Download PDF").click();
+    const files = await sharedFiles(page);
+    await expect(dialog(page)).toBeHidden();
+    expect(await sheetsAsked(page)).toBe(1);
+    expect(downloads).toEqual([]);
+    return Promise.all(files.map(async ({ name, type, data }) => ({ name, type, text: (await pdfParse(data)).text })));
+  }
+
+  test("one roster: the share sheet gets its PDF", async ({ page, openApp }) => {
+    await openApp({ seed: oneDay() });
+    await openShare(page);
+    const files = await sharePdfs(page);
+    expect(files).toMatchObject([{ name: "Weekend.pdf", type: "application/pdf" }]);
+    expect(files[0].text).toContain(`BarOlivia${HEBREW_NAME}`);
+  });
+
+  test("several rosters: the share sheet gets a PDF of each, in order", async ({ page, openApp }) => {
+    await openApp({ seed: twoRosters() });
+    await openShare(page);
+    await roster(page, "Evening").click();
+    const files = await sharePdfs(page);
+    expect(files.map((f) => f.name)).toEqual(["Morning.pdf", "Evening.pdf"]);
+    expect(files[0].text).toContain("KitchenEmmaLiam");
+    expect(files[1].text).toContain("DoorOliviaEmma");
   });
 });
 
