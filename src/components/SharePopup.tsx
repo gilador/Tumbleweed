@@ -22,7 +22,7 @@ import type { RosterState, UserShiftData } from "@/models";
 import { trackEvent } from "@/lib/analytics";
 import { openDemoMessage } from "@/lib/demoActions";
 import { isDemo } from "@/lib/demoMode";
-import { downloadFiles } from "@/lib/downloadFiles";
+import { isIosShareEnded, shareOrDownloadFiles } from "@/lib/downloadFiles";
 import { buildScheduleShareText } from "@/lib/shareSummary";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { useBackToClose } from "@/hooks/useBackToClose";
@@ -173,8 +173,7 @@ export function SharePopup({ disabled }: SharePopupProps) {
   const handleDownload = async () => {
     const pdfs = await generatePdfs();
     trackEvent("pdf-downloaded", { type: viewMode === "staff" ? "staff" : "roster", rosterCount: selectedRosters.length });
-    void downloadFiles(pdfs);
-    setOpen(false);
+    if ((await shareOrDownloadFiles(pdfs)) === "done") setOpen(false);
   };
 
   const handlePrint = async () => {
@@ -236,7 +235,8 @@ export function SharePopup({ disabled }: SharePopupProps) {
       );
       await navigator.share({ files });
       setOpen(false);
-    } catch {
+    } catch (error) {
+      if (isIosShareEnded(error)) return;
       // User cancelled or share failed — fall back to download
       await handleDownload();
     }
