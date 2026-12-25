@@ -1,15 +1,68 @@
 /**
  * The app's shift-layout setting change, pure: new operating hours cut into `level.shifts` equal
  * shifts (generateDynamicHours / generateWeeklyDynamicHours), every staff member's availability grid
- * resized to the new hours, and the roster's assignments cleared when the number of shifts changes.
+ * re-laid on the new hours (recutAvailability), and the roster's assignments cleared when the number of
+ * shifts changes.
  * Used by the intensity slider and the operating hours of both layouts (hooks/useIntensityChange.ts)
  * and by the chat's roster settings (chat/applyCard.ts `set_shift_layout`).
  */
+import type { Constraint, RosterState, UniqueString } from "../models";
 import type { ShiftState } from "../stores/shiftStore";
 import { getActiveRosterFromState, updateActiveRoster } from "../stores/shiftStore";
-import type { ShiftLevel } from "./shiftLevels";
+import { computeOpHours, type ShiftLevel } from "./shiftLevels";
 import { generateDynamicHours, generateWeeklyDynamicHours } from "./shiftManagerUtils";
-import { getShiftsPerDay } from "./weeklyScheduleUtils";
+import { getDisplayTime, getShiftEndTime, getShiftsPerDay, parseFlatHour } from "./weeklyScheduleUtils";
+
+interface ShiftWindow {
+  dayIndex: number;
+  start: string;
+  end: string;
+}
+
+const shiftWindows = (hours: UniqueString[], endTime: string): ShiftWindow[] =>
+  hours.map(({ value }, i) => ({
+    dayIndex: parseFlatHour(value).dayIndex,
+    start: getDisplayTime(value),
+    end: getShiftEndTime(hours, i, endTime),
+  }));
+
+/** Whether two shifts of the same roster day share clock time, past midnight too; touching ends do not. */
+const overlaps = (a: ShiftWindow, b: ShiftWindow): boolean =>
+  a.dayIndex === b.dayIndex &&
+  (a.start === b.start ||
+    computeOpHours(a.start, b.start) < computeOpHours(a.start, a.end) ||
+    computeOpHours(b.start, a.start) < computeOpHours(b.start, b.end));
+
+/**
+ * Pure: a person's availability in `roster` (as it is before the change) laid on new hours that end
+ * at `newEndTime`. The same number of shifts a day keeps it by position. Another number follows the
+ * clock: a new shift is unavailable when it overlaps any shift the person could not do that day.
+ */
+export function recutAvailability(
+  constraints: Constraint[][] | undefined,
+  roster: RosterState,
+  newHours: UniqueString[],
+  newEndTime: string
+): Constraint[][] {
+  const oldHours = roster.hours || [];
+  const sameCount = getShiftsPerDay(oldHours) === getShiftsPerDay(newHours);
+  const oldWindows = shiftWindows(oldHours, roster.endTime);
+  const newWindows = shiftWindows(newHours, newEndTime);
+  return (roster.posts || []).map((post, postIdx) => {
+    const row = constraints?.[postIdx];
+    const blocked = oldWindows.filter((_, i) => row?.[i]?.availability === false);
+    return newHours.map((hour, i) => {
+      const kept = sameCount ? row?.[i] : undefined;
+      return (
+        kept || {
+          postID: post.id,
+          hourID: hour.id,
+          availability: sameCount || !blocked.some((old) => overlaps(old, newWindows[i])),
+        }
+      );
+    });
+  });
+}
 
 function recutDay(
   prev: ShiftState,
@@ -41,19 +94,7 @@ function recutDay(
   const activeRosterId = prev.activeRosterId;
 
   const updatedUserShiftData = (prev.userShiftData || []).map((userData) => {
-    const updatedConstraints = (roster.posts || []).map((post, postIdx) => {
-      return newHours.map((hour, hourIndex) => {
-        const existingConstraint =
-          userData.constraints?.[postIdx]?.[hourIndex];
-        return (
-          existingConstraint || {
-            postID: post.id,
-            hourID: hour.id,
-            availability: true,
-          }
-        );
-      });
-    });
+    const updatedConstraints = recutAvailability(userData.constraints, roster, newHours, endTime);
     return {
       ...userData,
       constraints: updatedConstraints,

@@ -6,7 +6,6 @@ import {
   ASSISTANT_MIN_WIDTH,
   ASSISTANT_WIDTH_KEY,
   clampAssistantWidth,
-  defaultAssistantWidth,
   maxAssistantWidth,
   readAssistantWidth,
   writeAssistantWidth,
@@ -26,12 +25,6 @@ describe("assistant width math", () => {
     expect(maxAssistantWidth(2000)).toBeCloseTo(880);
     expect(maxAssistantWidth(1000)).toBe(440);
     expect(maxAssistantWidth(800)).toBe(420);
-  });
-
-  it("the default is halfway between the minimum and the maximum", () => {
-    expect(defaultAssistantWidth(2000)).toBeCloseTo(590); // (300 + 880) / 2
-    expect(defaultAssistantWidth(1000)).toBe(370); // (300 + 440) / 2
-    expect(defaultAssistantWidth(800)).toBe(360); // (300 + 420) / 2
   });
 
   it("clamps to [300, max]", () => {
@@ -141,9 +134,8 @@ describe("VariantLayout assistant column and handle (source)", () => {
   it("the assistant column uses the clamp style, not the fixed classes", () => {
     expect(layout).not.toContain("w-[44%] min-w-[420px]");
     expect(c).toContain("clamp(300px, ${assistantWidth}px, max(44%, 420px))");
-    // default (nothing stored): the middle of the allowed range
-    expect(c).toContain('"calc((300px + max(44%, 420px)) / 2)"');
-    expect(c).not.toContain('? "max(44%, 420px)"');
+    // default (nothing stored): the narrowest
+    expect(c).toMatch(/assistantWidth === null\s*\? \/\/[^\n]*\n\s*ASSISTANT_MIN_WIDTH\s*:/);
     // the width sits on the column right after the handle; the chat slot is the flex-1 div inside it
     // (after the header), and the column is the row's last child
     expect(c).toMatch(

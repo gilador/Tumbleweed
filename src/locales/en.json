@@ -592,5 +592,22 @@
     "yes": "Yes",
     "no": "No",
     "inactive": "No longer active"
+  },
+  "demo": {
+    "chip": "Demo",
+    "title": "Tumbleweed Demo",
+    "startOver": "Start over",
+    "openFullApp": "Open the full app",
+    "backToSite": "Back to the site",
+    "limitPeople": "The demo holds up to {{max}} people",
+    "limitPosts": "The demo holds up to {{max}} posts",
+    "limitQualifications": "The demo holds up to {{max}} qualifications",
+    "limitRosters": "The demo holds one roster",
+    "limitName": "Names in the demo are up to {{max}} characters",
+    "share": "Sharing is part of the full app",
+    "assistant": "The assistant is part of the full app",
+    "assistantDownload": "It runs on your device after a one-time 1.1 GB download",
+    "invitation": "The full app has no limits, sharing, and the assistant that builds the roster from your own words",
+    "keepTrying": "Back to the demo"
   }
 }

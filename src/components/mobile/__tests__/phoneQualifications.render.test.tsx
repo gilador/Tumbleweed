@@ -54,6 +54,9 @@ describe("staff tab", () => {
         onSelectUser={none}
         onAddUser={none}
         onUpdateUserName={none}
+        scrolled={false}
+        onScrollToTop={none}
+        onCentreUser={() => false}
       />
     );
     return ui.all((n) => n.props["data-staff-row-id"] === userId)[0];
@@ -75,6 +78,9 @@ describe("staff tab", () => {
         onSelectUser={none}
         onAddUser={none}
         onUpdateUserName={none}
+        scrolled={false}
+        onScrollToTop={none}
+        onCentreUser={() => false}
       />
     );
     expect(ui.has("staff-sort")).toBe(count > 0);

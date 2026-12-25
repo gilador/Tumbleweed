@@ -1,3 +1,4 @@
+import { isDemo, isFramed } from "./lib/demoMode"; // first: swaps the storage before anything reads it
 import React from "react";
 import ReactDOM from "react-dom/client";
 import "./lib/i18n";
@@ -8,7 +9,8 @@ import App from "./App.tsx";
 import "./index.css";
 
 initAnalytics();
-startAppUpdate();
+if (!isDemo) startAppUpdate();
+else if (!isFramed) document.title = i18n.t("demo.title");
 setSuperProperties({ app: "manager", locale: i18n.language });
 i18n.on("languageChanged", (lng) => setSuperProperties({ locale: lng }));
 

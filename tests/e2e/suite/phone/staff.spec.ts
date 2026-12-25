@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "../fixtures";
-import { HEBREW_NAME, seedRoster, solvableRoster } from "../seeds";
+import { HEBREW_NAME, LONG_TEAM, seedRoster, solvableRoster } from "../seeds";
 
 const TEAM = ["Emma", "Liam", "Olivia", HEBREW_NAME];
 
@@ -160,4 +160,55 @@ test("sort by assignments: the busiest first, then the least busy first", async 
   await expectPeople(page, ["Olivia", "Liam", "Emma"]);
   await sortBy(page, "Fewest assignments first");
   await expectPeople(page, ["Emma", "Liam", "Olivia"]);
+});
+
+test.describe("a long team", () => {
+  test.beforeEach(async ({ page, openApp }) => {
+    await openApp({ seed: solvableRoster({ staff: LONG_TEAM }) });
+    await openStaffTab(page);
+  });
+
+  test("add: the list goes to the new person and marks them for a moment", async ({ page }) => {
+    await expect(people(page).last()).not.toBeInViewport();
+    await addPerson(page);
+    await expect(person(page, "Member 31")).toHaveAttribute("data-just-added", "true");
+    await expect(person(page, "Member 31")).toBeInViewport();
+    await expect(person(page, "Member 31")).not.toHaveAttribute("data-just-added");
+    await expect(person(page, "Member 31")).toBeInViewport({ ratio: 1 });
+  });
+
+  test("add during a search: the search is cleared and the new person is in view", async ({ page }) => {
+    await page.getByTestId("staff-search-input").fill("Alex 05");
+    await expectPeople(page, ["Alex 05"]);
+    await addPerson(page);
+    await expect(page.getByTestId("staff-search-input")).toHaveValue("");
+    await expect(people(page)).toHaveCount(31);
+    await expect(person(page, "Member 31")).toBeInViewport({ ratio: 1 });
+  });
+
+  test("the last person can be renamed: the floating buttons do not cover them", async ({ page }) => {
+    await openRowActions(page, "Alex 30");
+    await expect(nameInput(page)).toHaveValue("Alex 30");
+  });
+
+  test("back to top: offered only after scrolling, and returns to the first person", async ({ page }) => {
+    const toTop = page.getByRole("button", { name: "Scroll staff list to top" });
+    await expect(people(page).first()).toBeInViewport();
+    await expect(toTop).toBeHidden();
+    await people(page).last().scrollIntoViewIfNeeded();
+    await expect(people(page).first()).not.toBeInViewport();
+    await toTop.click();
+    await expect(people(page).first()).toBeInViewport({ ratio: 1 });
+    await expect(toTop).toBeHidden();
+  });
+
+  test("back from a person's availability: the list is where it was", async ({ page }) => {
+    const alex = person(page, "Alex 20");
+    await alex.scrollIntoViewIfNeeded();
+    const before = (await alex.boundingBox())!.y;
+    await alex.click();
+    await expect(alex).toBeHidden();
+    await page.getByRole("button", { name: "Back", exact: true }).click();
+    await expect.poll(async () => (await alex.boundingBox())?.y).toBeCloseTo(before, 0);
+  });
 });

@@ -30,6 +30,16 @@ const postRows = (page: Page, post: number): Locator => schedule(page).locator(`
 /** The shifts of the first post, as its card shows them. */
 const expectShifts = (page: Page, times: string[]) => expect(postRows(page, 1)).toContainText(times);
 
+const choose = (page: Page, name: string) => page.getByTestId("staff-member").filter({ hasText: name }).click();
+/** The shifts the open person cannot do, post after post: "Kitchen, 22:00". */
+async function expectUnavailable(page: Page, shown: number, unavailable: string[]) {
+  const cells = page.getByTestId("availability-heatmap").getByTestId("availability-cell");
+  await expect(cells).toHaveCount(shown);
+  const blocked = page.getByTestId("availability-heatmap").getByRole("button", { name: /: Unavailable$/ });
+  await expect(blocked).toHaveCount(unavailable.length);
+  for (const [i, where] of unavailable.entries()) await expect(blocked.nth(i)).toHaveAccessibleName(`${where}: Unavailable`);
+}
+
 async function pickTime(page: Page, which: "Start" | "End", time: string) {
   const [hour, minute] = time.split(":");
   await timeButton(page, which).click();
@@ -306,6 +316,24 @@ test.describe("intensity", () => {
     await expectShifts(page, fourShifts);
   });
 
+  test("unavailability stays on the same hours when the number of shifts changes", async ({ page, openApp, reloadApp }) => {
+    const staff = [{ name: "Emma", unavailable: { Kitchen: [2], Bar: [2] } }, "Liam", "Olivia", HEBREW_NAME];
+    await openApp({ seed: solvableRoster({ staff, shifts: 3, startTime: "06:00", endTime: "06:00" }) });
+    await choose(page, "Emma");
+    await expectUnavailable(page, 6, ["Kitchen, 22:00", "Bar, 22:00"]);
+    await openPanel(page);
+    await chip(page, "6×4.0h").click();
+    await expect(selectedChip(page)).toHaveAccessibleName("6×4.0h");
+    await closePanel(page);
+    const night = ["Kitchen, 22:00", "Kitchen, 02:00", "Bar, 22:00", "Bar, 02:00"];
+    await expectUnavailable(page, 12, night);
+    await reloadApp();
+    await choose(page, "Emma");
+    await expectUnavailable(page, 12, night);
+    await choose(page, "Liam");
+    await expectUnavailable(page, 12, []);
+  });
+
   test("Undo brings the former shifts back", async ({ page, openApp }) => {
     await openApp({ seed: solvableRoster() });
     await openPanel(page);
@@ -410,6 +438,18 @@ test.describe("not enough people", () => {
     await chip(page, "1×8.0h").click();
     await expect(page.getByTestId("intensity-qualification-gap")).toBeHidden();
     await expectShifts(page, ["08:00 → 16:00"]);
+  });
+
+  test("too few people left for the shifts: the day is re-cut and unavailability stays on its hours", async ({ page, openApp }) => {
+    const staff = [{ name: "Emma", unavailable: { Kitchen: [2] } }, "Liam"];
+    await openApp({ seed: solvableRoster({ posts: ["Kitchen"], staff, shifts: 3, startTime: "06:00", endTime: "06:00" }) });
+    await choose(page, "Emma");
+    await expectUnavailable(page, 3, ["Kitchen, 22:00"]);
+    await page.getByTestId("staff-member").filter({ hasText: "Liam" }).click({ button: "right" });
+    await page.getByRole("menu", { name: "Staff actions" }).getByRole("menuitem", { name: "Delete" }).click();
+    await page.getByRole("dialog", { name: "Delete Liam?" }).getByRole("button", { name: "Delete" }).click();
+    await expectShifts(page, ["06:00 → 06:00"]);
+    await expectUnavailable(page, 1, ["Kitchen, 06:00"]);
   });
 
   test("nobody at all: a sentence instead of the options", async ({ page, openApp }) => {

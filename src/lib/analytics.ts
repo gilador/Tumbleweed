@@ -1,5 +1,6 @@
 import posthog from "posthog-js";
 import { getSetting } from "./settings";
+import { isDemo, type DemoLanguage } from "./demoMode";
 
 export type CoreEventMap = {
   "schedule-created": { postCount: number };
@@ -64,6 +65,7 @@ export type CoreEventMap = {
   };
   "reset-availability": { userCount: number };
   "user-rename-start": { surface: "desktop" | "mobile" };
+  "staff-scroll-top": { surface: "desktop" | "mobile" };
   "context-menu-open": { kind: "staff" | "posts" };
   "context-menu-action": {
     kind: "staff" | "posts";
@@ -83,9 +85,28 @@ export type CoreEventMap = {
   "hour-strip-click": { chipIndex: number };
   "horizontal-scroll-start": Record<string, never>;
   "schedule-grid-chevron-click": { direction: "start" | "end" };
+  /** Once per load of the demo; `inline` in the landing page's window, `full` on a page of its own. */
+  "demo-opened": { surface: "inline" | "full"; language: DemoLanguage };
+  /** The full-app message opened: which limit, or which feature the demo does not have. */
+  "demo-blocked": {
+    what: "people" | "posts" | "qualifications" | "rosters" | "name-length" | "share" | "assistant";
+  };
+  "demo-reset": Record<string, never>;
+  "demo-open-full-app": { from: "bar" | "message" };
+  /** The first of each kind per load of the demo. */
+  "demo-action": { kind: "add-person" | "add-post" | "add-qualification" | "find-schedule" | "edit-availability" };
 };
 
 type CoreEventName = keyof CoreEventMap;
+
+/** The only events the demo sends: its clicks would mix into the product's numbers. */
+const DEMO_EVENTS: readonly CoreEventName[] = [
+  "demo-opened",
+  "demo-blocked",
+  "demo-reset",
+  "demo-open-full-app",
+  "demo-action",
+];
 
 let initialized = false;
 
@@ -95,7 +116,7 @@ export function initAnalytics() {
 
   if (!key) return;
 
-  const debugMode = getSetting("shareDebugInfo");
+  const debugMode = !isDemo && getSetting("shareDebugInfo");
 
   posthog.init(key, {
     api_host: host,
@@ -105,15 +126,16 @@ export function initAnalytics() {
     disable_session_recording: !debugMode,
     respect_dnt: true,
     property_denylist: debugMode ? [] : ["$ip"],
-    capture_pageview: true,
-    capture_pageleave: true,
+    autocapture: !isDemo,
+    capture_pageview: !isDemo,
+    capture_pageleave: !isDemo,
   });
 
   initialized = true;
 }
 
 export function enableDebugMode(email: string, teamId: string) {
-  if (!initialized) return;
+  if (!initialized || isDemo) return;
   posthog.identify(email, { email, teamId });
   posthog.set_config({
     persistence: "localStorage+cookie",
@@ -143,6 +165,6 @@ export function trackEvent<E extends CoreEventName>(
   event: E,
   properties: CoreEventMap[E]
 ) {
-  if (!initialized) return;
+  if (!initialized || (isDemo && !DEMO_EVENTS.includes(event))) return;
   posthog.capture(event, properties);
 }

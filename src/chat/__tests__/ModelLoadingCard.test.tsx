@@ -5,6 +5,7 @@ import { en, he } from "../model/strings";
 let mockStatus: EngineStatus = { phase: "idle" };
 let mockEngine: object | null = null;
 
+jest.mock("../../lib/analytics", () => ({ trackEvent: jest.fn() }));
 jest.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (k: string) => ({ "chat.placeholder": "Write a request", "chat.send": "Send", "chat.title": "Assistant" })[k] ?? k, i18n: { language: "en" } }),
 }));

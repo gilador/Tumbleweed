@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { DEMO, forbiddenRequests } from "../demo";
 import { eventually, expect, returnToTab, SECOND_USER, test, USER, waitForSignIn } from "../google";
 import { solvableRoster } from "../seeds";
 
@@ -61,6 +62,13 @@ async function expectSync(page: Page, roster: string, staff = roster) {
 }
 
 test.describe("sign-in", () => {
+  test("the demo has no sign-in and never loads Google's script", async ({ page, openApp }) => {
+    const forbidden = forbiddenRequests(page);
+    await openApp({ path: DEMO });
+    await expect(userMenu(page)).toHaveCount(0);
+    expect(forbidden).toEqual([]);
+  });
+
   test("signing in from the user menu shows the person and survives a reload; signing out ends it", async ({
     page,
     google,

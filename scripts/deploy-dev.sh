@@ -33,6 +33,7 @@ export VITE_GOOGLE_CLIENT_ID="${VITE_GOOGLE_CLIENT_ID:-338618277676-a89jmphubk16
 export VITE_COI="${VITE_COI:-0}"
 pnpm exec tsc
 pnpm exec vite build
+node scripts/add-landing-page.mjs "$DEV_BASE"
 
 rm -f dist-dev/CNAME
 : > dist-dev/.nojekyll

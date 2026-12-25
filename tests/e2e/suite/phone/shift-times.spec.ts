@@ -21,6 +21,20 @@ const expectRows = async (page: Page, texts: string[]) => {
   await expect(rows(page)).toContainText(texts);
 };
 
+const openTab = (page: Page, name: string) => page.getByRole("navigation").getByRole("button", { name }).click();
+async function openPerson(page: Page, name: string) {
+  await openTab(page, "Staff");
+  await page.locator("[data-staff-row-id]").filter({ hasText: name }).getByText(name).click();
+  await expect(page.getByRole("heading", { name, level: 1, exact: true })).toBeVisible();
+}
+/** The shifts the open person cannot do, post after post: "Kitchen, 22:00 → 06:00". */
+async function expectUnavailable(page: Page, shown: number, unavailable: string[]) {
+  await expect(page.getByRole("button", { name: /: (Available|Unavailable)$/ })).toHaveCount(shown);
+  const blocked = page.getByRole("button", { name: /: Unavailable$/ });
+  await expect(blocked).toHaveCount(unavailable.length);
+  for (const [i, where] of unavailable.entries()) await expect(blocked.nth(i)).toHaveAccessibleName(`${where}: Unavailable`);
+}
+
 async function pickHour(page: Page, which: "Start" | "End", hour: string, minute?: string) {
   await timeButton(page, which).click();
   await page.getByTestId("time-input-hours").getByRole("button", { name: hour, exact: true }).click();
@@ -165,6 +179,23 @@ test.describe("intensity", () => {
     await expect(rows(page)).toHaveCount(4);
     await reloadApp();
     await expectRows(page, ["08:00 → 10:00", "10:00 → 12:00", "12:00 → 14:00", "14:00 → 16:00"]);
+  });
+
+  test("unavailability stays on the same hours when the number of shifts changes", async ({ page, openApp, reloadApp }) => {
+    const staff = [{ name: "Emma", unavailable: { Kitchen: [2] } }, "Liam", "Olivia", HEBREW_NAME];
+    await openApp({ seed: onePost({ staff, shifts: 3, startTime: "06:00", endTime: "06:00" }) });
+    await toggleCard(page);
+    await chip(page, "6×4.0h").click();
+    await expect(selectedChip(page)).toHaveAccessibleName("6×4.0h");
+    const night = ["Kitchen, 22:00 → 02:00", "Kitchen, 02:00 → 06:00"];
+    await openPerson(page, "Emma");
+    await expectUnavailable(page, 6, night);
+    await reloadApp();
+    await openPerson(page, "Emma");
+    await expectUnavailable(page, 6, night);
+    await page.getByRole("button", { name: "Back", exact: true }).click();
+    await openPerson(page, "Liam");
+    await expectUnavailable(page, 6, []);
   });
 
   test("Undo brings the former shifts back", async ({ page, openApp }) => {

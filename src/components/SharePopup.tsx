@@ -20,6 +20,8 @@ import { generateRosterPdf, getRosterPdfFilename } from "@/service/pdf/generateR
 import { generateStaffPdf } from "@/service/pdf/generateStaffPdf";
 import type { RosterState, UserShiftData } from "@/models";
 import { trackEvent } from "@/lib/analytics";
+import { openDemoMessage } from "@/lib/demoActions";
+import { isDemo } from "@/lib/demoMode";
 import { buildScheduleShareText } from "@/lib/shareSummary";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { useBackToClose } from "@/hooks/useBackToClose";
@@ -95,6 +97,10 @@ export function SharePopup({ disabled }: SharePopupProps) {
 
   // Reset state when dialog opens
   const handleOpenChange = (nextOpen: boolean) => {
+    if (isDemo) {
+      openDemoMessage("share");
+      return;
+    }
     if (nextOpen) {
       setSelectedRosterIds(new Set([activeRosterId]));
       setViewMode("full");
@@ -250,7 +256,7 @@ export function SharePopup({ disabled }: SharePopupProps) {
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
         <button
-          disabled={disabled}
+          disabled={disabled && !isDemo}
           className="h-8 w-8 rounded-control hover:bg-accent flex items-center justify-center disabled:opacity-30 disabled:pointer-events-none"
           title={t("shareSchedule")}
         >

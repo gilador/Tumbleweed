@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { fakeModel, heldDownload, sendCommand, turnOnDataSaver } from "../assistant";
 import { expect, test } from "../fixtures";
-import { solvableRoster } from "../seeds";
+import { LONG_TEAM, solvableRoster } from "../seeds";
 
 const drawer = (page: Page) => page.getByTestId("assistant-drawer");
 const input = (page: Page) => page.getByTestId("chat-input");
@@ -175,4 +175,16 @@ test.describe("commands", () => {
     await expect(drawer(page)).toContainText("I didn't understand that.");
     await expect(card(page)).toHaveCount(0);
   });
+});
+
+test("a person the assistant adds from the roster is in view when the Staff tab opens", async ({ page, openApp }) => {
+  await fakeModel(page);
+  await openApp({ seed: solvableRoster({ staff: LONG_TEAM }) });
+  await openAssistant(page);
+  await sendCommand(page, "add zoe");
+  await page.getByTestId("chat-yes").tap();
+  await expect(card(page)).toHaveAttribute("data-state", "applied");
+  await closeAssistant(page);
+  await openStaffTab(page);
+  await expect(page.locator("[data-staff-row-id]").filter({ hasText: "Zoe" })).toBeInViewport({ ratio: 1 });
 });

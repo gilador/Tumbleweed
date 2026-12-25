@@ -13,6 +13,8 @@ import {
 } from "../stores/selectionStore";
 import { trackEvent } from "../lib/analytics";
 import { countAssignments } from "../service/staffSort";
+import { scrollRowToCentre } from "../hooks/useScrollMore";
+import { useStaffReveal } from "../hooks/useStaffReveal";
 import { useTouchLongPress } from "../hooks/useTouchLongPress";
 
 export interface WorkerListProps {
@@ -146,6 +148,10 @@ export function WorkerList({
     }
     setRenameTarget(null);
   }, [renameTarget, users, setRenameTarget]);
+
+  const justAddedId = useStaffReveal((userId) =>
+    scrollRowToCentre(scrollRef.current, `[data-staff-id="${CSS.escape(userId)}"]`)
+  );
 
   const hasAnyAssignments = () => {
     if (!assignments) return false;
@@ -284,6 +290,7 @@ export function WorkerList({
               const isEditingThis = editingUserId === user.id;
               // View selection (no checkboxes): the selected look, as the phone's checked rows.
               const isViewSelected = viewSelect && isChecked;
+              const isJustAdded = justAddedId === user.id;
               const hasTags = (user.qualificationIds?.length ?? 0) > 0;
               return (
                 <div
@@ -292,12 +299,13 @@ export function WorkerList({
                   role={onViewSelect ? "option" : undefined}
                   aria-selected={onViewSelect ? isChecked : undefined}
                   className={`group relative flex items-center gap-3 min-h-[52px] px-3.5 py-2 rounded-md border cursor-pointer ${
-                    isViewSelected ? "staff-select-row" : "bg-background border-border"
+                    isViewSelected || isJustAdded ? "staff-select-row" : "bg-background border-border"
                   }${onViewSelect ? " select-none outline-none" : ""}${
                     // touch: no text selection or iOS callout under the long press that opens the menu
                     isEditingThis ? "" : " no-touch-callout [@media(hover:none)]:select-none"
                   }`}
                   data-staff-id={user.id}
+                  data-just-added={isJustAdded ? "true" : undefined}
                   {...touchMenu.handlers}
                   onClick={(e) => {
                     if (editingUserId !== null) return;

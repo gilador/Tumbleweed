@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { useRecoilState } from "recoil";
 import { shiftState, getActiveRosterFromState } from "../stores/shiftStore";
 import { MAX_ROSTERS } from "../models";
+import { demoLimitReached, limitDemoName } from "../lib/demoActions";
 import {
   addRosterState,
   removeRosterState,
@@ -27,7 +28,7 @@ export function useRosterActions() {
 
   /** Adds a roster copying the active roster's structure; returns its id (null at the cap). Does not switch to it. */
   const addRoster = (): string | null => {
-    if (state.rosters.length >= MAX_ROSTERS) return null;
+    if (state.rosters.length >= MAX_ROSTERS || demoLimitReached("rosters", state.rosters.length)) return null;
     const seededRoster = seedRosterFrom(activeRoster, `${t("roster")} ${state.rosters.length + 1}`);
     setState((prev) => addRosterState(prev, seededRoster));
     return seededRoster.id;
@@ -38,7 +39,8 @@ export function useRosterActions() {
     setState((prev) => removeRosterState(prev, rosterId));
   };
 
-  const renameRoster = (rosterId: string, newName: string) => {
+  const renameRoster = (rosterId: string, typedName: string) => {
+    const newName = limitDemoName(typedName);
     setState((prev) => renameRosterState(prev, rosterId, newName));
   };
 

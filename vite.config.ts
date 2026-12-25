@@ -226,6 +226,8 @@ export default defineConfig(({ command, mode }) => {
           // Prompt keeps the new worker waiting (skipWaiting stays off until Refresh). clientsClaim
           // is on for every build so that Refresh takes every open tab.
           clientsClaim: true,
+          // the dev site's demo and landing page (scripts/add-landing-page.mjs) are inside the worker's scope
+          ...(devSite ? { navigateFallbackDenylist: [new RegExp(`^${base}(demo|site)/`)] } : {}),
           ...(coi
             ? {
                 // before workbox's own fetch listener: wraps its answers with the isolation headers

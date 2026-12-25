@@ -20,7 +20,7 @@ import {
 } from "@/components/ui/tooltip";
 import { lazy, memo, Suspense, useState, useRef, useEffect, useCallback } from "react";
 import { createPortal } from "react-dom";
-import { useRecoilState, useRecoilValue } from "recoil";
+import { useRecoilState, useRecoilValue, useSetRecoilState } from "recoil";
 import tumbleweedIcon from "../../assets/tumbleweed.svg";
 import { shiftState, getActiveRosterFromState, shiftScheduleInfoSelector } from "../stores/shiftStore";
 import {
@@ -29,6 +29,7 @@ import {
   cancelMultiSelectAction,
   staffViewClickPure,
   staffSearchState,
+  revealStaffIdState,
   type StaffClickModifiers,
 } from "../stores/selectionStore";
 import { getActiveStaffIds } from "./availabilityHeatmapHelpers";
@@ -40,6 +41,7 @@ import { RosterTabs } from "./RosterTabs";
 import { StaffSectionHeader } from "./StaffSectionHeader";
 import { BulkSelectionBar } from "./BulkSelectionBar";
 import { DevChip } from "./DevChip";
+import { isDemo } from "../lib/demoMode";
 import { ShiftInfoSettingsView } from "./ShiftInfoSettingsView";
 import { SplitScreen } from "./SplitScreen";
 import { SyncStatusIcon } from "./SyncStatusIcon";
@@ -293,6 +295,7 @@ export function ShiftManager() {
   // Enhanced addPost with toast notification
   const handleAddPost = () => {
     const postName = addPost();
+    if (postName === null) return;
     showSuccess(t("postWasAdded", { name: postName }), 3000, postName);
   };
 
@@ -346,6 +349,7 @@ export function ShiftManager() {
   // Enhanced addUser with toast notification
   const handleAddUser = () => {
     const userName = addUser();
+    if (userName === null) return;
     showSuccess(t("userWasAddedToStaff", { name: userName }), 3000, userName);
   };
 
@@ -388,6 +392,8 @@ export function ShiftManager() {
   const selectedStaffId = useRecoilValue(selectedStaffIdState);
   // Current layouts: the staff box's search query (the legacy layout has no search, so it ignores it).
   const staffSearch = useRecoilValue(staffSearchState);
+  const setStaffSearch = useSetRecoilState(staffSearchState);
+  const revealStaffId = useRecoilValue(revealStaffIdState);
   const activeStaffIds = getActiveStaffIds(multiSelected, multiSelectKind, selectedStaffId);
   const hasAvailabilitySelection = activeStaffIds.length > 0;
   // Checkboxes and the staff selection line: the current layouts only in check mode (entered from
@@ -615,8 +621,12 @@ export function ShiftManager() {
             {t("chat.title")}
           </button>
         )}
-        {syncIcon}
-        {profileMenu}
+        {!isDemo && (
+          <>
+            {syncIcon}
+            {profileMenu}
+          </>
+        )}
       </div>
     </div>
   );
@@ -1162,6 +1172,14 @@ export function ShiftManager() {
   // The staff search (current layouts) hides non-matching rows; ranges skip the hidden people too.
   const displayedStaff = isCurrent ? sortedStaff : filterStaffBySearch(sortedStaff, staffSearch, (u) => u.name);
   const displayedStaffIds = displayedStaff.map((u) => u.id);
+  // A person just added whom the search hides: clear it, then the list can go to them.
+  const revealIsHidden =
+    revealStaffId !== null &&
+    !displayedStaffIds.includes(revealStaffId) &&
+    storedStaff.some((u) => u.id === revealStaffId);
+  useEffect(() => {
+    if (revealIsHidden) setStaffSearch("");
+  }, [revealIsHidden, setStaffSearch]);
 
   // Current layouts, view selection (no checkboxes): plain / Ctrl(Cmd) / Shift click on a staff row.
   // One person is the single selection, several the staff set (as before), so the availability view

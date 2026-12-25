@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRecoilCallback } from "recoil";
 import { shiftState } from "../stores/shiftStore";
-import { selectedStaffIdState } from "../stores/selectionStore";
+import { revealStaffIdState, selectedStaffIdState } from "../stores/selectionStore";
 import { englishPack } from "../harness/lang/en";
 import { createChatSession, rulesParser, type ChatReply, type ChatSession } from "./index";
 import type { FreeTextEngine } from "./model/engineTypes";
@@ -94,6 +94,9 @@ export function useChatSession(engine: FreeTextEngine | null = null, language: L
         // as removeSingleUser in hooks/useUserHandlers.ts: a removed person is no longer selected
         const selected = snapshot.getLoadable(selectedStaffIdState).getValue();
         if (selected && !next.userShiftData.some((u) => u.user.id === selected)) set(selectedStaffIdState, null);
+        // as addUser there: an added person is first in the stored list, and the staff list goes to them
+        const first = next.userShiftData[0]?.user.id;
+        if (first && !prev.userShiftData.some((u) => u.user.id === first)) set(revealStaffIdState, first);
       },
     []
   );

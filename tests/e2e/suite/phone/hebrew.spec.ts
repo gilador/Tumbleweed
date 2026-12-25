@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "../fixtures";
-import { seedRoster } from "../seeds";
+import { LONG_TEAM, seedRoster } from "../seeds";
 
 const TEAM = ["דנה", "יואב", "מאיה", "נועה לוי"];
 const tabs = (page: Page) => page.getByRole("navigation").getByRole("button");
@@ -70,4 +70,11 @@ test("availability: a person's shifts are named and change in Hebrew", async ({ 
   await expect(slot).toHaveAccessibleName(/: לא זמין$/);
   await page.getByRole("button", { name: "חזרה", exact: true }).click();
   await expect(people(page)).toHaveCount(4);
+});
+
+test("a long staff list has a back to top button named in Hebrew", async ({ page, openApp }) => {
+  await openApp({ seed: seedRoster({ staff: LONG_TEAM, posts: ["מטבח", "בר"] }), language: "he" });
+  await goTo(page, "צוות");
+  await people(page).last().scrollIntoViewIfNeeded();
+  await expect(page.getByRole("button", { name: "גלול את רשימת הצוות למעלה" })).toBeInViewport();
 });

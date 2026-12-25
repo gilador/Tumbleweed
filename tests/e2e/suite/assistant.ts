@@ -84,6 +84,7 @@ export const READS = {
   "put dana on bar at noon": { forms: [assign("dana", "bar", "noon")] },
   "emma can't work in the morning": { forms: [{ form: "cant_work", who: said("emma"), when: shift("morning"), except: [] }] },
   "remove liam, forget the rest": { forms: [{ form: "remove_person", name: said("liam")[0] }], about_card: "new" },
+  "add zoe": { forms: [{ form: "add_person", name: said("zoe")[0], store_as: "zoe" }] },
   "fill the roster": { forms: [{ form: "fill_roster" }] },
   "who is on kitchen": { forms: [{ form: "query", kind: "who_is_on", where: said("kitchen"), when: [] }] },
   "open a late shift from 23:00 to 03:00": {

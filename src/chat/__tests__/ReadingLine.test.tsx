@@ -5,6 +5,7 @@ import { en, he } from "../model/strings";
 // can be called like a function while fake timers drive its interval.
 let stateValue = 0;
 let cleanup: (() => void) | undefined;
+jest.mock("../../lib/analytics", () => ({ trackEvent: jest.fn() }));
 jest.mock("react", () => {
   const actual = jest.requireActual("react");
   return {

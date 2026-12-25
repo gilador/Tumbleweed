@@ -1,6 +1,7 @@
 /** The column's slot for the host's own block, between the heading and the messages. */
 import { renderToStaticMarkup } from "react-dom/server";
 
+jest.mock("../../lib/analytics", () => ({ trackEvent: jest.fn() }));
 jest.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (k: string) => k, i18n: { language: "en" } }),
 }));

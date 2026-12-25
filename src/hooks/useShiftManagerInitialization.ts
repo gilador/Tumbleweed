@@ -20,6 +20,9 @@ import { getLocalLoadState, newLocalDataId, noteUnreadableBackup, setLocalLoadSt
 import { getLastLocalSave, noteLocalSave } from "../lib/localSaveEvents";
 import { markNonUserWrite } from "../lib/persistentStorage";
 import { persistedPart } from "../stores/persistenceHold";
+import { trackEvent } from "../lib/analytics";
+import { demoLanguage, isDemo, isFramed } from "../lib/demoMode";
+import { buildDemoState } from "../service/demoSeed";
 
 export function useShiftManagerInitialization() {
   const [recoilState, setRecoilState] = useRecoilState(shiftState);
@@ -143,6 +146,14 @@ export function useShiftManagerInitialization() {
       // Hot reload clears the marker while the loaded state stays. Seed again only for a real load.
       if (getLastLocalSave() === null && getLocalLoadState() === "loaded") {
         noteLocalSave(persistedPart(recoilState));
+      }
+    } else if (isDemo) {
+      // Once per load: StrictMode runs this effect twice in development.
+      if (getLocalLoadState() !== "demo") {
+        setLocalLoadState("demo");
+        // "idle": nothing is saved or synced here, so nothing would ever end a "syncing".
+        setRecoilState(markNonUserWrite<ShiftState>({ ...buildDemoState(demoLanguage), syncStatus: "idle" }));
+        trackEvent("demo-opened", { surface: isFramed ? "inline" : "full", language: demoLanguage });
       }
     } else {
       setupInitialData();

@@ -1,8 +1,9 @@
 import { createContext, useContext, useState, useEffect, useCallback, useRef, type ReactNode } from "react";
 import { setGoogleAccessToken, clearGoogleDriveOnSignOut, hasGoogleDriveAccess } from "./googleDrive";
 import { loadGis } from "./gisLoader";
+import { isDemo } from "./demoMode";
 
-const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID ?? "";
+const GOOGLE_CLIENT_ID = isDemo ? "" : import.meta.env.VITE_GOOGLE_CLIENT_ID ?? "";
 export const isGoogleAuthAvailable = !!GOOGLE_CLIENT_ID;
 const SCOPES = "openid email profile https://www.googleapis.com/auth/drive.file";
 const ACCESS_TOKEN_KEY = "tumbleweed_google_access_token";

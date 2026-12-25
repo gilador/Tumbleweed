@@ -160,6 +160,9 @@ export function seedRoster({ staff, qualifications = [], rosters: moreRosters = 
   };
 }
 
+/** Thirty people, "Alex 01" to "Alex 30": more than any staff list shows at once. A "Member 31" sorts last. */
+export const LONG_TEAM = Array.from({ length: 30 }, (_, i) => `Alex ${String(i + 1).padStart(2, "0")}`);
+
 export const HEBREW_NAME = "נועה לוי";
 
 /** Two posts, two shifts and the four people they need: "Find a schedule" can fill it. */

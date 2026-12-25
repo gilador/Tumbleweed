@@ -9,6 +9,7 @@ const mockEngine = {
   parse: jest.fn(),
 };
 
+jest.mock("../../lib/analytics", () => ({ trackEvent: jest.fn() }));
 jest.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (k: string) => k, i18n: { language: "en" } }),
 }));

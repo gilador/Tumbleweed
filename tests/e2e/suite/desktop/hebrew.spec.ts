@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "../fixtures";
-import { seedRoster } from "../seeds";
+import { LONG_TEAM, seedRoster } from "../seeds";
 
 const people = (page: Page) => page.getByTestId("staff-member");
 const roster = (page: Page) => page.getByTestId("roster-region");
@@ -23,6 +23,21 @@ test("no language chosen: the app opens in Hebrew, right to left", async ({ page
   await expect(page.getByRole("contentinfo").getByRole("button")).toHaveText(["מדיניות פרטיות", "תנאי שימוש"]);
   await reloadApp();
   await expect(html).toHaveAttribute("dir", "rtl");
+});
+
+test("the language in the address counts when none is stored, and is kept", async ({ page, openApp }) => {
+  await openApp({ storage: { "tumbleweed-lang": null }, path: "/app/?lang=en" });
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await expect(page.getByTestId("find-schedule-button")).toContainText("Find a schedule");
+  await page.goto("/app/");
+  await expect(page.getByTestId("find-schedule-button")).toContainText("Find a schedule");
+  await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
+});
+
+test("a stored Hebrew wins over the language in the address", async ({ page, openApp }) => {
+  await openApp({ language: "he", path: "/app/?lang=en" });
+  await expect(page.locator("html")).toHaveAttribute("lang", "he");
+  await expect(page.getByTestId("find-schedule-button")).toContainText("מצא סידור");
 });
 
 test("the page is mirrored: staff on the right, the assistant on the left", async ({ page, openApp }) => {
@@ -89,4 +104,10 @@ test("the arrow keys follow the mirrored page", async ({ page, openApp }) => {
   const before = Number(await line.getAttribute("aria-valuenow"));
   await line.press("ArrowRight");
   await expect(line).toHaveAttribute("aria-valuenow", String(before + 16));
+});
+
+test("a long staff list has a back to top button named in Hebrew", async ({ page, openApp }) => {
+  await openApp({ seed: seedRoster({ staff: LONG_TEAM, posts: ["מטבח", "בר"] }), language: "he" });
+  await people(page).last().scrollIntoViewIfNeeded();
+  await expect(page.getByRole("button", { name: "גלול את רשימת הצוות למעלה" })).toBeInViewport();
 });
