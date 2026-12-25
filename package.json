@@ -3,7 +3,7 @@
   "homepage": "https://tumbleweed.gor84.com/app",
   "private": true,
   "license": "SEE LICENSE IN LICENSE",
-  "version": "3.7.0",
+  "version": "3.8.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -21,7 +21,7 @@
     "check:model-release": "node scripts/check-model-release.mjs",
     "test:free-text-browser": "FREE_TEXT_BROWSER_CHECK=1 playwright test free-text-engine free-text-chat --project=chromium --workers=1",
     "test:e2e": "playwright test",
-    "test:e2e:suite": "playwright test --project=suite-desktop --project=suite-phone --project=suite-short --project=suite-desktop-google --project=suite-phone-google --project=suite-desktop-dev-site --project=suite-phone-dev-site --project=suite-desktop-safari-demo --project=suite-phone-safari-demo --project=suite-desktop-site --project=suite-phone-site --project=suite-desktop-safari-site --project=suite-phone-safari-site --project=suite-desktop-analytics --project=suite-phone-analytics",
+    "test:e2e:suite": "playwright test --project=suite-desktop --project=suite-phone --project=suite-short --project=suite-desktop-google --project=suite-phone-google --project=suite-desktop-dev-site --project=suite-phone-dev-site --project=suite-desktop-safari-share --project=suite-phone-safari-share --project=suite-desktop-safari-demo --project=suite-phone-safari-demo --project=suite-desktop-site --project=suite-phone-site --project=suite-desktop-safari-site --project=suite-phone-safari-site --project=suite-desktop-analytics --project=suite-phone-analytics",
     "test:e2e:ui": "playwright test --ui",
     "test:e2e:headed": "playwright test --headed",
     "test:e2e:debug": "playwright test --debug",

@@ -136,6 +136,16 @@ export default defineConfig({
       use: { ...devices["Pixel 7"], baseURL: DEV_SITE_URL, launchOptions: NO_POSTHOG },
     },
     {
+      name: "suite-desktop-safari-share",
+      testMatch: /\/suite\/desktop\/share\.spec\.ts/,
+      use: { ...devices["Desktop Safari"], viewport: { width: 1280, height: 800 } },
+    },
+    {
+      name: "suite-phone-safari-share",
+      testMatch: /\/suite\/phone\/share\.spec\.ts/,
+      use: { ...devices["iPhone 14"], viewport: devices["Pixel 7"].viewport },
+    },
+    {
       name: "suite-desktop-safari-demo",
       testMatch: /\/suite\/desktop\/demo\.spec\.ts/,
       use: { ...devices["Desktop Safari"], viewport: { width: 1280, height: 800 } },

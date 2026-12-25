@@ -43,6 +43,8 @@ const SHELLS: Record<string, (page: Page) => Locator> = {
   "suite-desktop-dev-site": desktopShell,
   // here and on the analytics server the consent dialog opens with the app, with the same effect
   "suite-phone-dev-site": (page) => page.getByRole("navigation", { includeHidden: true }),
+  "suite-desktop-safari-share": desktopShell,
+  "suite-phone-safari-share": (page) => page.getByRole("navigation"),
   "suite-desktop-safari-demo": desktopShell,
   "suite-phone-safari-demo": (page) => page.getByRole("navigation"),
   "suite-desktop-analytics": desktopShell,

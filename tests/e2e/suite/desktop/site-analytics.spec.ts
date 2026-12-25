@@ -31,6 +31,50 @@ test("before the answer nothing is sent or stored, and the hero's buttons are fr
   expect(await kept(page)).toEqual({ local: [], session: [], cookie: "" });
 });
 
+test("the question is a short bar along the bottom, and saving from it works", async ({ page }) => {
+  await page.goto("/");
+  for (const [width, height, tallest] of [[1280, 800, 72], [390, 844, 130], [360, 740, 130]]) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(async () => {
+      const box = (await ask(page).boundingBox())!;
+      return { left: box.x, width: box.width, bottom: Math.round(box.y + box.height), short: box.height <= tallest };
+    }).toEqual({ left: 0, width, bottom: height, short: true });
+    for (const control of await ask(page).locator("a, button").all()) await expect(control).toBeInViewport({ ratio: 1 });
+  }
+  await save(page);
+  await expect(ask(page)).toBeHidden();
+  expect((await kept(page)).local).toContain(ANSWER);
+});
+
+for (const { language, question } of [
+  { language: "en", question: "Help make Tumbleweed better" },
+  { language: "he", question: "עוזרים לנו לשפר את Tumbleweed" },
+] as const) {
+  test(`${language}: with the question showing, the menu's sections, the walkthrough's steps and the link under the charts stay free`, async ({ page }) => {
+    await page.goto(`/#${language}`);
+    const bar = page.getByRole("region", { name: question });
+    await expect(bar).toBeVisible();
+    for (const id of ["why", "how", "try", "numbers"]) {
+      await page.locator(`#nav a[href="#${id}"]`).click();
+      const heading = page.locator(`#${id}`).getByRole("heading").first();
+      await expect(heading).toBeInViewport({ ratio: 1 });
+      await expect
+        .poll(async () => {
+          const [title, question] = [(await heading.boundingBox())!, (await bar.boundingBox())!];
+          return title.y + title.height <= question.y;
+        })
+        .toBe(true);
+    }
+    for (const size of [{ width: 1280, height: 800 }, { width: 375, height: 667 }]) {
+      await page.setViewportSize(size);
+      await expect(bar).toBeVisible();
+      await page.locator("#steps button").nth(2).click({ trial: true });
+      await page.locator("#numbers .source a").click({ trial: true });
+      await page.locator("#try button, #try a").first().click({ trial: true });
+    }
+  });
+}
+
 test("both on: the visit, the sections, the buttons, the language and the legal texts are counted", async ({ page, context, sent }) => {
   await page.goto("/?utm_source=newsletter&fbclid=abc#top");
   await save(page);
@@ -41,7 +85,7 @@ test("both on: the visit, the sections, the buttons, the language and the legal 
   expect(sent[1].properties.section).toBe("hero");
 
   const sections = () => sent.filter((s) => s.event === "landing_section_viewed").map((s) => s.properties.section);
-  for (const [name, selector] of [["ai", "#ai"], ["privacy", "#privacy"], ["solver", "#solver"], ["numbers", "#numbers"], ["film", "#film"], ["end", ".end"]]) {
+  for (const [name, selector] of [["why", "#why"], ["ai", "#ai"], ["privacy", "#privacy"], ["solver", "#solver"], ["numbers", "#numbers"], ["film", "#film"], ["end", ".end"]]) {
     await show(page, selector);
     await expect.poll(sections).toContain(name);
   }
