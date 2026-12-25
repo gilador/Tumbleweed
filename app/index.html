@@ -12,13 +12,15 @@
     <script>
       // Apply theme before React renders to prevent flash of wrong theme
       (function() {
-        var theme = localStorage.getItem('tumbleweed-theme') || 'light';
+        // The demo (src/lib/demoMode.ts) is always light and leaves the real storage alone
+        var demo = window.self !== window.top || new URLSearchParams(location.search).get('demo') === '1';
+        var theme = (!demo && localStorage.getItem('tumbleweed-theme')) || 'light';
         var dark = theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
         if (dark) document.documentElement.classList.add('dark');
       })();
     </script>
-    <script type="module" crossorigin src="/app/assets/index-DTIjGJOX.js"></script>
-    <link rel="stylesheet" crossorigin href="/app/assets/index-BIpLveuB.css">
+    <script type="module" crossorigin src="/app/assets/index-BzHnhCs5.js"></script>
+    <link rel="stylesheet" crossorigin href="/app/assets/index-CMhIoVgo.css">
   <link rel="manifest" href="/app/manifest.webmanifest"></head>
   <body>
     <div id="root"></div>
