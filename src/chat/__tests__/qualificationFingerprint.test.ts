@@ -1,5 +1,5 @@
 /**
- * A card made before a qualification edit is stale (openspec/changes/staff-qualifications design F, G3).
+ * A card made before a qualification edit is stale (docs/superpowers/specs/staff-qualifications design F, G3).
  */
 import { fingerprint } from "../storeView";
 import type { ShiftState } from "../../stores/shiftStore";

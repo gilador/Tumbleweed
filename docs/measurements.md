@@ -28,6 +28,34 @@ By the kind of response that was expected:
 | An answer | 125 | 132 | 94.7% |
 | A question back | 47 | 50 | 94.0% |
 
+## The assistant: precision and recall
+
+The share above counts every command once. Precision and recall look at one kind of response at a time:
+
+- **Precision:** of the times the assistant gave this kind of response, how many were exactly right
+- **Recall:** of the commands that should get this kind of response, how many got exactly the right one
+
+Both are measured on the assistant's first response to the 1,338 test commands that have no card waiting. 1,167 of those first responses were exactly right (87.2%). The 1,314 above is smaller because it leaves out 24 commands whose expected response is a question with no agreed answer to follow it with.
+
+| Kind of response | Precision | Recall | F1 |
+|---|---|---|---|
+| A roster change to confirm | 887 of 1,011 (87.7%) | 887 of 1,021 (86.9%) | 87.3% |
+| An answer | 125 of 129 (96.9%) | 125 of 132 (94.7%) | 95.8% |
+| A question back | 65 of 82 (79.3%) | 65 of 74 (87.8%) | 83.3% |
+| A refusal | 90 of 116 (77.6%) | 90 of 111 (81.1%) | 79.3% |
+
+F1 is one figure that is high only when precision and recall both are.
+
+A roster change counts most when the manager can confirm it, so the same two figures for the cards that have an active Yes button:
+
+| Cards that can be confirmed | Precision | Recall |
+|---|---|---|
+| Both languages | 882 of 1,005 (87.8%) | 882 of 1,016 (86.8%) |
+| Hebrew | 355 of 389 (91.3%) | 355 of 390 (91.0%) |
+| English | 527 of 616 (85.6%) | 527 of 626 (84.2%) |
+
+**123 of the 1,338 commands (9.2%) ended in a wrong card that could be confirmed.** This is the figure that matters most: pressing Yes on such a card writes a wrong change. The other 48 misses cannot write anything: a question, a refusal, an answer, or a card with no active Yes button.
+
 ### Does the score hold inside the browser?
 
 The 87.4% was measured with the model running natively on the laptop. Two further checks tie it to the app:
@@ -116,4 +144,4 @@ The tests that produced these figures are in this repository:
 - `tests/e2e/free-text-e2e.spec.ts`: commands typed into the running app
 - `tests/e2e/solver-timing.spec.ts`: the scheduler's times
 
-The 1,314 test commands and their rosters are not in the repository, so the assistant's score cannot be re-run from here. The scheduler timing needs no outside data and can be run with `SOLVER_TIMING=1 npx playwright test solver-timing --project=chromium --workers=1`.
+The test commands and their rosters are not in this repository. They are public, with the 9,227 training commands, the scoring code and the model's saved outputs, at https://huggingface.co/datasets/gor84/tumbleweed-commands-data, and that page gives the commands that re-score the 87.4% with Python alone. The scheduler timing needs no outside data and can be run with `SOLVER_TIMING=1 npx playwright test solver-timing --project=chromium --workers=1`.
