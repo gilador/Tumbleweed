@@ -92,16 +92,16 @@ describe("WorkerList staff-scroll chevrons — horizontal centering above/below 
     const classMatch = window.match(/className="([^"]+)"/);
     expect(classMatch).not.toBeNull();
     const cls = classMatch![1];
-    expect(cls).not.toMatch(/\bps-9\b/);
-    expect(cls).toMatch(/\bpx-2\b/);
+    expect(cls).not.toMatch(/\b(ps|pe|pl|pr)-/);
   });
 
-  it("parent wrapper no longer clips chevron overflow with overflow-hidden", () => {
-    const parentLine = WORKER_LIST.match(
-      /<div className="([^"]*border-primary-rounded-lg[^"]*)"/
+  it("list wrapper is the chevrons' anchor and does not clip them with overflow-hidden", () => {
+    const wrapper = WORKER_LIST.match(
+      /<div className=\{`(flex flex-col h-full rounded-lg[^`$]*)/
     );
-    expect(parentLine).not.toBeNull();
-    expect(parentLine![1]).not.toMatch(/\boverflow-hidden\b/);
+    expect(wrapper).not.toBeNull();
+    expect(wrapper![1]).toMatch(/\brelative\b/);
+    expect(wrapper![1]).not.toMatch(/\boverflow-hidden\b/);
   });
 });
 
@@ -111,9 +111,7 @@ describe("AvailabilityTableView schedule-scroll chevrons — vertical centering 
       AVAILABILITY_TABLE_VIEW,
       "schedule-scroll-start"
     );
-    // `top` is now applied via inline style (measured against the visible
-    // scroll viewport) — only the self-centering -translate-y-1/2 remains as
-    // a class.
+    expect(cls).toMatch(/\btop-1\/2\b/);
     expect(cls).toContain("-translate-y-1/2");
     // logical inline anchor (start-*) so RTL flips correctly. Changed on purpose from -start-8:
     // the arrow now sits just inside the cards strip, so no clipping ancestor can hide it.
@@ -139,9 +137,7 @@ describe("AvailabilityTableView schedule-scroll chevrons — vertical centering 
       AVAILABILITY_TABLE_VIEW,
       "schedule-scroll-end"
     );
-    // `top` is now applied via inline style (measured against the visible
-    // scroll viewport) — only the self-centering -translate-y-1/2 remains as
-    // a class.
+    expect(cls).toMatch(/\btop-1\/2\b/);
     expect(cls).toContain("-translate-y-1/2");
     // inside the strip's end edge (was -end-8, outside it; see the start chevron)
     expect(cls).toMatch(/(?<!-)\bend-1\b/);
@@ -161,28 +157,29 @@ describe("AvailabilityTableView schedule-scroll chevrons — vertical centering 
     expect(cls).toContain("border-input");
   });
 
-  it("schedule chevrons receive top via inline style (measured against the visible scroll viewport), not a Tailwind class", () => {
-    // The fix moved vertical-centering from `top-1/2` (relative to the
-    // flex parent which can drift taller than the visible card strip) to
-    // a measured value derived from scrollContainerRef inside
-    // updateChevronState. We can't measure runtime style here, but we can
-    // assert the source carries the imperative pattern.
-    expect(AVAILABILITY_TABLE_VIEW).toMatch(/style=\{\{\s*top:\s*centerY\s*\}\}/);
-    expect(AVAILABILITY_TABLE_VIEW).toMatch(/setCenterY\s*\(/);
+  it("schedule chevrons are anchored to the box that holds the card strip, so top-1/2 is the strip's middle", () => {
+    const stripIdx = AVAILABILITY_TABLE_VIEW.indexOf('className="schedule-scroll ');
+    expect(stripIdx).toBeGreaterThan(-1);
+    const anchor = AVAILABILITY_TABLE_VIEW.slice(0, stripIdx).match(
+      /<div className="([^"]*)">\s*<div[^<]*$/
+    );
+    expect(anchor).not.toBeNull();
+    expect(anchor![1]).toMatch(/\brelative\b/);
+    expect(anchor![1]).not.toMatch(/\boverflow-hidden\b/);
   });
 
-  it("schedule-section-content keeps px-9 horizontal padding so the chevrons fit inside section bounds without clipping by Card / CardContent / schedule-section overflow-hidden ancestors", () => {
+  it("schedule-section-content has even inline padding and does not clip the chevrons", () => {
     const idx = AVAILABILITY_TABLE_VIEW.indexOf(
       `data-testid="schedule-section-content"`
     );
     expect(idx).toBeGreaterThan(-1);
     const window = AVAILABILITY_TABLE_VIEW.slice(idx, idx + 500);
-    const classMatch = window.match(/className="([^"]+)"/);
+    const classMatch = window.match(/className=\{`([^\n]*)`\}/);
     expect(classMatch).not.toBeNull();
     const cls = classMatch![1];
-    expect(cls).toMatch(/\bpx-9\b/);
-    expect(cls).not.toMatch(/\bps-11\b/);
-    expect(cls).not.toMatch(/\bpe-2\b/);
+    expect(cls).toMatch(/\bpx-1\b/);
+    expect(cls).not.toMatch(/\b(ps|pe|pl|pr)-/);
+    expect(cls).not.toMatch(/\boverflow-hidden\b/);
   });
 
   it("removes overflow-hidden from the three clippers between the chevron and the visible rounded border", () => {
@@ -213,26 +210,20 @@ describe("AvailabilityTableView schedule-scroll chevrons — vertical centering 
   });
 });
 
-describe("WorkerList sits inside a py-9 breathing-room wrapper in ShiftManager", () => {
-  it("the leftPanel slot in ShiftManager wraps <WorkerList /> in a py-9 container so the fully-outside chevron isn't clipped by SplitScreen / staff_section / CardContent / Card", () => {
+describe("WorkerList panel in ShiftManager", () => {
+  it("fills the panel, can shrink so the list scrolls, and does not clip the chevrons outside the list", () => {
     const SHIFT_MANAGER = readFileSync(
       resolve(CORE_SRC, "components/ShiftManager.tsx"),
       "utf8"
     );
-    // The wrapper opens immediately before <WorkerList; assert it carries py-9
-    // and reserves min-height-0 so the inner flex viewport keeps scrolling.
-    const idx = SHIFT_MANAGER.indexOf("<WorkerList");
-    expect(idx).toBeGreaterThan(-1);
-    // Look back ~400 chars for the immediately-preceding opening <div className="…">
-    const preceding = SHIFT_MANAGER.slice(Math.max(0, idx - 400), idx);
-    const lastDivOpen = preceding.match(
-      /<div className="([^"]*)"[^>]*>\s*$/
+    const panel = SHIFT_MANAGER.match(
+      /leftPanel=\{\s*<div className="([^"]*)">\s*\{workerList\}/
     );
-    expect(lastDivOpen).not.toBeNull();
-    const cls = lastDivOpen![1];
-    expect(cls).toMatch(/\bpy-9\b/);
+    expect(panel).not.toBeNull();
+    const cls = panel![1];
     expect(cls).toMatch(/\bh-full\b/);
     expect(cls).toMatch(/\bmin-h-0\b/);
+    expect(cls).not.toMatch(/\boverflow-hidden\b/);
   });
 });
 
@@ -294,7 +285,7 @@ describe("schedule rows use bg-background", () => {
     );
     expect(POST_CARD).toContain("bg-background");
     expect(POST_CARD).not.toContain("bg-muted");
-    expect(POST_CARD).toMatch(/className="row /);
+    expect(POST_CARD).toMatch(/className=\{`row [^`]*\bbg-background\b/);
   });
 
   it("TimeViewPostRow row className layers post-checked > default bg-background", () => {

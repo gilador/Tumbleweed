@@ -56,9 +56,9 @@ describe("Filter chip active state — dark grey, not primary near-black", () =>
     );
   });
 
-  it("ScheduleNav active chip uses bg-zinc-700 text-white border-zinc-700", () => {
+  it("ScheduleNav active chip uses bg-muted (matching GroupToggle)", () => {
     expect(SCHEDULE_NAV).toMatch(
-      /"bg-zinc-700 text-white border-zinc-700"/
+      /active\s*\? "bg-muted border-border"/
     );
   });
 
