@@ -63,6 +63,7 @@ import { defaultHours } from "../constants/shiftManagerConstants";
 
 import { useAuth } from "../lib/auth";
 import { PrivacySettings } from "./AnalyticsChoices";
+import { ShareAppSection } from "./ShareAppSection";
 import { SharePopup } from "./SharePopup";
 import { LanguageSwitcher } from "./LanguageSwitcher";
 import { trackEvent } from "../lib/analytics";
@@ -1066,15 +1067,16 @@ export function ShiftManager() {
       </Dialog>
 
       <Dialog open={isSettingsOpen} onOpenChange={setIsSettingsOpen}>
-        <DialogContent>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{t("settings")}</DialogTitle>
             <DialogDescription>
               {t("settingsDescription")}
             </DialogDescription>
           </DialogHeader>
-          <div className="py-2">
+          <div className="space-y-6 py-2">
             <PrivacySettings />
+            <ShareAppSection />
           </div>
           <DialogFooter>
             <Button

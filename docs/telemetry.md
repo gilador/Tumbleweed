@@ -45,7 +45,7 @@ If the user connected Google Drive, the ID is also a field (`analyticsId`) of `p
 | `$session_id` | a random ID of this page load, kept in memory only |
 | `$current_url`, `$host`, `$pathname` | the page's address, without its hash and without query values other than campaign tags |
 | `$referrer`, `$referring_domain` | the site the visitor came from (its address only, not the page), or `$direct` |
-| `utm_source`, `utm_medium`, `utm_campaign`, `utm_content`, `utm_term` | campaign tags, only when the link had them |
+| `utm_source`, `utm_medium`, `utm_campaign`, `utm_content`, `utm_term` | campaign tags, only when the link had them. The QR code in the settings dialog opens the app with `utm_source=qr` |
 | `$browser_language`, `$screen_width`, `$screen_height`, `$viewport_width`, `$viewport_height` | browser language and sizes |
 | `$browser`, `$os`, `$device_type`, `$lib`, `token` | app and demo only: browser, system, kind of device, `web`, the project's public key |
 

@@ -265,6 +265,24 @@ test("in Hebrew the replies are in Hebrew, right to left", async ({ page, openAp
   await expect(cell(page, KITCHEN, MORNING)).toContainText("Emma");
 });
 
+test("a new name stays in the letters it was typed in", async ({ page, openApp }) => {
+  await fakeModel(page);
+  await openApp({ seed: solvableRoster({ staff: ["נועה", "Liam", "Olivia", "Noah"] }) });
+  await sendCommand(page, "add Dana");
+  await expect(card(page)).toContainText("Add person: Dana");
+  await page.getByTestId("chat-no").click();
+  await sendCommand(page, "להוסיף את אמה לצוות");
+  await expect(card(page).last()).toContainText("Add person: אמה");
+});
+
+test("a person's qualification is not offered as a new name", async ({ page, openApp }) => {
+  await fakeModel(page);
+  await openApp({ seed: solvableRoster({ qualifications: ["Bartender", "Chef"] }) });
+  await sendCommand(page, "Emma is a bartender");
+  await expect(panel(page)).toContainText("That isn't supported yet.");
+  await expect(card(page)).toHaveCount(0);
+});
+
 test("a person the assistant adds to a long team is in view in the staff list", async ({ page, openApp }) => {
   await fakeModel(page);
   await openApp({ seed: solvableRoster({ staff: LONG_TEAM }) });

@@ -11,6 +11,7 @@ import { IconUser, IconLogin, IconLogout, IconBrandGithub, IconSettings } from "
 import { useAuth } from "../../lib/auth";
 import { LanguageSwitcher } from "../LanguageSwitcher";
 import { PrivacySettings } from "../AnalyticsChoices";
+import { ShareAppSection } from "../ShareAppSection";
 import { ThemeSwitcher } from "../ThemeSwitcher";
 import {
   Dialog,
@@ -128,15 +129,16 @@ export function MobileTopBar() {
 
       {/* Settings Dialog */}
       <Dialog open={isSettingsOpen} onOpenChange={setIsSettingsOpen}>
-        <DialogContent>
+        <DialogContent className="max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{t("settings")}</DialogTitle>
             <DialogDescription>
               {t("settingsDescription")}
             </DialogDescription>
           </DialogHeader>
-          <div className="py-2">
+          <div className="space-y-6 py-2">
             <PrivacySettings />
+            <ShareAppSection />
           </div>
           <DialogFooter>
             <Button

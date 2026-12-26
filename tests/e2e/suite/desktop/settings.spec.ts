@@ -122,3 +122,23 @@ for (const { title, hash, text } of [
     await expect(dialog).toBeVisible();
   });
 }
+
+for (const { language, name, qr } of [
+  { language: "en", name: "Settings", qr: "QR code that opens Tumbleweed" },
+  { language: "he", name: "הגדרות", qr: "קוד QR שפותח את Tumbleweed" },
+] as const) {
+  test(`settings: the QR code that opens the app is drawn, and the dialog fits the window (${language})`, async ({ page }) => {
+    await openMenu(page);
+    if (language === "he") await page.getByRole("button", { name: "עבור לעברית" }).click();
+    await menuItem(page, name).click();
+    const dialog = page.getByRole("dialog", { name });
+    const code = dialog.getByRole("img", { name: qr });
+    await expect(code).toBeInViewport({ ratio: 1 });
+    await expect(dialog).toBeInViewport({ ratio: 1 });
+    await expect(dialog).toContainText("tumbleweed.gor84.com/app");
+    expect(await code.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+    const box = (await code.boundingBox())!;
+    expect(box.width).toBeGreaterThanOrEqual(150);
+    expect(box.height).toBeCloseTo(box.width, 1);
+  });
+}

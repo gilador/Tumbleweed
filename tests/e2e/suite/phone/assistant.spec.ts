@@ -177,6 +177,26 @@ test.describe("commands", () => {
   });
 });
 
+test("a new name stays in the letters it was typed in", async ({ page, openApp }) => {
+  await fakeModel(page);
+  await openApp({ seed: solvableRoster({ staff: ["נועה", "Liam", "Olivia", "Noah"] }) });
+  await openAssistant(page);
+  await sendCommand(page, "add Dana");
+  await expect(card(page)).toContainText("Add person: Dana");
+  await page.getByTestId("chat-no").tap();
+  await sendCommand(page, "להוסיף את אמה לצוות");
+  await expect(card(page).last()).toContainText("Add person: אמה");
+});
+
+test("a person's qualification is not offered as a new name", async ({ page, openApp }) => {
+  await fakeModel(page);
+  await openApp({ seed: solvableRoster({ qualifications: ["Bartender", "Chef"] }) });
+  await openAssistant(page);
+  await sendCommand(page, "Emma is a bartender");
+  await expect(drawer(page)).toContainText("That isn't supported yet.");
+  await expect(card(page)).toHaveCount(0);
+});
+
 test("a person the assistant adds from the roster is in view when the Staff tab opens", async ({ page, openApp }) => {
   await fakeModel(page);
   await openApp({ seed: solvableRoster({ staff: LONG_TEAM }) });
