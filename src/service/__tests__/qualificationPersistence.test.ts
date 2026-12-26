@@ -1,7 +1,7 @@
 /**
  * The three qualification fields (the team's list, a person's ids, a post's requirements) are saved,
  * loaded and synced without loss, and a state without any of them is written as it always was
- * (openspec/changes/staff-qualifications design A2 to A4).
+ * (docs/superpowers/specs/staff-qualifications design A2 to A4).
  */
 import { parseStoredShiftState, serializeShiftStateForStorage } from "../../lib/localStorageUtils";
 import { persistedPart } from "../../stores/persistenceHold";

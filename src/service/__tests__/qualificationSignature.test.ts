@@ -1,5 +1,5 @@
 /**
- * The "solved" mark and qualifications (openspec/changes/staff-qualifications design G1): a roster
+ * The "solved" mark and qualifications (docs/superpowers/specs/staff-qualifications design G1): a roster
  * with requirements covers them and who holds what they use; a roster without any keeps the
  * version-2 signature it always had.
  */

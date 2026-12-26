@@ -1,6 +1,6 @@
 /**
  * A qualification edit while a roster is being solved counts as a change to what the run depends on
- * (dayByDayWrites.ts; openspec/changes/staff-qualifications design G2). The whole run:
+ * (dayByDayWrites.ts; docs/superpowers/specs/staff-qualifications design G2). The whole run:
  * findScheduleRun.test.ts.
  */
 import { DayByDayWrites } from "../dayByDayWrites";

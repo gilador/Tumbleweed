@@ -1,5 +1,5 @@
 /**
- * Saved-roster schema versions (openspec release-updates, B1–B4).
+ * Saved-roster schema versions (docs/superpowers/specs/release-updates, B1–B4).
  *
  * Missing `schemaVersion` on a current (roster) shape means 1. A whole numeric string is that
  * integer ("2" is 2). Anything else present (non-integer, below 1, null, object, "nope") is

@@ -1,6 +1,6 @@
 /**
  * The team's qualifications list between two devices. An empty list is absent from the files
- * (openspec/changes/staff-qualifications design A2), so a pull must replace the list, not merge it.
+ * (docs/superpowers/specs/staff-qualifications design A2), so a pull must replace the list, not merge it.
  */
 import { Device, FakeDrive, renamePerson } from "../__fixtures__/fakeDrive";
 import { teamState } from "../__fixtures__/state";

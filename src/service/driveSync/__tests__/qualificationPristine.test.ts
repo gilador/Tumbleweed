@@ -1,6 +1,6 @@
 /**
  * A default device whose only edit is a qualification is the user's data, so a first Drive sync asks
- * before replacing it (openspec/changes/staff-qualifications design G4).
+ * before replacing it (docs/superpowers/specs/staff-qualifications design G4).
  */
 import { isPristineDefault } from "../pristine";
 import { buildDefaultShiftData } from "../../defaultShiftState";
