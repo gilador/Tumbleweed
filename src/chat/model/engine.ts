@@ -9,7 +9,7 @@
  * template, temperature 0, seed 42, max_tokens 600, response_format json_schema (forms schema,
  * strict). wllama 4 passes the same request body to the same llama.cpp code.
  *
- * Network: only `config.modelUrl` (downloaded once, then read from wllama's OPFS cache) and the
+ * Network: only `config.modelUrl` (downloaded once, after the person agrees, then read from wllama's OPFS cache) and the
  * app's own bundled runtime files (engineAssetUrls.ts).
  */
 import { Wllama, type WllamaLogger } from "@wllama/wllama";
@@ -20,7 +20,15 @@ import { pyodideUrls, wllamaCompatWasmUrl, wllamaWasmUrl } from "./engineAssetUr
 import release from "../../../model-release.json";
 import { answersJson } from "./plannerCore";
 import { cpuThreads } from "./cpuThreads";
-import { dropStaleModels, effectiveSaveData, loadCachedOrDownload, modelAddress, readSaveData } from "./modelCache";
+import {
+  dropStaleModels,
+  effectiveSaveData,
+  loadCachedOrDownload,
+  modelAddress,
+  readDownloadConsent,
+  readSaveData,
+  rememberDownloadConsent,
+} from "./modelCache";
 import PlannerWorker from "./plannerWorker?worker";
 import systemPrompt from "./assets/trained_system.md?raw";
 import formsSchemaText from "./assets/forms.schema.json?raw";
@@ -135,6 +143,22 @@ async function webGpuAdapter(): Promise<string | null> {
   }
 }
 
+function isPhone(): boolean {
+  const nav = navigator as unknown as { userAgentData?: { mobile?: boolean }; userAgent?: string };
+  return nav.userAgentData?.mobile ?? /Android|iPhone|iPad|iPod/i.test(nav.userAgent ?? "");
+}
+
+/**
+ * The adapter the model will use, or null for the processor. Phones default to the plain-processor path: on a
+ * Pixel's PowerVR GPU a read never finished and the whole phone stuttered, while one CPU core answered in 12 s.
+ * ?gpu=1 / ?gpu=0 in the address overrides.
+ */
+async function gpuToUse(): Promise<string | null> {
+  const gpuParam = new URLSearchParams(self.location.search).get("gpu");
+  const gpuOff = gpuParam === "0" || (isPhone() && gpuParam !== "1");
+  return gpuOff ? null : webGpuAdapter();
+}
+
 function isFormsDoc(x: unknown): x is FormsDoc {
   return typeof x === "object" && x !== null && !Array.isArray(x) && Array.isArray((x as FormsDoc).forms);
 }
@@ -149,6 +173,7 @@ export function createFreeTextEngine(config: EngineConfig): FreeTextEngine {
   let generation = 0; // bumped by dispose(), so a load that finishes after it is dropped
   // one model call at a time (llama-server ran with one slot)
   let queue: Promise<unknown> = Promise.resolve();
+  let consented = false; // agreed on this page, in case the browser cannot store it
   const nativeLog: string[] = [];
   // llama.cpp's "<device> model buffer size" lines of the current load
   let modelBuffers: string[] = [];
@@ -213,30 +238,31 @@ export function createFreeTextEngine(config: EngineConfig): FreeTextEngine {
       },
       undefined,
       release.url,
+      consented || readDownloadConsent() === "yes",
     );
     if (stale()) return;
     // Data saver on an update: keep the old file, do not download it, do not load it.
-    if (got.kind === "needsDownload") {
+    // First visit: nothing is downloaded until the person agrees.
+    if (got.kind !== "file") {
       if (wllama === w) {
         wllama = null;
         await w.exit().catch(() => undefined);
       }
       if (stale()) return;
+      const next: EngineStatus =
+        got.kind === "needsConsent"
+          ? { phase: "needsConsent", slow: (await gpuToUse()) !== null ? null : isPhone() ? "phone" : "noGpu" }
+          : { phase: "needsDownload" };
+      if (stale()) return;
       loading = null;
-      setStatus({ phase: "needsDownload" });
+      setStatus(next);
       return;
     }
     const model = got.model;
     if (!plannerClient) throw new Error("planner did not start");
     if (stale()) return;
     setStatus({ phase: "starting" });
-    // Phones default to the plain-processor path: on a Pixel's PowerVR GPU a read never finished and the
-    // whole phone stuttered, while one CPU core answered in 12 s. ?gpu=1 / ?gpu=0 in the address overrides.
-    const gpuParam = new URLSearchParams(self.location.search).get("gpu");
-    const nav = navigator as unknown as { userAgentData?: { mobile?: boolean }; userAgent?: string };
-    const phone = nav.userAgentData?.mobile ?? /Android|iPhone|iPad|iPod/i.test(nav.userAgent ?? "");
-    const gpuOff = gpuParam === "0" || (phone && gpuParam !== "1");
-    const gpu = gpuOff ? null : await webGpuAdapter();
+    const gpu = await gpuToUse();
     let lastError: unknown = null;
     let nCtx = 0;
     for (const n of MODEL_SETTINGS.contextSizes) {
@@ -303,8 +329,12 @@ export function createFreeTextEngine(config: EngineConfig): FreeTextEngine {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    load(options?: { ignoreSaveData?: boolean }) {
+    load(options?: { ignoreSaveData?: boolean; consent?: boolean }) {
       if (status.phase === "ready") return Promise.resolve();
+      if (options?.consent) {
+        consented = true;
+        rememberDownloadConsent("yes");
+      }
       if (loading) return loading;
       const gen = generation;
       loading = doLoad(gen, options?.ignoreSaveData === true).catch(async (e) => {

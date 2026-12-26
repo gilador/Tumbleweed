@@ -27,6 +27,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "fs";
 import { dirname, join } from "path";
 import { fileURLToPath } from "url";
 import { installInitScript, seedShiftState } from "./helpers";
+import { MODEL_CONSENT_KEY } from "../../src/chat/model/modelCache";
 import { LOCAL_STORAGE_KEY, ROSTER_FALLBACK_AT_KEY, parseStoredShiftState } from "../../src/lib/localStorageUtils";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -318,6 +319,7 @@ test.describe("free-text chat in Model mode on a 7-day roster", () => {
     // the Vite HMR socket never reaches the server: edits elsewhere do not reload the page mid-run
     await page.routeWebSocket(/./, () => undefined);
     await installInitScript(page);
+    await page.addInitScript((key) => localStorage.setItem(key, "yes"), MODEL_CONSENT_KEY);
     await seedShiftState(page, seedState());
     await page.goto(`${BASE}/app/`);
     await expect(page.getByRole("main")).toBeVisible({ timeout: 15_000 });

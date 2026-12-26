@@ -3,6 +3,7 @@
  * the exact URL passed to getModelOrDownload, its byte size, and its sha256. A developer
  * override is not that URL, so other caches stay and it is not an update.
  * Data saver skips an update download: the old file stays and is not loaded.
+ * With no model file at all, nothing is downloaded until the person agrees (ADR 0004).
  * The digest runs in a worker, once the page is idle after the engine is ready. The result
  * (verified or mismatch) is remembered per model URL, file size, and etag in localStorage,
  * not in the roster save. A new download (different etag or size) is checked again.
@@ -40,19 +41,42 @@ export function effectiveSaveData(saveData: boolean, ignoreSaveData: boolean): b
   return ignoreSaveData ? false : saveData;
 }
 
-export type ModelLoadPlan = { kind: "download"; updating: boolean } | { kind: "needsDownload" };
+/** The answer to the first download: "yes" lets an interrupted one go on without asking again, "no" hides the question until the next message. */
+export const MODEL_CONSENT_KEY = "tumbleweed.freeTextModelConsent";
+
+export function readDownloadConsent(): "yes" | "no" | null {
+  try {
+    const answer = globalThis.localStorage?.getItem(MODEL_CONSENT_KEY);
+    return answer === "yes" || answer === "no" ? answer : null;
+  } catch {
+    return null;
+  }
+}
+
+export function rememberDownloadConsent(answer: "yes" | "no"): void {
+  try {
+    globalThis.localStorage?.setItem(MODEL_CONSENT_KEY, answer);
+  } catch {
+    // private mode: the answer lasts for this page only
+  }
+}
+
+export type ModelLoadPlan = { kind: "download"; updating: boolean } | { kind: "needsDownload" } | { kind: "needsConsent" };
 
 /**
  * `updating` when this address is the manifest model, an older file is cached, and the current
  * file is missing. A partial current file is not in `cachedUrls` (invalid files are omitted).
  * Data saver then skips the download. A developer override (`address` is not `releaseUrl`) is not an update.
+ * A device that already has a model file agreed to one before, so only an empty cache asks for consent.
  */
 export function planModelLoad(
   address: string,
   cachedUrls: readonly string[],
   saveData: boolean,
   releaseUrl?: string,
+  consented = false,
 ): ModelLoadPlan {
+  if (cachedUrls.length === 0 && !consented) return { kind: "needsConsent" };
   const hasCurrent = cachedUrls.some((url) => url === address);
   const hasOther = cachedUrls.some((url) => url !== address);
   const updating = !hasCurrent && hasOther && (releaseUrl === undefined || address === releaseUrl);
@@ -90,7 +114,8 @@ export async function loadCachedOrDownload<T>(
   onDownload?: (updating: boolean) => void,
   warn: Warn = defaultWarn,
   releaseUrl?: string,
-): Promise<{ kind: "needsDownload" } | { kind: "file"; updating: boolean; model: T }> {
+  consented = false,
+): Promise<{ kind: "needsDownload" } | { kind: "needsConsent" } | { kind: "file"; updating: boolean; model: T }> {
   let urls: string[] = [];
   try {
     // Omits an invalid or partial file, so a half-downloaded current model still counts as missing.
@@ -98,9 +123,9 @@ export async function loadCachedOrDownload<T>(
   } catch (error) {
     warn("could not list cached models", error);
   }
-  const plan = planModelLoad(address, urls, saveData, releaseUrl);
-  // Not called on a skipped update: the old file is kept and is not loaded.
-  if (plan.kind === "needsDownload") return { kind: "needsDownload" };
+  const plan = planModelLoad(address, urls, saveData, releaseUrl, consented);
+  // Not called on a skipped update (the old file is kept and is not loaded) or before consent.
+  if (plan.kind !== "download") return plan;
   onDownload?.(plan.updating);
   const model = await manager.getModelOrDownload(
     { url: address },

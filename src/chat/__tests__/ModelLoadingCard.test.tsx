@@ -19,7 +19,7 @@ jest.mock("../useChatSession", () => ({
 import ChatPanel, { EngineStatusView } from "../ChatPanel";
 
 const card = (status: EngineStatus, T = en) =>
-  renderToStaticMarkup(<EngineStatusView status={status} engine={null} onRetry={() => {}} onDownloadAnyway={() => {}} T={T} />);
+  renderToStaticMarkup(<EngineStatusView status={status} engine={null} onRetry={() => {}} onDownloadAnyway={() => {}} onAgree={() => {}} onDecline={() => {}} T={T} />);
 const MB = 1024 * 1024;
 
 describe("model loading card", () => {
@@ -79,6 +79,23 @@ describe("model loading card", () => {
     expect(heHtml).toContain("חיסכון בנתונים פועל. העוזר צריך הורדה של 1.1 GB.");
     expect(heHtml).toContain("להוריד בכל זאת");
   });
+  it("before the first download it asks, with the size; it says why replies will be slow", () => {
+    const html = card({ phase: "needsConsent", slow: null });
+    expect(html).toContain("Download the AI assistant?");
+    expect(html).toContain("one-time 1.1 GB download, and what you write stays on this device");
+    expect(html).toContain('data-testid="chat-model-consent"');
+    expect(html).toContain('data-testid="chat-model-decline"');
+    expect(html).not.toContain("15 seconds");
+    const noGpu = card({ phase: "needsConsent", slow: "noGpu" });
+    expect(noGpu).toContain("Download the AI assistant anyway?");
+    expect(noGpu).toContain("This browser can&#x27;t use your graphics chip (GPU), so each reply can take 15 seconds or more.");
+    expect(card({ phase: "needsConsent", slow: "phone" })).toContain("On phones the assistant runs without the graphics chip (GPU), so");
+    expect(card({ phase: "needsConsent", slow: "phone" }, he)).toContain("בטלפון העוזר פועל בלי המעבד הגרפי (GPU)");
+    const heHtml = card({ phase: "needsConsent", slow: "noGpu" }, he);
+    expect(heHtml).toContain("להוריד את עוזר ה-AI בכל זאת?");
+    expect(heHtml).toContain("הדפדפן הזה לא יכול להשתמש במעבד הגרפי (GPU), ולכן כל תשובה יכולה לקחת 15 שניות או יותר");
+    expect(heHtml).toContain("לא, תודה");
+  });
   it("Hebrew texts", () => {
     expect(card({ phase: "downloading", loadedBytes: 430 * MB, totalBytes: 1000 * MB }, he)).toContain("מוריד את המודל… 43%");
     expect(card({ phase: "downloading", loadedBytes: 430 * MB, totalBytes: 1000 * MB }, he)).toContain("430 מתוך 1,000 מגה-בייט · הורדה חד-פעמית, נשמרת במכשיר");
@@ -116,8 +133,8 @@ describe("composer while the model loads", () => {
   }
   it("canSend also requires the model not to be loading (source)", () => {
     const src = require("fs").readFileSync(require("path").join(__dirname, "..", "ChatPanel.tsx"), "utf8") as string;
-    expect(src).toContain('const modelLoading = model && free.status.phase !== "ready" && free.status.phase !== "error" && free.status.phase !== "needsDownload";');
-    expect(src).toContain('!(model && !free.engine) && !modelLoading && free.status.phase !== "needsDownload";');
+    expect(src).toContain('const modelLoading = model && free.status.phase !== "ready" && free.status.phase !== "error" && !needsAnswer && !asksLater;');
+    expect(src).toContain('!(model && !free.engine) && !modelLoading && !needsAnswer;');
   });
   it("ready: normal placeholder, no card", () => {
     mockStatus = { phase: "ready" };
@@ -135,6 +152,14 @@ describe("composer while the model loads", () => {
     expect(html).toContain("Data saver is on. The assistant needs a 1.1 GB download.");
     expect(html).toContain('data-testid="chat-model-retry"');
     expect(html).toContain('data-testid="chat-model-download"');
+  });
+  it("needs consent: send stays off, and the question shows", () => {
+    mockStatus = { phase: "needsConsent", slow: null };
+    mockEngine = {};
+    const html = panel();
+    expect(sendTag(html)).toContain('disabled=""');
+    expect(inputTag(html)).not.toContain("The model is loading");
+    expect(html).toContain('data-testid="chat-model-consent"');
   });
   it("error: normal placeholder, retry row", () => {
     mockStatus = { phase: "error", message: "boom" };

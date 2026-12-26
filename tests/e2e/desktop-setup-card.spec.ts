@@ -70,10 +70,11 @@ for (const language of ["he", "en"]) {
         await expect(page.locator('[data-testid^="setup-placement-"]')).toHaveCount(0);
       });
 
-      test("the keyboard goes from the title to the card's buttons to the message field", async ({ page }) => {
+      test("the keyboard goes from the title to the card's buttons, the assistant's Yes and No and the message field", async ({ page }) => {
         await open(page, language);
+        await expect(page.getByTestId("chat-model-consent")).toBeVisible();
         await page.getByTestId("chat-model-icon").focus();
-        for (const id of ["setup-next", "setup-skip", "chat-input"]) {
+        for (const id of ["setup-next", "setup-skip", "chat-model-consent", "chat-model-decline", "chat-input"]) {
           await page.keyboard.press("Tab");
           await expect(page.getByTestId(id)).toBeFocused();
         }

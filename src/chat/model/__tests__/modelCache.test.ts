@@ -92,9 +92,14 @@ describe("planModelLoad", () => {
   const older = "https://example.com/old.gguf";
 
   it("a first download is not an update, even with data saver", () => {
-    expect(planModelLoad(current, [], false)).toEqual({ kind: "download", updating: false });
-    expect(planModelLoad(current, [], true)).toEqual({ kind: "download", updating: false });
+    expect(planModelLoad(current, [], false, undefined, true)).toEqual({ kind: "download", updating: false });
+    expect(planModelLoad(current, [], true, undefined, true)).toEqual({ kind: "download", updating: false });
     expect(planModelLoad(current, [current], true)).toEqual({ kind: "download", updating: false });
+  });
+
+  it("with no model file, nothing is downloaded before consent", () => {
+    expect(planModelLoad(current, [], false)).toEqual({ kind: "needsConsent" });
+    expect(planModelLoad(current, [], true)).toEqual({ kind: "needsConsent" });
   });
 
   it("an older cached file is an update, and data saver skips that download", () => {
@@ -191,15 +196,23 @@ describe("loadCachedOrDownload", () => {
     expect(models.download).toHaveBeenCalled();
   });
 
-  it("still downloads a first visit when data saver is on", async () => {
+  it("does not download on a first visit before consent", async () => {
     const models = manager([]);
     const onDownload = jest.fn();
-    await loadCachedOrDownload(models, address, true, undefined, onDownload, jest.fn());
+    expect(await loadCachedOrDownload(models, address, false, undefined, onDownload, jest.fn())).toEqual({ kind: "needsConsent" });
+    expect(models.download).not.toHaveBeenCalled();
+    expect(onDownload).not.toHaveBeenCalled();
+  });
+
+  it("still downloads a first visit when data saver is on, once agreed", async () => {
+    const models = manager([]);
+    const onDownload = jest.fn();
+    await loadCachedOrDownload(models, address, true, undefined, onDownload, jest.fn(), undefined, true);
     expect(onDownload).toHaveBeenCalledWith(false);
     expect(models.download).toHaveBeenCalledWith({ url: address }, expect.any(Object));
   });
 
-  it("downloads when the cache cannot be listed", async () => {
+  it("once agreed, downloads when the cache cannot be listed", async () => {
     const download = jest.fn(async () => ({ url: address }));
     const warn = jest.fn();
     const got = await loadCachedOrDownload(
@@ -209,6 +222,8 @@ describe("loadCachedOrDownload", () => {
       undefined,
       undefined,
       warn,
+      undefined,
+      true,
     );
     expect(got.kind).toBe("file");
     expect(download).toHaveBeenCalled();

@@ -8,7 +8,7 @@
  * a person (noun phrases and neutral forms instead), and no prefix letter is glued to a name.
  */
 
-import type { EngineStatus } from "./engineTypes";
+import type { EngineStatus, SlowReason } from "./engineTypes";
 import * as releaseModule from "../../../model-release.json";
 
 /** Decimal gigabytes, one decimal. The manifest's byte size, not a binary gibibyte. */
@@ -420,6 +420,16 @@ export const en = {
   /** An update: an older model file was already cached. Not the first-download wording. */
   updatingAssistant: (percent: number | null) => (percent === null ? "Updating the assistant…" : `Updating the assistant (${percent}%)`),
   assistantNeedsDownload: `Data saver is on. The assistant needs a ${modelDownloadSize} download.`,
+  /** Asked before the first download. */
+  consentTitle: (slow: SlowReason | null): string => (slow ? "Download the AI assistant anyway?" : "Download the AI assistant?"),
+  consentText: (slow: SlowReason | null): string => {
+    const download = `It's a one-time ${modelDownloadSize} download, and what you write stays on this device`;
+    if (!slow) return download;
+    const why = slow === "phone" ? "On phones the assistant runs without the graphics chip (GPU)" : "This browser can't use your graphics chip (GPU)";
+    return `${why}, so each reply can take 15 seconds or more. ${download}`;
+  },
+  consentYes: "Yes, download",
+  consentNo: "No, thanks",
   starting: "Starting the model…",
   /** Loading card (phone drawer): title, sub-lines and the message box placeholder. */
   loadingCardPreparing: "Getting the model ready…",
@@ -428,9 +438,12 @@ export const en = {
     totalMb ? `${loadedMb} of ${totalMb} MB · one-time download, kept on this device` : `${loadedMb} MB · one-time download, kept on this device`,
   loadingCardStartingNote: "You can write in a moment",
   loadingPlaceholder: "The model is loading…",
+  /** The line above the message box while the model is loaded, and its explanation. */
+  stateReady: "Ready",
+  stateReadyNote: "The model is loaded and ready",
   readyGpu: "Local LLM model, ready to run",
   readyCpu: "Local LLM model, ready to run · CPU (slower)",
-  loadingShort: (percent: number | null) => (percent === null ? "Loading model…" : `Loading model… ${percent}%`),
+  loadingShort: (percent: number | null) => (percent === null ? "Loading model…" : `Downloading model… ${percent}%`),
   loadFailed: (message: string) => `The model could not be loaded: ${message}`,
   /** Model info lines of the AI icon's tooltip. */
   modelVersionLabel: "Model version:",
@@ -809,6 +822,15 @@ export const he: Strings = {
   downloading: (loadedMb, totalMb) => (totalMb ? `הורדת המודל: ${loadedMb} מתוך ${totalMb} מגה-בייט` : `הורדת המודל: ${loadedMb} מגה-בייט`),
   updatingAssistant: (percent) => (percent === null ? "מעדכן את העוזר…" : `מעדכן את העוזר (${percent}%)`),
   assistantNeedsDownload: `חיסכון בנתונים פועל. העוזר צריך הורדה של ${modelDownloadSize}.`,
+  consentTitle: (slow) => (slow ? "להוריד את עוזר ה-AI בכל זאת?" : "להוריד את עוזר ה-AI?"),
+  consentText: (slow) => {
+    const download = `זו הורדה חד-פעמית של ${modelDownloadSize}, ומה שכותבים נשאר במכשיר`;
+    if (!slow) return download;
+    const why = slow === "phone" ? "בטלפון העוזר פועל בלי המעבד הגרפי (GPU)" : "הדפדפן הזה לא יכול להשתמש במעבד הגרפי (GPU)";
+    return `${why}, ולכן כל תשובה יכולה לקחת 15 שניות או יותר. ${download}`;
+  },
+  consentYes: "כן, להוריד",
+  consentNo: "לא, תודה",
   starting: "המודל בטעינה…",
   loadingCardPreparing: "מכין את המודל…",
   loadingCardDownloading: (percent, loadedMb) => (percent === null ? `מוריד את המודל… ${loadedMb} מגה-בייט` : `מוריד את המודל… ${percent}%`),
@@ -816,9 +838,11 @@ export const he: Strings = {
     totalMb ? `${loadedMb} מתוך ${totalMb} מגה-בייט · הורדה חד-פעמית, נשמרת במכשיר` : `${loadedMb} מגה-בייט · הורדה חד-פעמית, נשמרת במכשיר`,
   loadingCardStartingNote: "עוד רגע אפשר לכתוב",
   loadingPlaceholder: "המודל נטען…",
+  stateReady: "מוכן",
+  stateReadyNote: "המודל טעון ומוכן",
   readyGpu: "מודל LLM מקומי מוכן להפעלה",
   readyCpu: "מודל LLM מקומי מוכן להפעלה · מעבד רגיל (איטי יותר)",
-  loadingShort: (percent) => (percent === null ? "המודל נטען…" : `המודל נטען… ${percent}%`),
+  loadingShort: (percent) => (percent === null ? "המודל נטען…" : `מוריד את המודל… ${percent}%`),
   loadFailed: (message) => `טעינת המודל נכשלה: ${message}`,
   modelVersionLabel: "גרסת מודל:",
   modelSizeLabel: "גודל:",
@@ -877,6 +901,8 @@ export function engineStatusDisplay(status: EngineStatus, backend: string | unde
       return { icon: "loading", tooltip: T.starting, short: T.starting };
     case "needsDownload":
       return { icon: "error", tooltip: T.assistantNeedsDownload, short: null };
+    case "needsConsent":
+      return { icon: "ready", tooltip: T.consentTitle(status.slow), short: null };
     case "error":
       return { icon: "error", tooltip: T.loadFailed(status.message), short: null };
   }

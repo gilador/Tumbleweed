@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { fakeModel, heldDownload, sendCommand, turnOnDataSaver } from "../assistant";
+import { AGREED, fakeModel, heldDownload, sendCommand, turnOnDataSaver } from "../assistant";
 import { expect, test } from "../fixtures";
 import { LONG_TEAM, solvableRoster } from "../seeds";
 
@@ -7,6 +7,7 @@ const panel = (page: Page) => page.getByTestId("chat-panel");
 const input = (page: Page) => page.getByTestId("chat-input");
 const sendButton = (page: Page) => page.getByTestId("chat-send");
 const modelStatus = (page: Page) => page.getByTestId("chat-model-status");
+const stateLine = (page: Page) => page.getByTestId("chat-model-state");
 const card = (page: Page) => page.getByTestId("chat-card");
 const options = (page: Page) => page.getByTestId("chat-question-options").getByRole("button");
 const people = (page: Page) => page.getByTestId("staff-member");
@@ -19,10 +20,116 @@ const NOON = 1;
 const EMPTY = "click to assign";
 
 test.describe("the model's state", () => {
+  test("a first visit downloads nothing until the person agrees, and is not asked again", async ({ page, openApp, reloadApp }) => {
+    const downloads: string[] = [];
+    page.on("request", (r) => r.url().includes("huggingface.co") && downloads.push(r.url()));
+    await openApp({ seed: solvableRoster() });
+    await expect(modelStatus(page)).toContainText("Download the AI assistant");
+    await expect(modelStatus(page)).toContainText("one-time 1.1 GB download");
+    await input(page).fill("put emma on kitchen in the morning");
+    await expect(sendButton(page)).toBeDisabled();
+    expect(downloads).toEqual([]);
+    await page.getByTestId("chat-model-consent").click();
+    await expect.poll(() => downloads.length).toBeGreaterThan(0);
+    const before = downloads.length;
+    await reloadApp();
+    await expect.poll(() => downloads.length).toBeGreaterThan(before);
+    await expect(page.getByTestId("chat-model-consent")).toHaveCount(0);
+  });
+
+  test("without agreeing, the roster is still built by hand", async ({ page, openApp }) => {
+    let downloads = 0;
+    await fakeModel(page, { agreed: false, download: async () => void downloads++ });
+    await openApp({ seed: solvableRoster() });
+    await expect(page.getByTestId("chat-model-consent")).toBeVisible();
+    await cell(page, KITCHEN, MORNING).click();
+    await page.getByRole("dialog", { name: "Assign worker" }).getByRole("option", { name: "Olivia" }).click();
+    await expect(cell(page, KITCHEN, MORNING)).toContainText("Olivia");
+    await page.locator("#optimize-button:visible").click();
+    for (const post of [KITCHEN, BAR]) for (const shift of [MORNING, NOON]) await expect(cell(page, post, shift)).not.toContainText(EMPTY, { timeout: 20_000 });
+    expect(downloads).toBe(0);
+  });
+
+  test("agreeing makes the assistant ready", async ({ page, openApp }) => {
+    await fakeModel(page, { agreed: false });
+    await openApp({ seed: solvableRoster() });
+    await page.getByTestId("chat-model-consent").click();
+    await sendCommand(page, "put emma on kitchen in the morning");
+    await expect(card(page)).toBeVisible();
+    await expect(modelStatus(page)).toHaveCount(0);
+  });
+
+  for (const { gpu, slow } of [{ gpu: false, slow: 1 }, { gpu: true, slow: 0 }]) {
+    test(`${gpu ? "with" : "without"} WebGPU the question ${slow ? "says why" : "does not say that"} replies will be slow`, async ({ page, openApp }) => {
+      await fakeModel(page, { agreed: false });
+      await page.addInitScript(
+        (gpu) => Object.defineProperty(navigator, "gpu", { configurable: true, value: gpu ? { requestAdapter: async () => ({ info: {} }) } : undefined }),
+        gpu
+      );
+      await openApp({ seed: solvableRoster() });
+      await expect(page.getByTestId("chat-model-consent")).toBeVisible();
+      await expect(modelStatus(page).getByText("so each reply can take 15 seconds or more")).toHaveCount(slow);
+    });
+  }
+
+  test("in Hebrew the question is in Hebrew, right to left", async ({ page, openApp }) => {
+    await fakeModel(page, { agreed: false });
+    await openApp({ seed: solvableRoster(), language: "he" });
+    await expect(modelStatus(page)).toContainText("להוריד את עוזר ה-AI");
+    await expect(modelStatus(page)).toHaveCSS("direction", "rtl");
+    await expect(page.getByTestId("chat-model-consent")).toHaveText("כן, להוריד");
+  });
+
+  test("after No the question is gone, also after a reload, until the next message asks again", async ({ page, openApp, reloadApp }) => {
+    let downloads = 0;
+    await fakeModel(page, { agreed: false, download: async () => void downloads++ });
+    await openApp({ seed: solvableRoster() });
+    await page.getByTestId("chat-model-decline").click();
+    await expect(modelStatus(page)).toHaveCount(0);
+    await expect(stateLine(page)).toHaveCount(0);
+    await reloadApp();
+    await input(page).fill("put emma on kitchen in the morning");
+    await expect(sendButton(page)).toBeEnabled();
+    await expect(modelStatus(page)).toHaveCount(0);
+    await sendButton(page).click();
+    await expect(page.getByTestId("chat-model-consent")).toBeVisible();
+    await expect(input(page)).toHaveValue("put emma on kitchen in the morning");
+    expect(downloads).toBe(0);
+    await page.getByTestId("chat-model-consent").click();
+    await expect(sendButton(page)).toBeEnabled({ timeout: 30_000 });
+    await sendButton(page).click();
+    await expect(card(page)).toBeVisible();
+    expect(downloads).toBe(1);
+  });
+
+  for (const { language, ready, note } of [
+    { language: "en", ready: "Ready", note: "The model is loaded and ready" },
+    { language: "he", ready: "מוכן", note: "המודל טעון ומוכן" },
+  ] as const) {
+    test(`the line above the message box says the model is ready, and a hover explains it (${language})`, async ({ page, openApp }) => {
+      await fakeModel(page);
+      await openApp({ seed: solvableRoster(), language });
+      await expect(stateLine(page)).toHaveText(ready, { timeout: 30_000 });
+      const line = (await stateLine(page).boundingBox())!;
+      const box = (await input(page).boundingBox())!;
+      expect(line.y + line.height).toBeLessThanOrEqual(box.y);
+      const explanation = page.getByTestId("chat-model-state-note");
+      await expect(explanation).toHaveCount(0);
+      await stateLine(page).hover();
+      await expect(explanation).toContainText(note);
+      const seen = await explanation.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        el.style.pointerEvents = "auto";
+        return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+      });
+      expect(seen).toBe(true);
+    });
+  }
+
   test("a blocked download says so, and Retry tries again", async ({ page, openApp }) => {
     const attempts: string[] = [];
     page.on("request", (r) => r.url().includes("huggingface.co") && attempts.push(r.url()));
-    await openApp({ seed: solvableRoster() });
+    await openApp({ seed: solvableRoster(), storage: AGREED });
     await expect(modelStatus(page)).toContainText("The model could not be loaded");
     const before = attempts.length;
     expect(before).toBeGreaterThan(0);
@@ -32,7 +139,7 @@ test.describe("the model's state", () => {
   });
 
   test("without a model a command changes nothing and says the model is not ready", async ({ page, openApp }) => {
-    await openApp({ seed: solvableRoster() });
+    await openApp({ seed: solvableRoster(), storage: AGREED });
     await expect(modelStatus(page)).toContainText("The model could not be loaded");
     await input(page).fill("put emma on kitchen in the morning");
     await sendButton(page).click();
@@ -44,7 +151,7 @@ test.describe("the model's state", () => {
     const { download, finish } = heldDownload();
     await fakeModel(page, { download });
     await openApp({ seed: solvableRoster() });
-    await expect(modelStatus(page)).toHaveText("Loading model… 25%");
+    await expect(stateLine(page)).toHaveText("Downloading model… 25%");
     await expect(input(page)).toHaveAttribute("placeholder", "The model is loading…");
     await input(page).fill("put emma on kitchen in the morning");
     await expect(sendButton(page)).toBeDisabled();

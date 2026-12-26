@@ -163,7 +163,7 @@ async function loadEngine() {
     downloadedBytes = Math.max(downloadedBytes, s.loadedBytes ?? 0);
     if (marks[marks.length - 1].phase !== s.phase) marks.push({ phase: s.phase, t: performance.now() - t0 });
   });
-  await ft.engine.load();
+  await ft.engine.load({ consent: true });
   off();
   const phases: Record<string, number> = {};
   marks.slice(0, -1).forEach((m, i) => (phases[m.phase] = marks[i + 1].t - m.t));

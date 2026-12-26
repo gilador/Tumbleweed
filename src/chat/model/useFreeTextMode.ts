@@ -2,7 +2,8 @@
  * The panel's "Rules / Model" choice. Only available when a model URL is configured; the choice is
  * kept in localStorage (default Rules). Choosing Model creates the engine once (the engine and the
  * config are loaded with dynamic imports, so nothing here pulls `import.meta` or the model runtime
- * into the Jest suites or the main bundle) and starts loading it.
+ * into the Jest suites or the main bundle) and starts loading it; with no model on the device yet, the
+ * engine stops at "needsConsent" and downloads nothing until agreeToDownload().
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { EngineStatus, FreeTextEngine } from "./engineTypes";
@@ -34,6 +35,8 @@ export interface FreeTextMode {
   retry(): void;
   /** Ignores data saver for this load only. */
   downloadAnyway(): void;
+  /** Agrees to the first download and starts it. */
+  agreeToDownload(): void;
 }
 
 /**
@@ -119,5 +122,10 @@ export function useFreeTextMode(force?: ReadingMode): FreeTextMode {
     void engine.load({ ignoreSaveData: true }).catch(() => undefined);
   }, [engine]);
 
-  return { available: !!url, modelUrl: url ?? null, mode, setMode, engine, status, retry, downloadAnyway };
+  const agreeToDownload = useCallback(() => {
+    if (!engine) return;
+    void engine.load({ consent: true }).catch(() => undefined);
+  }, [engine]);
+
+  return { available: !!url, modelUrl: url ?? null, mode, setMode, engine, status, retry, downloadAnyway, agreeToDownload };
 }

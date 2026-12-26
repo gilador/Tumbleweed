@@ -43,7 +43,7 @@ describe("engineStatusDisplay", () => {
     expect(engineStatusDisplay({ phase: "needsDownload" }, undefined, he).tooltip).toBe("חיסכון בנתונים פועל. העוזר צריך הורדה של 1.1 GB.");
   });
   it("loadingShort and ready texts", () => {
-    expect([en.loadingShort(null), en.loadingShort(42), he.loadingShort(null), he.loadingShort(42)]).toEqual(["Loading model…", "Loading model… 42%", "המודל נטען…", "המודל נטען… 42%"]);
+    expect([en.loadingShort(null), en.loadingShort(42), he.loadingShort(null), he.loadingShort(42)]).toEqual(["Loading model…", "Downloading model… 42%", "המודל נטען…", "מוריד את המודל… 42%"]);
     expect(he.readyGpu).toBe("מודל LLM מקומי מוכן להפעלה");
     expect(en.readyGpu).toBe("Local LLM model, ready to run");
   });
@@ -59,13 +59,14 @@ describe("ChatPanel source", () => {
     expect(source).toContain("<TooltipProvider delayDuration={0}>");
     expect(row).not.toMatch(/\b(ml|mr|pl|pr|left|right)-/);
   });
-  it("ready shows no status line in the column; errors and loading-without-title keep the full view", () => {
-    expect(source).toContain('(showTitle ? phase === "error" || phase === "needsDownload" : phase !== "ready")');
+  it("the state line sits just above the message box; errors and loading-without-title keep the full view", () => {
+    expect(source).toContain('(showTitle ? phase === "error" || needsAnswer : phase !== "ready")');
     expect(columnBlock).toContain("{columnStatus}");
     expect(columnBlock).not.toContain("{status}");
     expect(source).toContain('data-testid="chat-model-retry"');
     expect(source).toContain('data-testid="chat-model-download"');
-    expect(source).toContain("ms-auto");
+    expect(columnBlock.indexOf("<ModelStateLine")).toBeGreaterThan(columnBlock.indexOf("{thread}"));
+    expect(columnBlock.indexOf("<ModelStateLine")).toBeLessThan(columnBlock.indexOf("{composer("));
   });
   it("drawer variant still renders {status}", () => {
     expect(drawerBlock).toContain("{status}");
