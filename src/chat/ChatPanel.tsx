@@ -7,10 +7,11 @@ import { Input } from "@/components/elements/input";
 import { CardView } from "./CardView";
 import { TwinkleSparkles } from "./TwinkleSparkles";
 import { useChatSession, type ChatMessage } from "./useChatSession";
-import type { EngineStatus, FreeTextEngine } from "./model/engineTypes";
+import type { EngineStatus, FreeTextEngine, SlowReason } from "./model/engineTypes";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { en, engineStatusDisplay, languageOf, stringsFor, type Strings } from "./model/strings";
 import { buildModelTooltip, modelRelease, tooltipText } from "./model/modelInfoLines";
+import { readDownloadConsent, rememberDownloadConsent } from "./model/modelCache";
 import { useFreeTextMode, type FreeTextMode } from "./model/useFreeTextMode";
 import { getLastParse, subscribeLastParse } from "./model/parseDebug";
 import { coiBuild } from "@/coi/coiBuild";
@@ -236,18 +237,45 @@ export function DiagPanel({ status, engine }: { status: EngineStatus; engine: Fr
   );
 }
 
+/** Asks before the first download. */
+function ConsentCard({ slow, onAgree, onDecline, T }: { slow: SlowReason | null; onAgree: () => void; onDecline: () => void; T: Strings }) {
+  return (
+    <div className="mb-3 rounded-xl bg-muted p-3 text-xs text-muted-foreground" data-testid="chat-model-status" data-phase="needsConsent">
+      <div className="text-sm font-medium text-foreground">{T.consentTitle(slow)}</div>
+      <div className="mt-1">{T.consentText(slow)}</div>
+      <div className="mt-2 flex flex-wrap gap-2">
+        <Button size="sm" data-testid="chat-model-consent" onClick={onAgree}>
+          {T.consentYes}
+        </Button>
+        <Button
+          size="sm"
+          variant="outline"
+          data-testid="chat-model-decline"
+          onClick={onDecline}
+        >
+          {T.consentNo}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 /** The model's load state, shown while it is not ready. */
 export function EngineStatusView({
   status,
   engine,
   onRetry,
   onDownloadAnyway,
+  onAgree,
+  onDecline,
   T,
 }: {
   status: EngineStatus;
   engine: FreeTextEngine | null;
   onRetry: () => void;
   onDownloadAnyway: () => void;
+  onAgree: () => void;
+  onDecline: () => void;
   T: Strings;
 }) {
   switch (status.phase) {
@@ -281,6 +309,8 @@ export function EngineStatusView({
           </Button>
         </div>
       );
+    case "needsConsent":
+      return <ConsentCard slow={status.slow} onAgree={onAgree} onDecline={onDecline} T={T} />;
     case "starting":
       return <LoadingCard phase="starting" title={T.loadingCardPreparing} note={T.loadingCardStartingNote} progress={null} />;
     case "idle":
@@ -343,6 +373,48 @@ function ModelIcon({ status, engine, modelUrl, model, T }: { status: EngineStatu
   );
 }
 
+/** The model's state just above the message box; its explanation opens on hover, focus or tap. */
+function ModelStateLine({ status, loadingText, T }: { status: EngineStatus; loadingText: string | null; T: Strings }) {
+  const [open, setOpen] = useState(false);
+  const dir = T === en ? "ltr" : "rtl";
+  if (loadingText) {
+    return (
+      <div dir={dir} role="status" className="mt-3 flex-none text-xs tabular-nums text-muted-foreground" data-testid="chat-model-state" data-phase={status.phase}>
+        {loadingText}
+      </div>
+    );
+  }
+  if (status.phase !== "ready") return null;
+  return (
+    <div dir={dir} className="mt-3 flex flex-none">
+      <TooltipProvider delayDuration={0}>
+        <Tooltip open={open} onOpenChange={setOpen}>
+          <TooltipTrigger asChild>
+            <button
+              type="button"
+              className="inline-flex items-center gap-1.5 border-0 bg-transparent p-0 text-xs text-muted-foreground"
+              data-testid="chat-model-state"
+              data-phase={status.phase}
+              onClick={(e) => {
+                // the tooltip closes on a press; a tap has no hover, so it opens it
+                e.preventDefault();
+                setOpen(true);
+              }}
+            >
+              <span className="h-2 w-2 flex-none rounded-full bg-green-600" aria-hidden="true" />
+              {T.stateReady}
+            </button>
+          </TooltipTrigger>
+          {/* above the phone's assistant drawer (z-60) */}
+          <TooltipContent dir={dir} className="z-[70]" data-testid="chat-model-state-note">
+            {T.stateReadyNote}
+          </TooltipContent>
+        </Tooltip>
+      </TooltipProvider>
+    </div>
+  );
+}
+
 /** "Rules / Model": shown only when a model is configured. */
 function ModeSwitch({ free, disabled, T }: { free: FreeTextMode; disabled: boolean; T: Strings }) {
   return (
@@ -401,8 +473,12 @@ export default function ChatPanel({
   const endRef = useRef<HTMLDivElement>(null);
   // in Model mode, Send waits for the engine to exist (it says itself when it is still loading)
   // and while the model loads (not ready, not failed) Send stays off; typing is still allowed
-  const modelLoading = model && free.status.phase !== "ready" && free.status.phase !== "error" && free.status.phase !== "needsDownload";
-  const canSend = text.trim() !== "" && !busy && !(model && !free.engine) && !modelLoading && free.status.phase !== "needsDownload";
+  // after No the question is hidden, and the next message brings it back
+  const [declined, setDeclined] = useState(() => readDownloadConsent() === "no");
+  const asksLater = model && free.status.phase === "needsConsent" && declined;
+  const needsAnswer = model && !asksLater && (free.status.phase === "needsDownload" || free.status.phase === "needsConsent");
+  const modelLoading = model && free.status.phase !== "ready" && free.status.phase !== "error" && !needsAnswer && !asksLater;
+  const canSend = text.trim() !== "" && !busy && !(model && !free.engine) && !modelLoading && !needsAnswer;
 
   useEffect(() => {
     // the demo has no messages, and in the landing page's window scrollIntoView would scroll that page too
@@ -416,13 +492,22 @@ export default function ChatPanel({
       openDemoMessage("assistant");
       return;
     }
+    if (asksLater) {
+      setDeclined(false);
+      return;
+    }
     send(text);
     setText("");
   };
 
-  const status = model && (
+  const decline = () => {
+    rememberDownloadConsent("no");
+    setDeclined(true);
+  };
+
+  const status = model && !asksLater && (
     <div dir={language === "he" ? "rtl" : "ltr"}>
-      <EngineStatusView status={free.status} engine={free.engine} onRetry={free.retry} onDownloadAnyway={free.downloadAnyway} T={T} />
+      <EngineStatusView status={free.status} engine={free.engine} onRetry={free.retry} onDownloadAnyway={free.downloadAnyway} onAgree={free.agreeToDownload} onDecline={decline} T={T} />
     </div>
   );
 
@@ -432,8 +517,8 @@ export default function ChatPanel({
   const textDir = language === "he" ? "rtl" : "ltr";
   const phase = free.status.phase;
   const shortText = model ? engineStatusDisplay(free.status, free.engine?.info?.()?.backend, T).short : null;
-  // column: ready shows nothing under the title; loading is in the title row (or full, when the host owns the title); errors keep their row
-  const columnStatus = model && (showTitle ? phase === "error" || phase === "needsDownload" : phase !== "ready") ? status : null;
+  // column: loading and ready are in the line above the message box (loading is a full card when the host owns the title); errors keep their row
+  const columnStatus = model && (showTitle ? phase === "error" || needsAnswer : phase !== "ready") ? status : null;
 
   const thread = (
     <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto" dir="ltr">
@@ -478,18 +563,14 @@ export default function ChatPanel({
           <div className="mb-3 flex h-7 flex-none items-center gap-2">
             <ModelIcon status={free.status} engine={free.engine} modelUrl={free.modelUrl} model={model} T={T} />
             <h2 className="m-0 text-base font-bold">{t("chat.title")}</h2>
-            {shortText && (
-              <span dir={textDir} role="status" className="ms-auto whitespace-nowrap text-xs tabular-nums text-muted-foreground" data-testid="chat-model-status">
-                {shortText}
-              </span>
-            )}
           </div>
         )}
         {belowTitle}
         {columnStatus}
         {diagView}
         {thread}
-        {composer("mt-3 flex flex-none gap-2")}
+        {model && <ModelStateLine status={free.status} loadingText={showTitle ? shortText : null} T={T} />}
+        {composer(model && (phase === "ready" || (showTitle && shortText)) ? "mt-1.5 flex flex-none gap-2" : "mt-3 flex flex-none gap-2")}
       </aside>
     );
   }

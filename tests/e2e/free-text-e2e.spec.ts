@@ -21,6 +21,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "os";
 import { dirname, join, resolve } from "path";
 import { fileURLToPath } from "url";
+import { MODEL_CONSENT_KEY } from "../../src/chat/model/modelCache";
 import { LOCAL_STORAGE_KEY, ROSTER_FALLBACK_AT_KEY, parseStoredShiftState, serializeShiftStateForStorage } from "../../src/lib/localStorageUtils";
 import type { Fixture, PlannerAnswer, PlannerResponse, QuestionChoice } from "../../src/chat/model/contractTypes";
 import type { PersistedShiftData } from "../../src/stores/shiftStore";
@@ -102,7 +103,7 @@ async function seedStorage(page: Page, state: PersistedShiftData, lang: string) 
   await page.route(blank, (route) => route.fulfill({ contentType: "text/html", body: "<!doctype html>" }));
   await page.goto(blank);
   await page.evaluate(
-    async ({ key, saved, lang }) => {
+    async ({ key, saved, lang, consentKey }) => {
       localStorage.clear();
       sessionStorage.clear();
       await new Promise<void>((done, fail) => {
@@ -114,8 +115,9 @@ async function seedStorage(page: Page, state: PersistedShiftData, lang: string) 
       localStorage.setItem("tumbleweed-lang", lang);
       localStorage.setItem("tumbleweed-drive-connect-dismissed", "true");
       localStorage.setItem(key, saved);
+      localStorage.setItem(consentKey, "yes");
     },
-    { key: LOCAL_STORAGE_KEY, saved: serializeShiftStateForStorage(state), lang },
+    { key: LOCAL_STORAGE_KEY, saved: serializeShiftStateForStorage(state), lang, consentKey: MODEL_CONSENT_KEY },
   );
 }
 

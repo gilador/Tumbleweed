@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import type { FormsDoc } from "../../../src/chat/model/contractTypes";
 import type { FreeTextDevHook } from "../../../src/chat/model/engineDevHook";
+import { MODEL_CONSENT_KEY } from "../../../src/chat/model/modelCache";
 import { expect } from "./fixtures";
 
 /** Engine and planner stay real except wllama, the library that downloads and runs the model file. */
@@ -13,7 +14,12 @@ export interface FakeModel {
   download?: () => Promise<void>;
   /** An older model file is on the device, so the download is an update. */
   olderFile?: boolean;
+  /** false: nobody agreed to the first download yet, so the assistant asks. */
+  agreed?: boolean;
 }
+
+/** openApp storage of a person who agreed to the first download. */
+export const AGREED = { [MODEL_CONSENT_KEY]: "yes" };
 
 declare global {
   interface Window {
@@ -48,7 +54,8 @@ const LIBRARY_SOURCE = (olderFile: boolean) => `
 `;
 
 /** Call before openApp. */
-export async function fakeModel(page: Page, { reads = READS, download, olderFile = false }: FakeModel = {}) {
+export async function fakeModel(page: Page, { reads = READS, download, olderFile = false, agreed = true }: FakeModel = {}) {
+  if (agreed) await page.addInitScript((key) => localStorage.setItem(key, "yes"), MODEL_CONSENT_KEY);
   await page.exposeFunction("suiteDownload", async () => {
     try {
       await download?.();

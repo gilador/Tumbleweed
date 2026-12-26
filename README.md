@@ -92,7 +92,7 @@ Limits:
 - The test commands are synthetic, not collected from real users
 - One laptop, the same as above
 - Without WebGPU the model is far slower: a median of about 15 s per command
-- The first download is 1.1 GB
+- The first download is 1.1 GB, and it starts only after you agree to it
 - Commands that ask for several changes are the weak spot
 
 Reproduce it from the public data:

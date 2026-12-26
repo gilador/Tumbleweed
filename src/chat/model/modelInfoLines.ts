@@ -50,7 +50,7 @@ export function buildModelTooltip(
     const gpu = info.backend === "webgpu";
     details.push({ label: T.modelRunsOnLabel, value: gpu ? T.modelRunsOnGpu : T.modelRunsOnCpu(info.threads > 1 ? info.threads : null), ltr: false });
   }
-  details.push({ label: T.modelStoredLocally, value: null, ltr: false });
+  if (status.phase !== "needsConsent") details.push({ label: T.modelStoredLocally, value: null, ltr: false });
   return { status: engineStatusDisplay(status, info?.backend, T).tooltip, details };
 }
 

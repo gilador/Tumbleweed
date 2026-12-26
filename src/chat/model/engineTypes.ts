@@ -4,6 +4,9 @@
  */
 import type { Fixture, FormsDoc, PlannerAnswer, PlannerResponse } from "./contractTypes";
 
+/** "phone": the app keeps the model off a phone's GPU. "noGpu": the browser gives no WebGPU adapter. */
+export type SlowReason = "phone" | "noGpu";
+
 export type EngineStatus =
   | { phase: "idle" }
   /** The model file is being fetched. `totalBytes` is null when the server did not say. `updating` is an older cached file, not a first download. */
@@ -13,7 +16,9 @@ export type EngineStatus =
   | { phase: "ready" }
   | { phase: "error"; message: string }
   /** An update was not downloaded (data saver). The old file stays cached and is not loaded. */
-  | { phase: "needsDownload" };
+  | { phase: "needsDownload" }
+  /** No model file on this device and nobody agreed to download one yet. `slow`: why the model would run on the processor, or null when it uses the GPU. */
+  | { phase: "needsConsent"; slow: SlowReason | null };
 
 export interface ParseResult {
   /** The model's output text, exactly as generated. */
@@ -37,8 +42,9 @@ export interface FreeTextEngine {
   /**
    * Downloads (once; the browser keeps the file) and starts the model and the planner. Safe to call twice.
    * `ignoreSaveData` is Download anyway: this load only. Retry leaves it unset, so data saver still skips.
+   * `consent` is the person agreeing to the first download; it is remembered on this device.
    */
-  load(options?: { ignoreSaveData?: boolean }): Promise<void>;
+  load(options?: { ignoreSaveData?: boolean; consent?: boolean }): Promise<void>;
   /** One model call: the rendered roster and command in, schema-forced forms out. Rejects when not ready. */
   parse(fixture: Fixture, command: string): Promise<ParseResult>;
   /** The reference planner: deterministic, no model call. Rejects when not ready. */
