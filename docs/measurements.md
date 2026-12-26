@@ -56,6 +56,17 @@ A roster change counts most when the manager can confirm it, so the same two fig
 
 **123 of the 1,338 commands (9.2%) ended in a wrong card that could be confirmed.** This is the figure that matters most: pressing Yes on such a card writes a wrong change. The other 48 misses cannot write anything: a question, a refusal, an answer, or a card with no active Yes button.
 
+### With the name checks (added 26 December 2026)
+
+The figures above are the model's output as it came. The app now checks the names in that output before it plans a card (`src/chat/model/checkNames.ts`): a new name is stored as typed, and a person is not renamed to a role ("Emma is a bartender"). The same saved outputs of model 1.6, scored again with the checks:
+
+| | Before | With the checks |
+|---|---|---|
+| Understood exactly, of 1,314 | 1,149 (87.4%) | 1,150 (87.5%) |
+| Wrong cards that could be confirmed, of 1,338 | 123 | 122 |
+
+The gain here is one command, because the test commands hold only one misread name. The checks change none of the expected responses, and none of the 10,423 training and validation commands' labels.
+
 ### Does the score hold inside the browser?
 
 The 87.4% was measured with the model running natively on the laptop. Two further checks tie it to the app:

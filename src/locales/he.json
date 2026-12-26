@@ -86,6 +86,9 @@
   "analyticsSave": "שמירת הבחירה",
   "privacySection": "פרטיות",
   "analyticsNothingCounted": "שום דבר לא נספר בדפדפן הזה",
+  "shareAppSection": "שיתוף האפליקציה",
+  "shareAppQrAlt": "קוד QR שפותח את Tumbleweed",
+  "shareAppHint": "סרקו עם מצלמת הטלפון כדי לפתוח את Tumbleweed",
 
   "updatePostAssignment": "עדכון שיבוץ עמדה",
   "shiftAssignments": "שיבוצי משמרות",

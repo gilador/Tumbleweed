@@ -86,6 +86,9 @@
   "analyticsSave": "Save choice",
   "privacySection": "Privacy",
   "analyticsNothingCounted": "Nothing is counted in this browser",
+  "shareAppSection": "Share the app",
+  "shareAppQrAlt": "QR code that opens Tumbleweed",
+  "shareAppHint": "Scan with a phone camera to open Tumbleweed",
 
   "updatePostAssignment": "Update Post Assignment",
   "shiftAssignments": "Shift Assignments",

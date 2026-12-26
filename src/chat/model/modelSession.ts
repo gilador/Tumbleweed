@@ -27,6 +27,7 @@ import type { ShiftState } from "../../stores/shiftStore";
 import type { ChatDeps, ChatSession } from "../session";
 import { fingerprint } from "../storeView";
 import type { Card, ChatReply, NoticeCode, Question, StoreChange } from "../types";
+import { checkNames } from "./checkNames";
 import type { AnswerChoice, FormsDoc, PlannerAnswer, PlannerResponse, QuestionChoice } from "./contractTypes";
 import type { FreeTextEngine } from "./engineTypes";
 import { fixtureFromStore } from "./fixtureFromStore";
@@ -188,6 +189,7 @@ export function createModelChatSession(deps: ModelChatDeps): ChatSession {
     } catch {
       return failed();
     }
+    if (forms) forms = checkNames(forms, text, built.fixture.waiting_card, (deps.getState().qualifications ?? []).map((q) => q.name));
     if (!forms) return [notice("not_understood", T().notUnderstood), ...(card ? [notice("info", T().stillWaiting)] : [])];
     let response: PlannerResponse;
     try {

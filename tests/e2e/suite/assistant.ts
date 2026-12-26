@@ -85,6 +85,10 @@ export const READS = {
   "emma can't work in the morning": { forms: [{ form: "cant_work", who: said("emma"), when: shift("morning"), except: [] }] },
   "remove liam, forget the rest": { forms: [{ form: "remove_person", name: said("liam")[0] }], about_card: "new" },
   "add zoe": { forms: [{ form: "add_person", name: said("zoe")[0], store_as: "zoe" }] },
+  // names and roles the real model has misread (issues 89, 90 and 119)
+  "add Dana": { forms: [{ form: "add_person", name: said("Dana")[0], store_as: "דנה" }] },
+  "להוסיף את אמה לצוות": { forms: [{ form: "add_person", name: said("אמה")[0], store_as: "Ammie" }] },
+  "Emma is a bartender": { forms: [{ form: "rename", name: said("Emma")[0], store_as: "Bartender" }] },
   "fill the roster": { forms: [{ form: "fill_roster" }] },
   "who is on kitchen": { forms: [{ form: "query", kind: "who_is_on", where: said("kitchen"), when: [] }] },
   "open a late shift from 23:00 to 03:00": {
