@@ -105,17 +105,17 @@ describe("StaffTab — desktop parity contract", () => {
 });
 
 describe("MobileShell — staff BulkSelectionBar wiring", () => {
-  it("imports BulkSelectionBar and the read-only multi-select hook", () => {
+  it("imports BulkSelectionBar and the multi-select hook", () => {
     expect(mobileShell).toMatch(/import \{ BulkSelectionBar \}/);
-    expect(mobileShell).toMatch(/import \{ useMultiSelectValue \}/);
+    expect(mobileShell).toMatch(/import \{[^}]*\buseMultiSelect\b[^}]*\} from "..\/..\/stores\/selectionStore"/);
   });
 
   it("mounts BulkSelectionBar above the tab bar in non-inline form", () => {
     expect(mobileShell).toMatch(/<BulkSelectionBar[\s\S]*?kind="staff"[\s\S]*?inline=\{false\}/);
   });
 
-  it("wires bulk delete to removeUsers (array signature)", () => {
-    expect(mobileShell).toMatch(/onBulkDelete=\{\(ids\) => removeUsers\(ids\)\}/);
+  it("wires bulk delete to removeUsers (array signature), then leaves multi-select", () => {
+    expect(mobileShell).toMatch(/onBulkDelete=\{\(ids\) => \{\s*removeUsers\(ids\);\s*exitMulti\(\);\s*\}\}/);
   });
 
   it("hides the tab bar while the staff multi bar is showing", () => {
