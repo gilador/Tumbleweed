@@ -2,7 +2,7 @@
 
 The landing page shows a few figures about the assistant and the scheduler. This page is the data behind them: what was measured, on what, and what was not covered.
 
-Everything here, except [the speed check](#the-speed-check-other-devices), was measured on 24 December 2026, on one laptop: a MacBook Pro with an Apple M3 Pro chip and 36 GB of memory, in Chromium 145 with WebGPU. Phones and other browsers were not measured, and most will be slower.
+Everything here, except the [memory](#the-assistant-memory), [processor use](#processor-and-memory-use) and [speed check](#the-speed-check-other-devices) sections, was measured on 24 December 2026, on one laptop: a MacBook Pro with an Apple M3 Pro chip and 36 GB of memory, in Chromium 145 with WebGPU. Phones and other browsers were not measured, and most will be slower.
 
 ## The assistant: commands understood exactly
 
@@ -126,6 +126,28 @@ The same on Safari in the iPhone 17 simulator (iOS 27.3, on the MacBook), memory
 The last row is a limit of Safari: it does not stop a calculation in the middle, and the first step of that command is a long one. The command itself was answered after the return, in 6 of 6 tries. A simulator uses the Mac's speed and memory, so it does not show whether a real iPhone can hold the model. Graphics memory was not measured.
 
 On a real Redmi Note 7 (4 GB of memory, Chrome 159) the page closed or loaded again both times while the assistant was loading, so the assistant did not work there. Running out of memory is the likely cause, but it was not confirmed (#131). Since then the app does not offer the assistant on such phones (ADR 0007).
+
+## Processor and memory use
+
+Measured on 27 December 2026 with the speed check's page (app 3.11.0, build 51f9756, a production build), on the cloud Linux machine described [below](#the-cloud-machine-26-december-2026): 4 virtual cores, 16 GB, no graphics chip, headless Chromium 159. The week is the one with 30 people, 8 posts and 168 shifts. Two full runs, and two of the scheduler alone.
+
+"Cores" is the processor time of all the browser's processes, divided by the time that passed, so 1.0 is one core fully busy. Memory is what the same processes hold (PSS, which counts shared memory once).
+
+| Moment | Lasted | Processor time | Cores | Memory |
+|---|---|---|---|---|
+| App open, model not loaded | 5 s watched | 1.2 to 1.3 s | 0.3 | 0.35 to 0.41 GB |
+| Filling the week, model not loaded | 0.63 to 1.31 s | 1.2 to 3.4 s | 1.9 to 2.6 | 0.40 to 0.58 GB |
+| Model loaded, nobody typing | 5 s watched | 0.8 to 1.2 s | 0.2 | 2.4 to 2.5 GB |
+| Filling the week, model loaded | 0.64 to 1.49 s | 1.1 to 3.2 s | 1.7 to 2.2 | 2.4 to 2.6 GB |
+| First reply after loading | 44.8 to 48.6 s | 52 to 57 s | 1.2 | 2.5 to 2.6 GB |
+| The next four replies | 6.2 to 15.0 s | 7.2 to 17.4 s | 1.1 to 1.2 | 2.5 GB |
+| Filling the week during a reply | 0.66 to 0.90 s | 1.7 to 2.3 s | 2.5 to 2.6 | 2.5 to 2.6 GB |
+
+- The model uses one core, because it runs on one processor thread. The rest is the page itself
+- Without a graphics chip the browser also draws the page on the processor, so the idle figures are higher than on an ordinary computer
+- With the scheduler and a reply running together, the page's longest pause was 100 ms, against 60 ms on 26 December. Reading the figures every 50 ms added some load of its own
+- The first load in the first run took 28 s, and 3.5 s in the second. The file was probably not yet in the system's own cache; that was not checked
+- With the model on a graphics chip (WebGPU), processor use and graphics memory were not measured
 
 ## The scheduler: time to fill a roster
 
@@ -263,7 +285,8 @@ The reports are in [speed-check-results](speed-check-results/).
 ## What this does not cover
 
 - A phone that can hold the model, a real iPhone and an ordinary Windows laptop. Windows was measured on one desktop with a graphics card. The [speed check](speed-check.md) is there to measure them
-- A production build, in the sections above the speed check (a development build was used there)
+- A production build, for the assistant's and the scheduler's times above the speed check (a development build was used there)
+- Processor use on anything but the cloud machine
 - For the scheduler: rosters with qualifications or preferences, and rosters that cannot be filled
 - The 100 commands typed into the running app are a small sample: the true share is likely between 76% and 90%
 
