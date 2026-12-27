@@ -332,6 +332,7 @@ test.describe("free-text chat in Model mode on a 7-day roster", () => {
     await page.getByTestId("chat-open").click();
     await page.getByTestId("chat-mode-model").click();
     expect(await page.evaluate(() => localStorage.getItem("chat.readingMode"))).toBe("model");
+    await page.getByTestId("chat-input").click(); // the model is loaded once the assistant is used
     await expect(page.getByTestId("chat-model-status")).toContainText("Model ready", { timeout: 10 * 60 * 1000 });
     const modelStatus = await page.getByTestId("chat-model-status").innerText();
 

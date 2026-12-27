@@ -210,6 +210,7 @@ async function openAssistant(page: Page): Promise<{ load_s: number; info: Record
   const t0 = Date.now();
   await page.goto(`${BASE}/app/`);
   await expect(page.getByTestId("chat-input")).toBeVisible({ timeout: 60_000 });
+  await page.getByTestId("chat-input").click(); // the model is loaded once the assistant is used
   // Model mode: the panel shows the model's icon (the rules chat has the plain one)
   await expect(page.getByTestId("chat-model-icon")).toHaveAttribute("data-phase", /ready|error/, { timeout: 10 * 60 * 1000 });
   await page.waitForFunction(() => /ready|error/.test((window as unknown as EvalWindow).__freeText?.engine?.status().phase ?? ""), undefined, { timeout: 30_000 });

@@ -18,18 +18,18 @@ const HE = JSON.parse(read("../locales/he.json"));
 describe("vertical 'more' cue", () => {
   it("shift cards (positions) and position cards (shifts) show the pill, overlaid in a relative card", () => {
     expect(SHIFT_CARD).toMatch(/useScrollMore\(/);
-    expect(SHIFT_CARD).toMatch(/<ScrollMorePill[\s\S]*?align="start"[\s\S]*?unit="positions"/);
+    expect(SHIFT_CARD).toMatch(/<ScrollMorePill[\s\S]*?placement="border"[\s\S]*?unit="positions"/);
     expect(SHIFT_CARD).toMatch(/m-shift-block[^`]*\brelative\b/);
-    expect(POST_CARD).toMatch(/<ScrollMorePill[\s\S]*?align="start"[\s\S]*?unit="shifts"/);
+    expect(POST_CARD).toMatch(/<ScrollMorePill[\s\S]*?placement="border"[\s\S]*?unit="shifts"/);
     expect(POST_CARD).toMatch(/m-shift-block[^`]*\brelative\b/);
   });
 
-  it("desktop roster cards pin the pill to the inline start; the week grid and staff cue stay centred", () => {
+  it("roster cards centre the pill on their bottom border; the week grid and staff cue keep it inside", () => {
     const pill = read("ScrollMorePill.tsx");
-    expect(pill).toContain('align === "start" ? "start-1.5" : "left-1/2 -translate-x-1/2"');
+    expect(pill).toContain('left-1/2 -translate-x-1/2 ${placement === "border" ? "bottom-0 translate-y-1/2" : "bottom-1.5"}');
     expect(WEEK).toMatch(/<ScrollMorePill[\s\S]*?unit=/);
-    expect(WEEK).not.toMatch(/<ScrollMorePill[^>]*align="start"/);
-    expect(read("StaffScrollCue.tsx")).not.toContain('align="start"');
+    expect(WEEK).not.toMatch(/<ScrollMorePill[^>]*placement="border"/);
+    expect(read("StaffScrollCue.tsx")).not.toContain('placement="border"');
   });
 
   it("the staff list gets the cue from its parent (WorkerList itself is not changed)", () => {

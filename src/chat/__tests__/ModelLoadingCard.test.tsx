@@ -96,6 +96,28 @@ describe("model loading card", () => {
     expect(heHtml).toContain("הדפדפן הזה לא יכול להשתמש במעבד הגרפי (GPU), ולכן כל תשובה יכולה לקחת 15 שניות או יותר");
     expect(heHtml).toContain("לא, תודה");
   });
+  it("a phone with little memory: it says that the assistant is not available there, with nothing to press", () => {
+    const html = card({ phase: "unsupported" });
+    expect(html).toContain('data-phase="unsupported"');
+    expect(html).toContain("The assistant isn&#x27;t available on this device");
+    expect(html).toContain("It needs more memory than this device has. You can still build the roster by hand");
+    expect(html).not.toContain("<button");
+    const heHtml = card({ phase: "unsupported" }, he);
+    expect(heHtml).toContain("העוזר לא זמין במכשיר הזה");
+    expect(heHtml).toContain("הוא צריך יותר זיכרון ממה שיש במכשיר. אפשר לבנות את הסידור ידנית");
+  });
+  it("after a crash while loading it says that the assistant is off and why, with a way to try again", () => {
+    const html = card({ phase: "crashed" });
+    expect(html).toContain('data-phase="crashed"');
+    expect(html).toContain("The assistant is off");
+    expect(html).toContain("The page closed while the assistant was loading, probably because this device is short of memory. You can still build the roster by hand");
+    expect(html).toContain('data-testid="chat-model-retry"');
+    expect(html).toContain("Retry");
+    const heHtml = card({ phase: "crashed" }, he);
+    expect(heHtml).toContain("העוזר כבוי");
+    expect(heHtml).toContain("הדף נסגר בזמן שהעוזר נטען, כנראה כי אין מספיק זיכרון במכשיר. אפשר להמשיך לבנות את הסידור ידנית");
+    expect(heHtml).toContain("לנסות שוב");
+  });
   it("Hebrew texts", () => {
     expect(card({ phase: "downloading", loadedBytes: 430 * MB, totalBytes: 1000 * MB }, he)).toContain("מוריד את המודל… 43%");
     expect(card({ phase: "downloading", loadedBytes: 430 * MB, totalBytes: 1000 * MB }, he)).toContain("430 מתוך 1,000 מגה-בייט · הורדה חד-פעמית, נשמרת במכשיר");
@@ -133,7 +155,7 @@ describe("composer while the model loads", () => {
   }
   it("canSend also requires the model not to be loading (source)", () => {
     const src = require("fs").readFileSync(require("path").join(__dirname, "..", "ChatPanel.tsx"), "utf8") as string;
-    expect(src).toContain('const modelLoading = model && free.status.phase !== "ready" && free.status.phase !== "error" && !needsAnswer && !asksLater;');
+    expect(src).toContain('const modelLoading = model && !state && free.status.phase !== "error" && !needsAnswer && !asksLater;');
     expect(src).toContain('!(model && !free.engine) && !modelLoading && !needsAnswer;');
   });
   it("ready: normal placeholder, no card", () => {
@@ -160,6 +182,17 @@ describe("composer while the model loads", () => {
     expect(sendTag(html)).toContain('disabled=""');
     expect(inputTag(html)).not.toContain("The model is loading");
     expect(html).toContain('data-testid="chat-model-consent"');
+  });
+  it.each([
+    ["after a crash", { phase: "crashed" }, "The assistant is off"],
+    ["on a phone with little memory", { phase: "unsupported" }, "isn&#x27;t available on this device"],
+  ] satisfies [string, EngineStatus, string][])("%s: send stays off, and the card shows", (_name, status, text) => {
+    mockStatus = status;
+    mockEngine = {};
+    const html = panel();
+    expect(sendTag(html)).toContain('disabled=""');
+    expect(inputTag(html)).not.toContain("The model is loading");
+    expect(html).toContain(text);
   });
   it("error: normal placeholder, retry row", () => {
     mockStatus = { phase: "error", message: "boom" };

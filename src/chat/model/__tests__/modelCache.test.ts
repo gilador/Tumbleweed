@@ -163,7 +163,7 @@ describe("loadCachedOrDownload", () => {
       return { url: source?.url ?? address, size: 8, open: async () => [], remove: async () => undefined };
     });
     const got = await loadCachedOrDownload(models, address, false, progress, onDownload, jest.fn());
-    expect(onDownload).toHaveBeenCalledWith(true);
+    expect(onDownload).toHaveBeenCalledWith(true, false);
     expect(models.download).toHaveBeenCalledWith({ url: address }, expect.any(Object));
     expect(progress).toHaveBeenCalledWith(4, 8, true);
     expect(got).toMatchObject({ kind: "file", updating: true });
@@ -192,7 +192,7 @@ describe("loadCachedOrDownload", () => {
     const onDownload = jest.fn();
     const got = await loadCachedOrDownload(models, override, true, undefined, onDownload, jest.fn(), manifest);
     expect(got).toMatchObject({ kind: "file", updating: false });
-    expect(onDownload).toHaveBeenCalledWith(false);
+    expect(onDownload).toHaveBeenCalledWith(false, false);
     expect(models.download).toHaveBeenCalled();
   });
 
@@ -208,7 +208,7 @@ describe("loadCachedOrDownload", () => {
     const models = manager([]);
     const onDownload = jest.fn();
     await loadCachedOrDownload(models, address, true, undefined, onDownload, jest.fn(), undefined, true);
-    expect(onDownload).toHaveBeenCalledWith(false);
+    expect(onDownload).toHaveBeenCalledWith(false, false);
     expect(models.download).toHaveBeenCalledWith({ url: address }, expect.any(Object));
   });
 

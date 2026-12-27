@@ -126,16 +126,17 @@ describe("ShiftCard — fixed height with internal body scroll", () => {
     );
   });
 
-  it(".schedule-scroll horizontal container has pb-1 so the last visible item's bottom edge is not flush against the clip", () => {
+  it(".schedule-scroll horizontal container leaves room below the cards so neither their bottom border nor the more pill on it is clipped", () => {
     // Round 4 fix: the horizontal schedule-scroll container previously
     // clipped the bottom border of cards whose `h-full` resolved exactly to
-    // the container's content box. `pb-1` adds a one-pixel-tall breathing
-    // strip below cards so the bottom border line is always visible.
+    // the container's content box. `pb-4` leaves room for that line and for
+    // the lower half of the "more" pill; `-mb-3` gives 12px of it back, so
+    // the cards are as tall as with `pb-1`.
     const match = AVAILABILITY_TABLE_VIEW.match(
       /className="schedule-scroll ([^"]+)"/
     );
     expect(match).not.toBeNull();
-    expect(match![1]).toMatch(/\bpb-1\b/);
+    expect(match![1]).toMatch(/\bpb-4 -mb-3\b/);
   });
 
   it("isHighlighted widens to also fire when the assigned user is in the checked-staff multi-select set (set-only highlight)", () => {

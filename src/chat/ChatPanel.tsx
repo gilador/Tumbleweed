@@ -311,6 +311,27 @@ export function EngineStatusView({
       );
     case "needsConsent":
       return <ConsentCard slow={status.slow} onAgree={onAgree} onDecline={onDecline} T={T} />;
+    case "unsupported":
+    case "crashed": {
+      const crashed = status.phase === "crashed";
+      return (
+        <div className="mb-3 rounded-xl bg-muted p-3 text-xs text-muted-foreground" data-testid="chat-model-status" data-phase={status.phase}>
+          <div className="text-sm font-medium text-foreground">{crashed ? T.crashedTitle : T.unsupportedTitle}</div>
+          <div className="mt-1">{crashed ? T.crashedText : T.unsupportedText}</div>
+          {crashed && (
+            <Button size="sm" variant="outline" className="mt-2" data-testid="chat-model-retry" onClick={onRetry}>
+              {T.retry}
+            </Button>
+          )}
+        </div>
+      );
+    }
+    case "asleep":
+      return (
+        <div className="mb-2 text-xs text-muted-foreground" data-testid="chat-model-status">
+          {T.stateAsleepNote}
+        </div>
+      );
     case "starting":
       return <LoadingCard phase="starting" title={T.loadingCardPreparing} note={T.loadingCardStartingNote} progress={null} />;
     case "idle":
@@ -373,8 +394,14 @@ function ModelIcon({ status, engine, modelUrl, model, T }: { status: EngineStatu
   );
 }
 
+/** The states in which the person can write: loaded, unloaded, or loading again. Null in every other one. */
+function modelState(status: EngineStatus): "ready" | "asleep" | "waking" | null {
+  if (status.phase === "ready" || status.phase === "asleep") return status.phase;
+  return status.phase === "starting" && status.waking ? "waking" : null;
+}
+
 /** The model's state just above the message box; its explanation opens on hover, focus or tap. */
-function ModelStateLine({ status, loadingText, T }: { status: EngineStatus; loadingText: string | null; T: Strings }) {
+export function ModelStateLine({ status, loadingText, T }: { status: EngineStatus; loadingText: string | null; T: Strings }) {
   const [open, setOpen] = useState(false);
   const dir = T === en ? "ltr" : "rtl";
   if (loadingText) {
@@ -384,7 +411,13 @@ function ModelStateLine({ status, loadingText, T }: { status: EngineStatus; load
       </div>
     );
   }
-  if (status.phase !== "ready") return null;
+  const state = modelState(status);
+  if (!state) return null;
+  const { dot, text, note } = {
+    ready: { dot: "bg-green-600", text: T.stateReady, note: T.stateReadyNote },
+    asleep: { dot: "bg-muted-foreground/40", text: T.stateAsleep, note: T.stateAsleepNote },
+    waking: { dot: "bg-amber-500 animate-pulse motion-reduce:animate-none", text: T.stateWaking, note: T.stateAsleepNote },
+  }[state];
   return (
     <div dir={dir} className="mt-3 flex flex-none">
       <TooltipProvider delayDuration={0}>
@@ -401,13 +434,13 @@ function ModelStateLine({ status, loadingText, T }: { status: EngineStatus; load
                 setOpen(true);
               }}
             >
-              <span className="h-2 w-2 flex-none rounded-full bg-green-600" aria-hidden="true" />
-              {T.stateReady}
+              <span className={`h-2 w-2 flex-none rounded-full ${dot}`} aria-hidden="true" />
+              {text}
             </button>
           </TooltipTrigger>
           {/* above the phone's assistant drawer (z-60) */}
-          <TooltipContent dir={dir} className="z-[70]" data-testid="chat-model-state-note">
-            {T.stateReadyNote}
+          <TooltipContent dir={dir} align="start" collisionPadding={8} className="z-[70] max-w-[min(18rem,calc(100vw-2rem))]" data-testid="chat-model-state-note">
+            {note}
           </TooltipContent>
         </Tooltip>
       </TooltipProvider>
@@ -450,6 +483,7 @@ export default function ChatPanel({
   framed = true,
   showTitle = true,
   belowTitle,
+  opened,
 }: {
   open?: boolean;
   onClose?: () => void;
@@ -460,6 +494,8 @@ export default function ChatPanel({
   showTitle?: boolean;
   /** column only: the host's own block between the heading and the messages. */
   belowTitle?: ReactNode;
+  /** The phone drawer, which stays mounted while closed: opening it wakes the model. */
+  opened?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const drawer = variant === "drawer";
@@ -476,8 +512,10 @@ export default function ChatPanel({
   // after No the question is hidden, and the next message brings it back
   const [declined, setDeclined] = useState(() => readDownloadConsent() === "no");
   const asksLater = model && free.status.phase === "needsConsent" && declined;
-  const needsAnswer = model && !asksLater && (free.status.phase === "needsDownload" || free.status.phase === "needsConsent");
-  const modelLoading = model && free.status.phase !== "ready" && free.status.phase !== "error" && !needsAnswer && !asksLater;
+  const needsAnswer = model && !asksLater && ["needsDownload", "needsConsent", "crashed", "unsupported"].includes(free.status.phase);
+  // an unloaded model wakes when it is needed, so Send stays on
+  const state = model ? modelState(free.status) : null;
+  const modelLoading = model && !state && free.status.phase !== "error" && !needsAnswer && !asksLater;
   const canSend = text.trim() !== "" && !busy && !(model && !free.engine) && !modelLoading && !needsAnswer;
 
   useEffect(() => {
@@ -485,6 +523,14 @@ export default function ChatPanel({
     if (isDemo) return;
     endRef.current?.scrollIntoView?.({ block: "end" });
   }, [messages]);
+
+  const { touch, setBusy } = free;
+  useEffect(() => setBusy(busy), [busy, setBusy]);
+  useEffect(() => {
+    if (opened) touch();
+    // once per opening: an open drawer that nobody uses lets the model sleep
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [opened]);
 
   const submit = () => {
     if (!canSend) return;
@@ -516,9 +562,9 @@ export default function ChatPanel({
 
   const textDir = language === "he" ? "rtl" : "ltr";
   const phase = free.status.phase;
-  const shortText = model ? engineStatusDisplay(free.status, free.engine?.info?.()?.backend, T).short : null;
+  const shortText = model && !state ? engineStatusDisplay(free.status, free.engine?.info?.()?.backend, T).short : null;
   // column: loading and ready are in the line above the message box (loading is a full card when the host owns the title); errors keep their row
-  const columnStatus = model && (showTitle ? phase === "error" || needsAnswer : phase !== "ready") ? status : null;
+  const columnStatus = model && (showTitle ? phase === "error" || needsAnswer : !state) ? status : null;
 
   const thread = (
     <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto" dir="ltr">
@@ -543,7 +589,11 @@ export default function ChatPanel({
         data-testid="chat-input"
         value={text}
         placeholder={modelLoading ? T.loadingPlaceholder : t("chat.placeholder")}
-        onChange={(e) => setText(e.target.value)}
+        onPointerDown={model ? touch : undefined}
+        onChange={(e) => {
+          if (model) touch();
+          setText(e.target.value);
+        }}
       />
       <Button type="submit" size="sm" className={drawer ? undefined : "h-9"} data-testid="chat-send" disabled={!canSend}>
         {t("chat.send")}
@@ -570,7 +620,7 @@ export default function ChatPanel({
         {diagView}
         {thread}
         {model && <ModelStateLine status={free.status} loadingText={showTitle ? shortText : null} T={T} />}
-        {composer(model && (phase === "ready" || (showTitle && shortText)) ? "mt-1.5 flex flex-none gap-2" : "mt-3 flex flex-none gap-2")}
+        {composer(model && (state || (showTitle && shortText)) ? "mt-1.5 flex flex-none gap-2" : "mt-3 flex flex-none gap-2")}
       </aside>
     );
   }

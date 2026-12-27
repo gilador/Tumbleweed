@@ -83,7 +83,7 @@ describe("AssistantDrawer", () => {
     expect(drawer).toContain('import { loadChatPanel } from "../../chat/loadChatPanel"');
     expect(read("../../../chat/loadChatPanel.tsx")).toContain('import("./ChatPanel")');
     expect(drawer).toContain("<Suspense fallback={null}>");
-    expect(drawer).toContain('<ChatPanel variant="column" framed={false} showTitle={false} />');
+    expect(drawer).toContain('<ChatPanel variant="column" framed={false} showTitle={false} opened={open} />');
     expect(panel).toContain("showTitle = true");
   });
 

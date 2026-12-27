@@ -197,9 +197,9 @@ export function MobileShell() {
     }
   }, [route.screen]);
 
-  // Assignment assistant drawer: mounted closed (hidden) shortly after the app starts, so the model is
-  // already loading, or ready, before the user opens the assistant; the first open also mounts it.
-  // It stays mounted while closed so the conversation and loaded model survive.
+  // Assignment assistant drawer: mounted closed (hidden) shortly after the app starts, so the chat is
+  // there, and the model's file checked, before the user opens the assistant; the first open also mounts it.
+  // It stays mounted while closed so the conversation survives.
   // Opening it does not change the route.
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [assistantMounted, setAssistantMounted] = useState(false);
@@ -221,9 +221,9 @@ export function MobileShell() {
     assistantDrawerRef.current?.pullTo(distance);
   }, []);
   const handleCancelPull = useCallback(() => assistantDrawerRef.current?.cancelPull(), []);
-  // Warm-up: once the browser is idle after start-up, mount the closed drawer so the chat and its
-  // model load in the background. Skipped when the browser asks to save data (the model then loads
-  // on the first open, as before).
+  // Warm-up: once the browser is idle after start-up, mount the closed drawer so the chat
+  // loads and the model's file is ready (not in memory). Skipped when the browser asks to save data (the
+  // file is then looked for on the first open, as before).
   useEffect(() => {
     const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
     if (saveData) return;

@@ -12,6 +12,17 @@ import { noUnderscoreFiles, safeFileName } from "./buildFileNames";
 const PYODIDE_FILES = new Set(["pyodide.mjs", "pyodide.asm.mjs", "pyodide.asm.wasm", "python_stdlib.zip", "pyodide-lock.json"]);
 const PYODIDE_DIR = `assets/pyodide-${pkg.dependencies.pyodide.replace(/[^0-9.]/g, "")}`;
 
+/**
+ * The assistant's model is unloaded when unused, and each load reads the runtimes again: once used, they are kept,
+ * so that it also wakes without a connection. Their addresses change with their version. 5 Pyodide files and 2 builds of
+ * wllama are in use at most; older ones are dropped. The pattern is written into the service worker as it is.
+ */
+const engineRuntimeCache = {
+  urlPattern: /\/assets\/(pyodide-[\d.]+\/[^/?]+|wllama-[^/?]+\.wasm)$/,
+  handler: "CacheFirst" as const,
+  options: { cacheName: "assistant-runtime", expiration: { maxEntries: 8 } },
+};
+
 const MODEL_ROUTE = "/__model/";
 const CONTENT_TYPES: Record<string, string> = { ".gguf": "application/octet-stream", ".bin": "application/octet-stream" };
 
@@ -221,7 +232,7 @@ export default defineConfig(({ command, mode }) => {
           globPatterns: ["**/*.{js,css,html,svg,png,wasm}"],
           // the HiGHS solver wasm (~4 MB) is precached so auto-assign works offline
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
-          // the free-text engine's runtimes (Pyodide, wllama: ~10 MB wasm each) load on demand only
+          // the free-text engine's runtimes (Pyodide, wllama: ~10 MB wasm each) load on demand only (engineRuntimeCache)
           globIgnores: [`${PYODIDE_DIR}/**`, "**/wllama-*.wasm", ...(coi ? [COI_SW_FILE] : [])],
           // Prompt keeps the new worker waiting (skipWaiting stays off until Refresh). clientsClaim
           // is on for every build so that Refresh takes every open tab.
@@ -234,9 +245,9 @@ export default defineConfig(({ command, mode }) => {
                 importScripts: [COI_SW_FILE],
                 // same-origin GETs workbox does not precache (Pyodide, wllama wasm) go through the
                 // worker too, so they carry the headers as well; other origins are left alone
-                runtimeCaching: [{ urlPattern: ({ sameOrigin }) => sameOrigin, handler: "NetworkOnly" as const }],
+                runtimeCaching: [engineRuntimeCache, { urlPattern: ({ sameOrigin }) => sameOrigin, handler: "NetworkOnly" as const }],
               }
-            : {}),
+            : { runtimeCaching: [engineRuntimeCache] }),
         },
       }),
       noUnderscoreFiles(),

@@ -56,6 +56,28 @@ test("the app's service worker is limited to /app/ and does not store the landin
   expect(worker).not.toContain("../");
 });
 
+test("the assistant's runtime files, used once, load again without a connection", async ({ page, context }) => {
+  const files = readdirSync(join(DIST, "app/assets"), { recursive: true, encoding: "utf8" })
+    .filter((name) => /^pyodide-[\d.]+[\\/]./.test(name) || /^wllama-.+\.wasm$/.test(name))
+    .map((name) => `/app/assets/${name.replaceAll("\\", "/")}`);
+  expect(files.length).toBeGreaterThanOrEqual(6);
+  const sizes = () =>
+    page.evaluate(
+      (urls) => Promise.all(urls.map((url) => fetch(url, { cache: "no-store" }).then(async (r) => (await r.blob()).size, () => 0))),
+      files
+    );
+
+  await page.goto("/app/");
+  await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+  const online = await sizes();
+  expect(Math.min(...online)).toBeGreaterThan(0);
+  await expect
+    .poll(() => page.evaluate(async () => (await (await caches.open("assistant-runtime")).keys()).length))
+    .toBe(files.length);
+  await context.setOffline(true);
+  expect(await sizes()).toEqual(online);
+});
+
 test("Go to the app leads from the landing page to the working app", async ({ page }) => {
   await page.goto("/");
   await expect(headline(page)).toHaveText("Stop losing hours to the weekly roster Just say what you need");

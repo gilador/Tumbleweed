@@ -12,8 +12,8 @@ interface ScrollMorePillProps {
   onClick: () => void;
   className?: string;
   "data-testid"?: string;
-  /** `start` sits on the card's inline start (right in Hebrew), clear of an end-corner button. */
-  align?: "center" | "start";
+  /** `border` centres the pill on the parent's bottom border, half of it below; the parent must not clip it. */
+  placement?: "inside" | "border";
 }
 
 const UNIT_KEYS: Record<ScrollMoreUnit, string> = {
@@ -34,7 +34,7 @@ export function ScrollMorePill({
   onClick,
   className = "",
   "data-testid": testId = "scroll-more-pill",
-  align = "center",
+  placement = "inside",
 }: ScrollMorePillProps) {
   const { t } = useTranslation();
   if (!show) return null;
@@ -48,7 +48,7 @@ export function ScrollMorePill({
         onClick();
       }}
       aria-label={`${label}. ${t("scrollMore.action")}`}
-      className={`absolute bottom-1.5 ${align === "start" ? "start-1.5" : "left-1/2 -translate-x-1/2"} z-10 inline-flex items-center gap-1 h-6 px-2.5 rounded-full border border-border bg-background/95 text-[11px] font-medium text-foreground shadow-sm whitespace-nowrap hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${className}`}
+      className={`absolute left-1/2 -translate-x-1/2 ${placement === "border" ? "bottom-0 translate-y-1/2" : "bottom-1.5"} z-10 inline-flex items-center gap-1 h-6 px-2.5 rounded-full border border-border bg-background/95 text-[11px] font-medium text-foreground shadow-sm whitespace-nowrap hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${className}`}
     >
       <span>{label}</span>
       <span aria-hidden="true">↓</span>

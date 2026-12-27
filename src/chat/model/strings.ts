@@ -409,6 +409,7 @@ export const en = {
   modelLoading: "The model is still loading. Try again in a moment.",
   notUnderstood: "I didn't understand that.",
   engineFailed: "Something went wrong reading that. Nothing was changed.",
+  modelFailed: "The model could not be loaded. Nothing was changed",
   emptyRoster: "Add people, posts and shifts first.",
   cannotShowCard: "I can't show that change on this roster. Nothing was changed.",
 
@@ -430,6 +431,12 @@ export const en = {
   },
   consentYes: "Yes, download",
   consentNo: "No, thanks",
+  /** A phone or tablet with too little memory (ADR 0007). */
+  unsupportedTitle: "The assistant isn't available on this device",
+  unsupportedText: "It needs more memory than this device has. You can still build the roster by hand",
+  /** The last page closed while it loaded the model. */
+  crashedTitle: "The assistant is off",
+  crashedText: "The page closed while the assistant was loading, probably because this device is short of memory. You can still build the roster by hand",
   starting: "Starting the model…",
   /** Loading card (phone drawer): title, sub-lines and the message box placeholder. */
   loadingCardPreparing: "Getting the model ready…",
@@ -438,9 +445,12 @@ export const en = {
     totalMb ? `${loadedMb} of ${totalMb} MB · one-time download, kept on this device` : `${loadedMb} MB · one-time download, kept on this device`,
   loadingCardStartingNote: "You can write in a moment",
   loadingPlaceholder: "The model is loading…",
-  /** The line above the message box while the model is loaded, and its explanation. */
+  /** The line above the message box, and its explanation: the model is loaded, unloaded, or loading again. */
   stateReady: "Ready",
   stateReadyNote: "The model is loaded and ready",
+  stateAsleep: "Idle",
+  stateAsleepNote: "The model is unloaded while unused, to free about 2 GB of memory. Your next message wakes it",
+  stateWaking: "Waking up…",
   readyGpu: "Local LLM model, ready to run",
   readyCpu: "Local LLM model, ready to run · CPU (slower)",
   loadingShort: (percent: number | null) => (percent === null ? "Loading model…" : `Downloading model… ${percent}%`),
@@ -813,6 +823,7 @@ export const he: Strings = {
   modelLoading: "המודל עדיין נטען. אפשר לנסות שוב עוד רגע.",
   notUnderstood: "לא הבנתי את זה.",
   engineFailed: "משהו השתבש בקריאת ההודעה. דבר לא השתנה.",
+  modelFailed: "טעינת המודל נכשלה. דבר לא השתנה",
   emptyRoster: "קודם צריך להוסיף אנשי צוות, עמדות ומשמרות.",
   cannotShowCard: "אי אפשר להציג את השינוי הזה בסגל הזה. דבר לא השתנה.",
 
@@ -831,6 +842,10 @@ export const he: Strings = {
   },
   consentYes: "כן, להוריד",
   consentNo: "לא, תודה",
+  unsupportedTitle: "העוזר לא זמין במכשיר הזה",
+  unsupportedText: "הוא צריך יותר זיכרון ממה שיש במכשיר. אפשר לבנות את הסידור ידנית",
+  crashedTitle: "העוזר כבוי",
+  crashedText: "הדף נסגר בזמן שהעוזר נטען, כנראה כי אין מספיק זיכרון במכשיר. אפשר להמשיך לבנות את הסידור ידנית",
   starting: "המודל בטעינה…",
   loadingCardPreparing: "מכין את המודל…",
   loadingCardDownloading: (percent, loadedMb) => (percent === null ? `מוריד את המודל… ${loadedMb} מגה-בייט` : `מוריד את המודל… ${percent}%`),
@@ -840,6 +855,9 @@ export const he: Strings = {
   loadingPlaceholder: "המודל נטען…",
   stateReady: "מוכן",
   stateReadyNote: "המודל טעון ומוכן",
+  stateAsleep: "במצב שינה",
+  stateAsleepNote: "כשלא משתמשים במודל הוא יורד מהזיכרון ומפנה בערך 2 GB. ההודעה הבאה תעיר אותו",
+  stateWaking: "מתעורר…",
   readyGpu: "מודל LLM מקומי מוכן להפעלה",
   readyCpu: "מודל LLM מקומי מוכן להפעלה · מעבד רגיל (איטי יותר)",
   loadingShort: (percent) => (percent === null ? "המודל נטען…" : `מוריד את המודל… ${percent}%`),
@@ -899,10 +917,16 @@ export function engineStatusDisplay(status: EngineStatus, backend: string | unde
     case "starting":
     case "idle":
       return { icon: "loading", tooltip: T.starting, short: T.starting };
+    case "asleep":
+      return { icon: "ready", tooltip: T.stateAsleepNote, short: null };
     case "needsDownload":
       return { icon: "error", tooltip: T.assistantNeedsDownload, short: null };
     case "needsConsent":
       return { icon: "ready", tooltip: T.consentTitle(status.slow), short: null };
+    case "unsupported":
+      return { icon: "error", tooltip: T.unsupportedTitle, short: null };
+    case "crashed":
+      return { icon: "error", tooltip: T.crashedTitle, short: null };
     case "error":
       return { icon: "error", tooltip: T.loadFailed(status.message), short: null };
   }

@@ -45,6 +45,8 @@ const SHELLS: Record<string, (page: Page) => Locator> = {
   "suite-phone-dev-site": (page) => page.getByRole("navigation", { includeHidden: true }),
   "suite-desktop-safari-share": desktopShell,
   "suite-phone-safari-share": (page) => page.getByRole("navigation"),
+  "suite-desktop-safari-assistant": desktopShell,
+  "suite-phone-safari-assistant": (page) => page.getByRole("navigation"),
   "suite-desktop-safari-demo": desktopShell,
   "suite-phone-safari-demo": (page) => page.getByRole("navigation"),
   "suite-desktop-analytics": desktopShell,

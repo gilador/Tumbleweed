@@ -99,6 +99,34 @@ Measured on 199 of the 200 sampled commands (the first sentence after loading is
 
 Not measured: the first download of the model (about 1.1 GB), which depends on the connection.
 
+## The assistant: memory
+
+The model is loaded when someone starts to use the assistant, and unloaded when it is not used (after 2 minutes, or sooner when the app is hidden). Measured on 26 December 2026 in the app itself, with the real model, in Chromium on a cloud Linux machine with 4 processor cores and no graphics chip. The figures are the memory of the whole browser with only the app open.
+
+| Moment | Memory |
+|---|---|
+| App open, model not loaded | 0.41 GB |
+| Model loaded | 2.5 GB |
+| 1 second after it was unloaded, 2 minutes after the last use | 0.35 GB |
+| Loaded again | 2.5 GB |
+| 3 seconds after it was unloaded, in a hidden tab | 0.40 GB |
+
+Loading the model from the device took 4.5 s there, and opening the app or loading the model again made no request for the model file. In a production build, with the server stopped, the app opened again and the model was ready in 4.5 s. These are single runs.
+
+The same on Safari in the iPhone 17 simulator (iOS 27.3, on the MacBook), memory of the page's own process:
+
+| Moment | Memory |
+|---|---|
+| Model not loaded | 0.14 GB |
+| Model loaded | 2.2 to 2.3 GB |
+| App in the background, model ready before | 0.09 to 0.15 GB, within 2 seconds |
+| After 2 minutes unused | 0.10 to 0.16 GB |
+| App in the background during the first command after a load | 2.1 GB until the return |
+
+The last row is a limit of Safari: it does not stop a calculation in the middle, and the first step of that command is a long one. The command itself was answered after the return, in 6 of 6 tries. A simulator uses the Mac's speed and memory, so it does not show whether a real iPhone can hold the model. Graphics memory was not measured.
+
+On a real Redmi Note 7 (4 GB of memory, Chrome 159) the page closed or loaded again both times while the assistant was loading, so the assistant did not work there. Running out of memory is the likely cause, but it was not confirmed (#131). Since then the app does not offer the assistant on such phones (ADR 0007).
+
 ## The scheduler: time to fill a roster
 
 Each roster was loaded into the app with no assignments, and "Find a schedule" was pressed. "Click to filled" is the time from the click until the filled roster is on screen. "Solver" is the scheduling work alone, as the median of four runs after a first run.

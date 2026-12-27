@@ -4,6 +4,10 @@ import { HEBREW_NAME, seedRoster, solvableRoster } from "../seeds";
 
 const TEAM = ["Emma", "Liam", "Olivia", HEBREW_NAME];
 const EMPTY = "click to assign";
+const GROUP_BY = {
+  en: { position: "Group by position", time: "Group by time" },
+  he: { position: "קבץ לפי עמדה", time: "קבץ לפי זמן" },
+};
 
 const postCard = (page: Page, name: string) => page.locator('[data-card-id^="post-"]').filter({ hasText: name });
 const shiftCards = (page: Page) => page.locator('[data-card-id^="shift-"]');
@@ -408,4 +412,26 @@ test.describe("a roster larger than its area", () => {
     }).toPass();
     await expect(more).toBeHidden();
   });
+
+  for (const language of ["en", "he"] as const) {
+    for (const view of ["position", "time"] as const) {
+      test(`the "more" button is centred on the card's bottom border, uncut (${language}, by ${view})`, async ({ page, openApp }) => {
+        const seed = view === "time" ? { posts: names, shifts: 1 } : { posts: ["מטבח", "Bar"], shifts: 16 };
+        await openApp({ seed: seedRoster({ staff, ...seed }), language });
+        await page.getByRole("button", { name: GROUP_BY[language][view] }).click();
+        const more = page.getByTestId("scroll-more-pill").first();
+        await expect(more).toBeInViewport({ ratio: 1 });
+        const card = page.locator(".m-shift-block").filter({ has: more }).first();
+        const [pill, box] = [await more.boundingBox(), await card.boundingBox()];
+        if (!pill || !box) throw new Error("Not on screen");
+        expect(Math.abs(pill.x + pill.width / 2 - (box.x + box.width / 2))).toBeLessThanOrEqual(1);
+        expect(Math.abs(pill.y + pill.height / 2 - (box.y + box.height))).toBeLessThanOrEqual(1.5);
+        const topmost = await more.evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          return [r.top + 2, r.bottom - 2].map((y) => el.contains(document.elementFromPoint(r.left + r.width / 2, y)));
+        });
+        expect(topmost).toEqual([true, true]);
+      });
+    }
+  }
 });

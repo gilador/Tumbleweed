@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { AGREED, fakeModel, heldDownload, sendCommand, turnOnDataSaver } from "../assistant";
+import { AGREED, dieWithoutNotice, fakeModel, held, heldDownload, modelRuns, sendCommand, turnOnDataSaver } from "../assistant";
 import { expect, test } from "../fixtures";
 import { LONG_TEAM, solvableRoster } from "../seeds";
 
@@ -109,6 +109,7 @@ test.describe("the model's state", () => {
     test(`the line above the message box says the model is ready, and a hover explains it (${language})`, async ({ page, openApp }) => {
       await fakeModel(page);
       await openApp({ seed: solvableRoster(), language });
+      await input(page).click();
       await expect(stateLine(page)).toHaveText(ready, { timeout: 30_000 });
       const line = (await stateLine(page).boundingBox())!;
       const box = (await input(page).boundingBox())!;
@@ -143,7 +144,7 @@ test.describe("the model's state", () => {
     await expect(modelStatus(page)).toContainText("The model could not be loaded");
     await input(page).fill("put emma on kitchen in the morning");
     await sendButton(page).click();
-    await expect(panel(page)).toContainText("The model is still loading. Try again in a moment.");
+    await expect(panel(page)).toContainText(/The model is still loading|The model could not be loaded\. Nothing was changed/);
     await expect(card(page)).toHaveCount(0);
   });
 
@@ -172,6 +173,39 @@ test.describe("the model's state", () => {
     await expect(sendButton(page)).toBeDisabled();
     finish();
     await expect(sendButton(page)).toBeEnabled({ timeout: 30_000 });
+  });
+
+  for (const crash of [true, false]) {
+    test(`a page that ${crash ? "crashes while the model loads: the assistant stays off until Retry" : "is reloaded while the model loads: the assistant goes on"}`, async ({ page, openApp, reloadApp }) => {
+      test.slow();
+      let waits = true;
+      await fakeModel(page, { start: () => (waits ? held().step() : Promise.resolve()) });
+      await openApp({ seed: solvableRoster() });
+      await input(page).fill("put");
+      await expect.poll(async () => (await modelRuns(page)).starts).toBe(1);
+      if (crash) await dieWithoutNotice(page);
+      waits = false;
+      await reloadApp();
+      if (crash) {
+        await expect(modelStatus(page)).toContainText("The assistant is off");
+        await input(page).fill("put emma on kitchen in the morning");
+        await expect(sendButton(page)).toBeDisabled();
+        expect((await modelRuns(page)).starts).toBe(0);
+        await page.getByTestId("chat-model-retry").click();
+      }
+      await sendCommand(page, "put emma on kitchen in the morning");
+      await expect(card(page)).toBeVisible();
+      await expect(modelStatus(page)).toHaveCount(0);
+    });
+  }
+
+  test("a download the page crashes in counts as a load", async ({ page, openApp, reloadApp }) => {
+    await fakeModel(page, heldDownload());
+    await openApp({ seed: solvableRoster() });
+    await expect(stateLine(page)).toHaveAttribute("data-phase", "downloading");
+    await dieWithoutNotice(page);
+    await reloadApp();
+    await expect(modelStatus(page)).toContainText("The assistant is off");
   });
 
   test("Retry after a failed download makes the assistant ready", async ({ page, openApp }) => {
