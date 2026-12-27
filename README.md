@@ -4,7 +4,7 @@ A free, source-available shift scheduling app. Its optimizer and its assistant b
 
 **Looking for the app? Open [tumbleweed.gor84.com](https://tumbleweed.gor84.com)**
 
-![A week's roster for a bistro, filled by the optimizer, with the assistant panel on the right](landing/shots/desktop-roster-dark.png)
+![A week's roster for a bistro, filled by the optimizer, with the assistant panel on the right](landing/shots/desktop-roster-light.png)
 
 ## The experiment
 
@@ -15,7 +15,7 @@ Tumbleweed is a working app and also an experiment: how much heavy work can a br
 | [A real optimizer](#experiment-1-a-real-optimizer-in-the-browser) | A week for 104 people on 20 posts, 420 shifts to fill, solved in 1.43 s |
 | [A small language model](#experiment-2-a-small-language-model-in-the-browser) | 1,149 of 1,314 test commands understood exactly (87.4%), median 1.2 s per command with WebGPU |
 
-Everything was measured on one laptop. The full tables, the method and the limits are in [docs/measurements.md](docs/measurements.md).
+Both were measured on one laptop. How the app runs on other devices, and how much processor and memory it takes, is under [Performance](#performance). The full tables, the method and the limits are in [docs/measurements.md](docs/measurements.md).
 
 ## Experiment 1: a real optimizer in the browser
 
@@ -45,7 +45,7 @@ Limits:
 
 - One laptop: a MacBook Pro with an M3 Pro chip, in Chromium 145
 - A development build of the app, and synthetic rosters without qualifications or preferred posts
-- Phones, Safari, Firefox and Windows were not measured, and most will be slower
+- Other devices and browsers were measured on one week only, see [Performance](#performance)
 
 Reproduce it from this repository:
 
@@ -99,6 +99,49 @@ Reproduce it from the public data:
 
 - The model: [gor84/tumbleweed-commands](https://huggingface.co/gor84/tumbleweed-commands)
 - The data: [gor84/tumbleweed-commands-data](https://huggingface.co/datasets/gor84/tumbleweed-commands-data), with the training and test sets, the scoring code and the model's saved outputs. Its page gives the commands that re-score the 87.4% with Python alone
+
+## Performance
+
+### Speed
+
+The same week everywhere, 30 people and 168 shifts, in a production build. "Next replies" are the ones after the first. Each figure is the range over all runs.
+
+| Device | Browser | Week filled | First reply | Next replies |
+|---|---|---|---|---|
+| Mac, M3 Pro | Chrome | 0.25 to 3.18 s | 1.6 to 1.8 s | 0.48 to 0.87 s |
+| Mac, M3 Pro | Safari | 0.36 to 1.78 s | 7.1 s | 1.80 to 2.64 s |
+| Mac, M3 Pro | Firefox | 0.34 to 3.47 s | 8.9 to 9.2 s | 2.43 to 3.54 s |
+| Windows desktop, RTX 2060 | Chrome | 0.39 to 1.86 s | 10.5 to 11.1 s | 0.55 to 9.25 s |
+| Windows desktop, RTX 2060 | Edge | 0.39 to 1.51 s | 10.2 to 10.6 s | 0.53 to 9.36 s |
+| Windows desktop, RTX 2060 | Firefox | 0.50 to 1.92 s | 9.1 s | 1.53 to 2.16 s |
+| Android phone, Redmi Note 7, 4 GB | Chrome | 1.79 to 5.31 s | Not offered | Not offered |
+
+- The longest times for the week are the first run on a device, which also starts the solver
+- With the optimizer and the model both running, the page never paused for more than 55 ms on these computers, except in Firefox on the Mac (up to 251 ms)
+
+### Processor and memory
+
+> **A language model needs a lot of memory, and the app is built around that.** The model takes about 2 GB, and only while you use the assistant:
+>
+> - **Loaded on first use.** Opening the app and filling a roster never load it
+> - **Unloaded after 2 minutes unused.** Sooner when the app is hidden: after 30 seconds on a computer, at once on a phone
+> - **Back to about 0.4 GB** once it is unloaded. The file stays on the device, so nothing is downloaded again
+
+The whole browser with only the app open, on a machine with 4 processor cores and no graphics chip. There the model runs on the processor, which is the app's slow path.
+
+| Moment | Processor cores in use | Memory |
+|---|---|---|
+| App open, model not loaded | 0.3 | 0.4 GB |
+| Filling the week, model not loaded | 1.9 to 2.6, for about a second | 0.4 to 0.6 GB |
+| Model loaded, nobody typing | 0.2 | 2.5 GB |
+| Working out a reply | 1.1 to 1.2, for 6 to 15 s | 2.5 GB |
+| Filling the week during a reply | 2.5 to 2.6, for under a second | 2.5 to 2.6 GB |
+
+- The first reply after a load is the heavy one: 45 to 49 s on this machine
+- With WebGPU the model runs on the graphics chip instead. Processor use and graphics memory were not measured there
+- Phones and tablets that report 4 GB of memory or less are not offered the assistant. On a Redmi Note 7 the page crashed while the model loaded. The roster works there without it
+
+Not measured: a real iPhone, a phone that can hold the model, and an ordinary Windows laptop.
 
 ## Private by design
 
