@@ -1,0 +1,36 @@
+Redmi Note 7 (typed as "Redmi7"), run by hand in Chrome 159 from the published dev site. The page crashed while the model was loading; the owner saw it crash.
+The scheduler was then run alone.
+
+
+Tumbleweed speed check: Redmi7
+2026-12-26T22:08:50.697Z, app 3.10.0, build 47e5fd7
+Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36
+Screen 392x718 at 2.75, 8 cores, WebGPU in the browser: yes
+Model runs on: not measured
+
+Model load: not measured
+Idle: not measured
+Full week, click to filled: not measured
+Reply, send to answer: not measured
+Both together: not measured
+Problem: Loading the assistant (about 1.1 GB the first time): the page was closed or loaded again here. If nobody did that, the browser did, most often because memory ran out
+
+{"device":"Redmi7","date":"2026-12-26T22:08:50.697Z","app":"3.10.0","build":"47e5fd7","userAgent":"Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36","screen":"392x718 at 2.75","cores":8,"memoryGb":4,"webgpuInBrowser":true,"schedulerOnly":false,"modelRunsOn":null,"loads":[],"idle":null,"solves":[],"solveFrames":[],"replies":[],"replyFrames":[],"together":[],"problems":["Loading the assistant (about 1.1 GB the first time): the page was closed or loaded again here. If nobody did that, the browser did, most often because memory ran out"]}
+
+
+Tumbleweed speed check: device not named
+2026-12-26T22:17:16.550Z, app 3.10.0, build 47e5fd7
+Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36
+Screen 392x718 at 2.75, 8 cores, WebGPU in the browser: yes
+Model runs on: not measured
+
+Model load: not measured
+Idle: longest pause 28 ms, 0 pauses over 50 ms, 0% of the time stalled, a frame every 16.6 ms
+Full week, click to filled: 5.31 s, 1.93 s, 1.79 s
+  solve 1: longest pause 107 ms, 5 pauses over 50 ms, 7.1% of the time stalled
+  solve 2: longest pause 82 ms, 2 pauses over 50 ms, 7.8% of the time stalled
+  solve 3: longest pause 164 ms, 1 pauses over 50 ms, 9.2% of the time stalled
+Reply, send to answer: not measured
+Both together: not measured
+
+{"device":"","date":"2026-12-26T22:17:16.550Z","app":"3.10.0","build":"47e5fd7","userAgent":"Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Mobile Safari/537.36","screen":"392x718 at 2.75","cores":8,"memoryGb":4,"webgpuInBrowser":true,"schedulerOnly":true,"modelRunsOn":null,"loads":[],"idle":{"seconds":3,"frames":180,"typicalGapMs":16.6,"longestGapMs":28,"gapsOver50Ms":0,"gapsOver100Ms":0,"stalledPercent":0,"hidden":false},"solves":[{"clickToFilledMs":5309.600000023842,"appFigure":"5.1s"},{"clickToFilledMs":1929.3000000715256,"appFigure":"1.8s"},{"clickToFilledMs":1786.1000000238419,"appFigure":"1.6s"}],"solveFrames":[{"seconds":5.31,"frames":282,"typicalGapMs":16.8,"longestGapMs":107,"gapsOver50Ms":5,"gapsOver100Ms":1,"stalledPercent":7.1,"hidden":false},{"seconds":1.93,"frames":101,"typicalGapMs":16.7,"longestGapMs":82,"gapsOver50Ms":2,"gapsOver100Ms":0,"stalledPercent":7.8,"hidden":false},{"seconds":1.79,"frames":90,"typicalGapMs":16.8,"longestGapMs":164,"gapsOver50Ms":1,"gapsOver100Ms":1,"stalledPercent":9.2,"hidden":false}],"replies":[],"replyFrames":[],"together":[],"problems":[]}

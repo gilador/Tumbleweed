@@ -1,0 +1,50 @@
+Edge 159.0.4402.78, from the published dev site. Not a clean run: Edge signed the temporary profile in by itself and synced the owner's
+extensions, which were present in both runs. The page was hidden for about 59 s during the download.
+The readable part of the two reports. The JSON lines were left out when they were filed.
+
+
+Tumbleweed speed check: MSI MS-7C37 desktop, Windows 11 Pro, AMD Ryzen 7 5700G, NVIDIA GeForce RTX 2060 6 GB, 16 GB memory, on mains
+2026-12-26T19:26:44.289Z, app 3.8.2, build b4936eb
+Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0
+Screen 1061x1043 at 1.75, 16 cores, WebGPU in the browser: yes
+Model runs on: webgpu (nvidia turing)
+
+Model load from download: 277.39 s (19.49 s of it to start), not valid, the page was in the background
+Model load from storage: 10.55 s (10.54 s of it to start), longest pause 547 ms, 5 pauses over 50 ms, 13.8% of the time stalled
+Idle: longest pause 17 ms, 0 pauses over 50 ms, 0% of the time stalled, a frame every 16.7 ms
+Full week, click to filled: 2.09 s, 0.42 s, 0.41 s
+  solve 1: longest pause 45 ms, 0 pauses over 50 ms, 0% of the time stalled
+  solve 2: longest pause 48 ms, 0 pauses over 50 ms, 0% of the time stalled
+  solve 3: longest pause 43 ms, 0 pauses over 50 ms, 0% of the time stalled
+Reply, send to answer: 10.94 s, 8.00 s, 0.80 s, 0.71 s, 0.55 s
+  reply 1: longest pause 382 ms, 1 pauses over 50 ms, 3.5% of the time stalled
+  reply 2: longest pause 19 ms, 0 pauses over 50 ms, 0% of the time stalled
+  reply 3: longest pause 17 ms, 0 pauses over 50 ms, 0% of the time stalled
+  reply 4: longest pause 17 ms, 0 pauses over 50 ms, 0% of the time stalled
+  reply 5: longest pause 17 ms, 0 pauses over 50 ms, 0% of the time stalled
+Both together 1: week 0.42 s, reply 4.51 s, both running for 0.42 s, in that time longest pause 42 ms, 0 pauses over 50 ms, 0% of the time stalled
+Both together 2: week 0.40 s, reply 0.86 s, both running for 0.40 s, in that time longest pause 45 ms, 0 pauses over 50 ms, 0% of the time stalled
+Both together 3: week 0.38 s, reply 6.94 s, both running for 0.38 s, in that time longest pause 46 ms, 0 pauses over 50 ms, 0% of the time stalled
+
+
+Tumbleweed speed check: MSI MS-7C37 desktop, Windows 11 Pro, AMD Ryzen 7 5700G, NVIDIA GeForce RTX 2060 6 GB, 16 GB memory, on mains
+2026-12-26T19:32:47.337Z, app 3.8.2, build b4936eb
+Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0
+Screen 1061x1043 at 1.75, 16 cores, WebGPU in the browser: yes
+Model runs on: webgpu (nvidia turing)
+
+Model load from storage: 10.16 s (10.15 s of it to start), longest pause 437 ms, 4 pauses over 50 ms, 5.8% of the time stalled
+Idle: longest pause 17 ms, 0 pauses over 50 ms, 0% of the time stalled, a frame every 16.7 ms
+Full week, click to filled: 0.50 s, 0.83 s, 0.39 s
+  solve 1: longest pause 48 ms, 0 pauses over 50 ms, 0% of the time stalled
+  solve 2: longest pause 428 ms, 1 pauses over 50 ms, 51.7% of the time stalled
+  solve 3: longest pause 48 ms, 0 pauses over 50 ms, 0% of the time stalled
+Reply, send to answer: 11.47 s, 7.46 s, 0.80 s, 0.73 s, 0.53 s
+  reply 1: longest pause 772 ms, 1 pauses over 50 ms, 6.7% of the time stalled
+  reply 2: longest pause 20 ms, 0 pauses over 50 ms, 0% of the time stalled
+  reply 3: longest pause 17 ms, 0 pauses over 50 ms, 0% of the time stalled
+  reply 4: longest pause 18 ms, 0 pauses over 50 ms, 0% of the time stalled
+  reply 5: longest pause 18 ms, 0 pauses over 50 ms, 0% of the time stalled
+Both together 1: week 0.42 s, reply 0.97 s, both running for 0.42 s, in that time longest pause 41 ms, 0 pauses over 50 ms, 0% of the time stalled
+Both together 2: week 0.39 s, reply 0.87 s, both running for 0.39 s, in that time longest pause 48 ms, 0 pauses over 50 ms, 0% of the time stalled
+Both together 3: week 0.41 s, reply 7.07 s, both running for 0.41 s, in that time longest pause 42 ms, 0 pauses over 50 ms, 0% of the time stalled

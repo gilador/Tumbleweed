@@ -4,7 +4,7 @@ const SUITE = /\/tests\/e2e\/suite\//;
 // Google features exist only on a server started with a client id: these specs have their own (tests/e2e/suite/google.ts).
 const GOOGLE_SPECS = /\/google\.spec\.ts/;
 // The Dev sticker shows only on a server started with VITE_DEV_SITE=1: these specs have their own too.
-const DEV_SITE_SPECS = /\/dev-site(-analytics)?\.spec\.ts/;
+const DEV_SITE_SPECS = /\/dev-site(-analytics|-speed-check)?\.spec\.ts/;
 // The built site (landing page at the root, app under /app/, demo under /demo/) has its own server, which makes the production build first.
 const SITE_SPECS = /\/site(-analytics|-demo)?\.spec\.ts/;
 // The app with a (fake) PostHog key, and a client id for its Drive tests: these specs have their own server too.
@@ -127,12 +127,12 @@ export default defineConfig({
     },
     {
       name: "suite-desktop-dev-site",
-      testMatch: /\/suite\/desktop\/dev-site(-analytics)?\.spec\.ts/,
+      testMatch: /\/suite\/desktop\/dev-site(-analytics|-speed-check)?\.spec\.ts/,
       use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 800 }, baseURL: DEV_SITE_URL, launchOptions: NO_POSTHOG },
     },
     {
       name: "suite-phone-dev-site",
-      testMatch: /\/suite\/phone\/dev-site\.spec\.ts/,
+      testMatch: /\/suite\/phone\/dev-site(-speed-check)?\.spec\.ts/,
       use: { ...devices["Pixel 7"], baseURL: DEV_SITE_URL, launchOptions: NO_POSTHOG },
     },
     {

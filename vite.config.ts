@@ -233,7 +233,7 @@ export default defineConfig(({ command, mode }) => {
           // the HiGHS solver wasm (~4 MB) is precached so auto-assign works offline
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           // the free-text engine's runtimes (Pyodide, wllama: ~10 MB wasm each) load on demand only (engineRuntimeCache)
-          globIgnores: [`${PYODIDE_DIR}/**`, "**/wllama-*.wasm", ...(coi ? [COI_SW_FILE] : [])],
+          globIgnores: [`${PYODIDE_DIR}/**`, "**/wllama-*.wasm", ...(devSite ? ["speed-check.html"] : []), ...(coi ? [COI_SW_FILE] : [])],
           // Prompt keeps the new worker waiting (skipWaiting stays off until Refresh). clientsClaim
           // is on for every build so that Refresh takes every open tab.
           clientsClaim: true,
@@ -262,6 +262,8 @@ export default defineConfig(({ command, mode }) => {
       outDir,
       emptyOutDir: true,
       rollupOptions: {
+        // the speed check (docs/speed-check.md) is a page of the dev site only
+        ...(devSite ? { input: ["index.html", "speed-check.html"] } : {}),
         output: {
           sanitizeFileName: safeFileName,
           assetFileNames: (info: { name?: string; names?: string[] }) => {

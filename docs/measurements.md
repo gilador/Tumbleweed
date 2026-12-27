@@ -2,7 +2,7 @@
 
 The landing page shows a few figures about the assistant and the scheduler. This page is the data behind them: what was measured, on what, and what was not covered.
 
-Everything here was measured on 24 December 2026, on one laptop: a MacBook Pro with an Apple M3 Pro chip and 36 GB of memory, in Chromium 145 with WebGPU. Other machines, phones and other browsers were not measured, and most will be slower.
+Everything here, except [the speed check](#the-speed-check-other-devices), was measured on 24 December 2026, on one laptop: a MacBook Pro with an Apple M3 Pro chip and 36 GB of memory, in Chromium 145 with WebGPU. Phones and other browsers were not measured, and most will be slower.
 
 ## The assistant: commands understood exactly
 
@@ -167,10 +167,103 @@ Conditions: synthetic rosters without qualifications or preferred posts, a devel
 
 The landing page's headline figure, a week for 40 people on 15 posts, is a separate and simpler timing. It was taken by hand on the demo roster the page's pictures show: about 2 s from the click to the filled roster the first time, and about half a second on later runs. The 477 ms on the page is the time the app itself reported for one such later run. It is a single timing, not a repeated measurement like the tables above.
 
+## The speed check: other devices
+
+The [speed check](speed-check.md) is a page that runs the app, built as for production, and times the model, a full week and both together on whatever device opens it. It uses the week with 30 people, 8 posts and 168 shifts.
+
+| Device | Browser | Model load, first download | Model load, stored | Full week alone | First reply | Next replies | Full week during a reply | Longest pause, both running |
+|---|---|---|---|---|---|---|---|---|
+| Cloud machine, no graphics chip | Chromium, Linux | 11.8 s | 2.3 to 2.4 s | 0.51 to 0.95 s | 39 to 42 s | 6.2 to 11.6 s | 0.52 to 0.60 s | 60 ms |
+| Windows desktop, NVIDIA RTX 2060 | Chrome, app served from the same computer | 224 s | 2.4 s | 0.47 to 0.76 s | 2.5 to 2.7 s | 0.53 to 0.90 s | 0.46 to 0.53 s | 55 ms |
+| Windows desktop, NVIDIA RTX 2060 | Chrome, published page | 277 s | 9.9 to 10.4 s | 0.39 to 1.86 s | 10.5 to 11.1 s | 0.55 to 9.25 s | 0.38 to 0.42 s | 54 ms |
+| Windows desktop, NVIDIA RTX 2060 | Edge, published page | 221 s | 2.7 to 9.2 s | 0.39 to 1.51 s | 10.2 to 10.6 s | 0.53 to 9.36 s | 0.39 to 0.41 s | 46 ms |
+| Windows desktop, NVIDIA RTX 2060 | Firefox, published page | 225 s | 3.4 to 3.5 s | 0.50 to 1.92 s | 9.1 s | 1.53 to 2.16 s | 0.46 to 0.53 s | 48 ms |
+| iPhone simulator on the Mac | Safari | it works, no times (see below) | | | | | | |
+| Android phone, Redmi Note 7, 4 GB | Chrome | page crashed while loading | not possible | 1.79 to 5.31 s | not possible | not possible | not possible | not possible |
+| Mac (M3 Pro) | Chrome | 34 s | 1.1 to 1.2 s | 0.25 to 3.18 s | 1.6 to 1.8 s | 0.48 to 0.87 s | 0.26 to 0.28 s | 27 ms |
+| Mac (M3 Pro) | Safari | 25 s | 1.5 to 1.6 s | 0.36 to 1.78 s | 7.1 s | 1.80 to 2.64 s | 0.37 to 0.40 s | 33 ms |
+| Mac (M3 Pro) | Firefox | 23 s | 1.5 s | 0.34 to 3.47 s | 8.9 to 9.2 s | 2.43 to 3.54 s | 0.44 to 0.65 s | 251 ms |
+
+Times are the range over all runs on that device. No real iPhone and no Windows laptop were available, so their speed is not measured. The simulator runs on the Mac's own chip: it can only show whether the page works, so its times are left out.
+
+### The cloud machine, 26 December 2026
+
+4 virtual cores of an Intel Xeon at 2.1 GHz and 16 GB of memory, in headless Chromium 159. It has no graphics chip, so the model ran on one processor thread. This is the app's slow path, on a server and not on an ordinary computer. It says nothing about a phone or a laptop. Two runs in a row:
+
+| | Run 1 | Run 2 |
+|---|---|---|
+| Model load, first download (a data center's connection) | 11.75 s | already stored |
+| Model load, from the device's storage | 2.32 s | 2.44 s |
+| Full week, click to filled: first, second, third | 0.95, 0.51, 0.51 s | 0.59, 0.55, 0.51 s |
+| First reply after loading | 42.0 s | 39.3 s |
+| The next four replies | 11.6, 10.1, 8.9, 6.2 s | 11.3, 10.1, 8.5, 6.2 s |
+| Full week while a reply is being worked out | 0.59, 0.52, 0.60 s | 0.55, 0.54, 0.55 s |
+| Reply while the week is being filled | 12.5, 10.0, 11.2 s | 12.2, 9.7, 11.9 s |
+| Longest pause of the page, idle | 17 ms | 18 ms |
+| Longest pause while the week is filled | 54 ms | 62 ms |
+| Longest pause during a reply | 63 ms | 33 ms |
+| Longest pause while both run | 56 ms | 60 ms |
+
+- On this machine the model and the scheduler can run together: the week takes about as long as alone, and the page never stopped for more than 62 ms outside loading (104 ms while the model loaded)
+- The two overlapped for only half a second each time, because the week is filled that fast
+- The replies alone and the replies during a solve are to different sentences, so their times are not a comparison
+- The first reply is slow because the model reads its whole instruction then, and keeps it for the next ones
+
+### The Windows desktop, 26 December 2026
+
+AMD Ryzen 7 5700G, NVIDIA GeForce RTX 2060 with 6 GB, 16 GB of memory, Windows 11. In every browser the model ran on the graphics chip with WebGPU, in a visible window and a new profile.
+
+**First sitting: Chrome 159, the app served from the same computer.** Two runs, with other programs open but the computer nearly idle when checked before and after.
+
+- With the model and the scheduler both running, the page never stopped for more than 55 ms
+- The page does stop while the model loads: 462 and 466 ms with the file already stored, 1.5 s on the first download
+- During the first reply it stopped once, for 352 and 242 ms. In the next four replies the longest pause was 18 ms
+- The first download is mostly the internet connection: 5.3 s of the 224 s were the start itself
+
+**Second sitting: Chrome 159, Edge 159 and Firefox 162, from the published dev site.** Two runs each, one browser after the other.
+
+- With the model and the scheduler both running, the page never stopped for more than 54 ms in any of the three
+- Chrome was much slower to get going than in the first sitting: about 10 s to load the stored model instead of 2.4 s, and 8 to 11 s for each of the first two replies instead of 0.9 to 2.7 s. The second run in the same profile was as slow. The app's code was the same, and the cause is not known
+- After those two replies Chrome answered in 0.55 to 1.22 s, close to the first sitting
+- Edge behaved like Chrome. The figures in the table are from a clean run later that night, on the dev site's next build (47e5fd7, app 3.10.0). It loaded the stored model in 9.2 s the first time and 2.7 s the second, and in 4 of its 6 replies during a solve it needed 4.6 to 7.2 s. The run before it was not clean, because Edge signed the new profile in by itself and brought in the owner's extensions. Its figures were similar and are kept in the reports
+- Firefox loaded the stored model in about 3.4 s and had one slow reply, the first, at 9.1 s. Its later replies took 1.5 to 2.2 s, about twice as long as Chrome's. Firefox itself warns that WebGPU is slower there because of a bug of its own
+- The first full week after the download took 1.5 to 1.9 s. In the second run it took 0.45 to 0.62 s
+
+### The iPhone simulator, 26 December 2026
+
+iPhone 17 with iOS 27.3, Safari, on the Mac, from the dev site (build 47e5fd7, app 3.10.0, which also has the change that loads the model on first use). It ran on the Mac's own chip while other work was running, so its times are left out.
+
+- Both full runs and the run of the scheduler alone reached Done, with no problems listed and no crash
+- The model ran on the processor, as the app does on every phone
+- Safari's page used up to 3.2 GB of memory. A simulator has the Mac's memory, so this does not show whether a real iPhone can hold the model
+- Copying the result worked, and nothing on the page was out of reach
+
+### The Android phone, 27 December 2026
+
+Redmi Note 7, Chrome 159, which reports 4 GB of memory. Run by hand on the dev site (build 47e5fd7, app 3.10.0).
+
+- The page crashed while the model was loading, before anything of the assistant was timed. The likely cause is that memory ran out, but that is not proven
+- Since then the app no longer offers the assistant on a phone that reports 4 GB of memory or less
+- The scheduler alone works: a full week took 5.31 s the first time, then 1.93 and 1.79 s
+- The page paused for up to 107, 82 and 164 ms during the three weeks, which can be felt
+
+### The Mac, 27 December 2026
+
+MacBook Pro with an M3 Pro and 36 GB of memory, macOS 27.0.1, on mains. Chrome 159, Firefox 162 and Safari 27, from the dev site (build 582378b, app 3.10.0, which loads the model on first use). In every browser the model ran on the graphics chip with WebGPU. Two runs each, and the page was never hidden. A storage scan of macOS kept part of one processor core busy during some of the runs.
+
+- Chrome's assistant is the fastest. After the first reply it answered in 0.48 to 0.87 s, Safari in 1.80 to 2.64 s and Firefox in 2.43 to 3.54 s
+- The first reply took 1.6 to 1.8 s in Chrome, 7.1 s in Safari and 8.9 to 9.2 s in Firefox
+- A full week takes about as long in all three: 0.25 to 0.57 s, except the first one after the download, which took 1.8 to 3.5 s
+- With both running, Chrome and Safari never paused for more than 33 ms. **Firefox did:** 162 to 251 ms in each of the six tries, for most of the half second that both ran
+- Firefox also stopped once for 1.0 s during its first reply
+- Safari was first run in a small window (800x600). Those times were close to the ones in the table and are kept in the reports. One full week there took 1.17 s
+
+The reports are in [speed-check-results](speed-check-results/).
+
 ## What this does not cover
 
-- Phones, Safari, Firefox, Windows, and any machine other than the one laptop
-- A production build of the app (a development build was used) and a real first download of the model
+- A phone that can hold the model, a real iPhone and an ordinary Windows laptop. Windows was measured on one desktop with a graphics card. The [speed check](speed-check.md) is there to measure them
+- A production build, in the sections above the speed check (a development build was used there)
 - For the scheduler: rosters with qualifications or preferences, and rosters that cannot be filled
 - The 100 commands typed into the running app are a small sample: the true share is likely between 76% and 90%
 
@@ -182,5 +275,6 @@ The tests that produced these figures are in this repository:
 - `tests/e2e/free-text-engine.spec.ts`: the model in the browser, and its response times
 - `tests/e2e/free-text-e2e.spec.ts`: commands typed into the running app
 - `tests/e2e/solver-timing.spec.ts`: the scheduler's times
+- `src/speedCheck/`: the speed check
 
 The test commands and their rosters are not in this repository. They are public, with the 9,227 training commands, the scoring code and the model's saved outputs, at https://huggingface.co/datasets/gor84/tumbleweed-commands-data, and that page gives the commands that re-score the 87.4% with Python alone. The scheduler timing needs no outside data and can be run with `SOLVER_TIMING=1 npx playwright test solver-timing --project=chromium --workers=1`.
