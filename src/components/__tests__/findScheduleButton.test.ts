@@ -182,7 +182,7 @@ describe("AvailabilityTableView corner overlay", () => {
     expect(TABLE).toContain('<div className="flex flex-col flex-1 min-w-0 min-h-0 relative">');
     expect(TABLE).not.toContain("paddingBottom");
     expect(TABLE).toContain(
-      'className="schedule-scroll flex flex-row gap-3 pb-1 overflow-x-auto overflow-y-hidden flex-1 min-h-0'
+      'className="schedule-scroll flex flex-row gap-3 pb-4 -mb-3 overflow-x-auto overflow-y-hidden flex-1 min-h-0'
     );
   });
 

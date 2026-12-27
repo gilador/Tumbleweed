@@ -37,6 +37,8 @@ export interface Recorded {
 export const recorded = (name: string): Recorded => require(`./${name}.json`) as Recorded;
 
 export interface FakeEngine extends FreeTextEngine {
+  /** Times load() was asked for. */
+  loads(): number;
   calls: { parse: { fixture: Fixture; text: string }[]; plan: { fixture: Fixture; forms: FormsDoc; answers: PlannerAnswer[] }[] };
   setStatus(status: EngineStatus): void;
 }
@@ -50,6 +52,7 @@ export function fakeEngine(script: {
   plan: (forms: FormsDoc, answers: PlannerAnswer[], fixture: Fixture) => PlannerResponse | Error;
 }): FakeEngine {
   let status: EngineStatus = { phase: "ready" };
+  let loads = 0;
   const listeners = new Set<(s: EngineStatus) => void>();
   const calls: FakeEngine["calls"] = { parse: [], plan: [] };
   const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x));
@@ -64,7 +67,15 @@ export function fakeEngine(script: {
       listeners.add(l);
       return () => listeners.delete(l);
     },
-    load: async () => undefined,
+    prepare: async () => undefined,
+    async load() {
+      loads++;
+      if (status.phase === "asleep") this.setStatus({ phase: "ready" });
+    },
+    loads: () => loads,
+    async release() {
+      this.setStatus({ phase: "asleep" });
+    },
     async parse(fixture, text): Promise<ParseResult> {
       calls.parse.push({ fixture: clone(fixture), text });
       const out = script.parse(text, fixture);

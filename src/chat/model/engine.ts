@@ -13,7 +13,9 @@
  * app's own bundled runtime files (engineAssetUrls.ts).
  */
 import { Wllama, type WllamaLogger } from "@wllama/wllama";
-import type { EngineConfig, EngineInfo, EngineStatus, FreeTextEngine, ParseResult } from "./engineTypes";
+import { EngineReleasedError, type EngineConfig, type EngineInfo, type EngineStatus, type FreeTextEngine, type ParseResult } from "./engineTypes";
+import { hasLittleMemory, isPhone, stopsWorkersLate } from "./device";
+import { crashedWhileLoading, watchForCrash } from "./crashGuard";
 import type { Fixture, FormsDoc, PlannerAnswer, PlannerResponse } from "./contractTypes";
 import { renderInput } from "./renderInput";
 import { pyodideUrls, wllamaCompatWasmUrl, wllamaWasmUrl } from "./engineAssetUrls";
@@ -121,6 +123,7 @@ function startPlanner(): PlannerClient {
     terminate() {
       worker.terminate();
       const err = new Error("engine disposed");
+      settle.reject(err);
       for (const p of pending.values()) p.reject(err);
       pending.clear();
     },
@@ -143,11 +146,6 @@ async function webGpuAdapter(): Promise<string | null> {
   }
 }
 
-function isPhone(): boolean {
-  const nav = navigator as unknown as { userAgentData?: { mobile?: boolean }; userAgent?: string };
-  return nav.userAgentData?.mobile ?? /Android|iPhone|iPad|iPod/i.test(nav.userAgent ?? "");
-}
-
 /**
  * The adapter the model will use, or null for the processor. Phones default to the plain-processor path: on a
  * Pixel's PowerVR GPU a read never finished and the whole phone stuttered, while one CPU core answered in 12 s.
@@ -164,15 +162,20 @@ function isFormsDoc(x: unknown): x is FormsDoc {
 }
 
 export function createFreeTextEngine(config: EngineConfig): FreeTextEngine {
-  let status: EngineStatus = { phase: "idle" };
+  let status: EngineStatus = { phase: hasLittleMemory() ? "unsupported" : crashedWhileLoading() ? "crashed" : "idle" };
+  const markLoading = watchForCrash();
   const listeners = new Set<(s: EngineStatus) => void>();
   let loading: Promise<void> | null = null;
   let wllama: Wllama | null = null;
   let planner: PlannerClient | null = null;
   let info: EngineInfo | null = null;
-  let generation = 0; // bumped by dispose(), so a load that finishes after it is dropped
+  let generation = 0; // bumped by release() and dispose(), so a load that finishes after it is dropped
+  let startWanted = false; // false while prepare() only gets the file
+  // one model at a time goes into memory, also when a released load cannot be stopped until it ends
+  let lastStart: Promise<unknown> = Promise.resolve();
   // one model call at a time (llama-server ran with one slot)
   let queue: Promise<unknown> = Promise.resolve();
+  let stopReading = new AbortController();
   let consented = false; // agreed on this page, in case the browser cannot store it
   const nativeLog: string[] = [];
   // llama.cpp's "<device> model buffer size" lines of the current load
@@ -183,6 +186,7 @@ export function createFreeTextEngine(config: EngineConfig): FreeTextEngine {
 
   const setStatus = (s: EngineStatus) => {
     status = s;
+    markLoading(s.phase === "downloading" || s.phase === "starting");
     for (const l of [...listeners]) {
       try {
         l(s);
@@ -193,13 +197,36 @@ export function createFreeTextEngine(config: EngineConfig): FreeTextEngine {
   };
 
   const requireReady = () => {
+    if (status.phase === "asleep" || status.phase === "starting") throw new EngineReleasedError();
     if (status.phase !== "ready" || !wllama || !planner) {
       throw new Error(`free-text engine is not ready (${status.phase})`);
     }
     return { model: wllama, plan: planner };
   };
 
+  /** Stops the model and the planner. Terminating their workers gives the memory back. */
+  async function unload(next: EngineStatus): Promise<void> {
+    generation++;
+    loading = null;
+    info = null;
+    planner?.terminate();
+    planner = null;
+    const w = wllama;
+    wllama = null;
+    const exit = () => w?.exit().catch(() => undefined);
+    stopReading.abort();
+    stopReading = new AbortController();
+    // where a worker stops late, the model leaves the memory only then: end its work first, so that the next load knows
+    const exited = stopsWorkersLate() ? Promise.all([lastStart, queue]).then(exit) : exit();
+    lastStart = Promise.all([lastStart, exited]);
+    setStatus(next);
+    await exited;
+  }
+
   async function doLoad(gen: number, ignoreSaveData = false): Promise<void> {
+    let cached = false; // the file is on the device: no download to show
+    if (status.phase === "asleep") setStatus({ phase: "starting", waking: true });
+    else if (status.phase === "error" || status.phase === "crashed") setStatus({ phase: "idle" });
     const stale = () => gen !== generation;
     const address = modelAddress(config.modelUrl, self.location.href);
     const w = new Wllama(
@@ -209,13 +236,12 @@ export function createFreeTextEngine(config: EngineConfig): FreeTextEngine {
     // the library's own default is a CDN copy, with no integrity check
     w.setCompat({ wasm: wllamaCompatWasmUrl() });
     wllama = w;
-    let plannerClient: PlannerClient | null = null;
     const got = await loadCachedOrDownload(
       w.modelManager,
       address,
       effectiveSaveData(readSaveData(), ignoreSaveData),
       (loaded, total, updating) => {
-        if (stale()) return;
+        if (stale() || cached) return;
         setStatus({
           phase: "downloading",
           loadedBytes: loaded,
@@ -223,12 +249,9 @@ export function createFreeTextEngine(config: EngineConfig): FreeTextEngine {
           ...(updating ? { updating: true } : {}),
         });
       },
-      (updating) => {
-        // planner first: it is small, and it starts while the model downloads
-        plannerClient = startPlanner();
-        plannerClient.ready.catch(() => undefined); // awaited below; no unhandled rejection meanwhile
-        planner = plannerClient;
-        if (stale()) return;
+      (updating, onDevice) => {
+        cached = onDevice;
+        if (stale() || cached) return;
         setStatus({
           phase: "downloading",
           loadedBytes: 0,
@@ -259,34 +282,51 @@ export function createFreeTextEngine(config: EngineConfig): FreeTextEngine {
       return;
     }
     const model = got.model;
-    if (!plannerClient) throw new Error("planner did not start");
-    if (stale()) return;
-    setStatus({ phase: "starting" });
-    const gpu = await gpuToUse();
-    let lastError: unknown = null;
-    let nCtx = 0;
-    for (const n of MODEL_SETTINGS.contextSizes) {
-      try {
-        modelBuffers = [];
-        await w.loadModel(model, {
-          n_ctx: n,
-          n_parallel: 1,
-          kv_unified: false,
-          seed: MODEL_SETTINGS.seed,
-          // llama-server --reasoning off: enable_reasoning = 0 and enable_thinking = false for the template
-          reasoning: false,
-          // processor path: a phone-safe thread count (multi-threaded only on a cross-origin-isolated page)
-          ...(gpu !== null ? {} : { n_gpu_layers: 0, n_threads: cpuThreads(navigator.hardwareConcurrency) }),
-        });
-        nCtx = n;
-        break;
-      } catch (e) {
-        lastError = e;
-        console.warn(`[free-text model] could not load with context ${n}: ${errorText(e)}`);
-        await w.exit().catch(() => undefined);
-      }
+    if (!startWanted) {
+      wllama = null;
+      loading = null;
+      setStatus({ phase: "asleep" });
+      return;
     }
-    if (!nCtx) throw lastError ?? new Error("model did not load");
+    const plannerClient = startPlanner();
+    plannerClient.ready.catch(() => undefined); // awaited below; no unhandled rejection meanwhile
+    planner = plannerClient;
+    setStatus({ phase: "starting", ...(cached ? { waking: true } : {}) });
+    const gpu = await gpuToUse();
+    let nCtx = 0;
+    const start = async () => {
+      let lastError: unknown = null;
+      for (const n of MODEL_SETTINGS.contextSizes) {
+        if (stale()) return;
+        try {
+          modelBuffers = [];
+          await w.loadModel(model, {
+            n_ctx: n,
+            n_parallel: 1,
+            kv_unified: false,
+            seed: MODEL_SETTINGS.seed,
+            // llama-server --reasoning off: enable_reasoning = 0 and enable_thinking = false for the template
+            reasoning: false,
+            // processor path: a phone-safe thread count (multi-threaded only on a cross-origin-isolated page)
+            ...(gpu !== null ? {} : { n_gpu_layers: 0, n_threads: cpuThreads(navigator.hardwareConcurrency) }),
+          });
+          nCtx = n;
+          break;
+        } catch (e) {
+          if (stale()) return;
+          lastError = e;
+          console.warn(`[free-text model] could not load with context ${n}: ${errorText(e)}`);
+          await w.exit().catch(() => undefined);
+        }
+      }
+      if (!nCtx) throw lastError ?? new Error("model did not load");
+      // released before the library had a worker to stop: this one is nobody's
+      if (stale()) await w.exit().catch(() => undefined);
+    };
+    const started = lastStart.then(start);
+    lastStart = started.catch(() => undefined);
+    await started;
+    if (stale()) return;
     await plannerClient.ready;
     if (stale()) return;
     // llama.cpp names the device of every weight buffer ("CPU model buffer size", "WebGPU ..."): an
@@ -323,31 +363,43 @@ export function createFreeTextEngine(config: EngineConfig): FreeTextEngine {
     }
   }
 
+  function run(ignoreSaveData: boolean): Promise<void> {
+    const gen = generation;
+    const load = doLoad(gen, ignoreSaveData).catch(async (e) => {
+      if (gen !== generation) return;
+      const message = errorText(e);
+      planner?.terminate();
+      planner = null;
+      await wllama?.exit().catch(() => undefined);
+      wllama = null;
+      loading = null; // a later load() tries again
+      setStatus({ phase: "error", message });
+    });
+    // released already, by a listener of its first status: a finished load must not stand for the next one
+    if (gen === generation) loading = load;
+    return load;
+  }
+
   const engine: FreeTextEngine = {
     status: () => status,
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
+    prepare() {
+      if (loading) return loading;
+      if (status.phase === "ready" || status.phase === "asleep" || status.phase === "crashed" || status.phase === "unsupported") return Promise.resolve();
+      startWanted = false;
+      return run(false);
+    },
     load(options?: { ignoreSaveData?: boolean; consent?: boolean }) {
-      if (status.phase === "ready") return Promise.resolve();
+      if (status.phase === "ready" || status.phase === "unsupported") return Promise.resolve();
       if (options?.consent) {
         consented = true;
         rememberDownloadConsent("yes");
       }
-      if (loading) return loading;
-      const gen = generation;
-      loading = doLoad(gen, options?.ignoreSaveData === true).catch(async (e) => {
-        if (gen !== generation) return;
-        const message = errorText(e);
-        planner?.terminate();
-        planner = null;
-        await wllama?.exit().catch(() => undefined);
-        wllama = null;
-        loading = null; // a later load() tries again
-        setStatus({ phase: "error", message });
-      });
-      return loading;
+      startWanted = true;
+      return loading ?? run(options?.ignoreSaveData === true);
     },
     parse(fixture, command) {
       let ready: ReturnType<typeof requireReady>;
@@ -358,7 +410,10 @@ export function createFreeTextEngine(config: EngineConfig): FreeTextEngine {
       } catch (e) {
         return Promise.reject(e);
       }
-      const run = async (): Promise<ParseResult> => {
+      const gen = generation;
+      const abortSignal = stopReading.signal;
+      const call = async (): Promise<ParseResult> => {
+        if (gen !== generation) throw new EngineReleasedError();
         const t0 = performance.now();
         const res = await ready.model.createChatCompletion({
           messages,
@@ -370,6 +425,9 @@ export function createFreeTextEngine(config: EngineConfig): FreeTextEngine {
             json_schema: { name: "forms", schema: FORMS_SCHEMA, strict: true },
           },
           cache_prompt: true,
+          abortSignal,
+        }).catch((e: unknown) => {
+          throw gen !== generation ? new EngineReleasedError() : e;
         });
         const ms = performance.now() - t0;
         const choice = res.choices[0];
@@ -391,26 +449,22 @@ export function createFreeTextEngine(config: EngineConfig): FreeTextEngine {
           outputTokens: res.usage?.completion_tokens,
         };
       };
-      const p = queue.then(run, run);
+      const p = queue.then(call, call);
       queue = p.catch(() => undefined);
       return p;
     },
     async plan(fixture: Fixture, forms: FormsDoc, answers?: PlannerAnswer[]): Promise<PlannerResponse> {
       const { plan } = requireReady();
-      const text = await plan.plan(JSON.stringify(fixture), JSON.stringify(forms), answersJson(answers));
+      const gen = generation;
+      const text = await plan.plan(JSON.stringify(fixture), JSON.stringify(forms), answersJson(answers)).catch((e: unknown) => {
+        throw gen !== generation ? new EngineReleasedError() : e;
+      });
       return JSON.parse(text) as PlannerResponse;
     },
-    async dispose() {
-      generation++;
-      loading = null;
-      info = null;
-      planner?.terminate();
-      planner = null;
-      const w = wllama;
-      wllama = null;
-      await w?.exit().catch(() => undefined);
-      setStatus({ phase: "idle" });
+    async release() {
+      if (status.phase === "ready" || status.phase === "starting") await unload({ phase: "asleep" });
     },
+    dispose: () => unload(status.phase === "unsupported" ? status : { phase: "idle" }),
     info: () => info,
   };
   // not part of the interface: the last native llama.cpp log lines, for the dev console

@@ -11,14 +11,20 @@ export type EngineStatus =
   | { phase: "idle" }
   /** The model file is being fetched. `totalBytes` is null when the server did not say. `updating` is an older cached file, not a first download. */
   | { phase: "downloading"; loadedBytes: number; totalBytes: number | null; updating?: boolean }
-  /** Downloaded; the model and the planner are starting. */
-  | { phase: "starting" }
+  /** Downloaded; the model and the planner are starting. `waking`: the file was on the device already, so this is short. */
+  | { phase: "starting"; waking?: boolean }
   | { phase: "ready" }
+  /** The file is on the device, and nothing is loaded: the memory is free. load() wakes it. */
+  | { phase: "asleep" }
   | { phase: "error"; message: string }
   /** An update was not downloaded (data saver). The old file stays cached and is not loaded. */
   | { phase: "needsDownload" }
   /** No model file on this device and nobody agreed to download one yet. `slow`: why the model would run on the processor, or null when it uses the GPU. */
-  | { phase: "needsConsent"; slow: SlowReason | null };
+  | { phase: "needsConsent"; slow: SlowReason | null }
+  /** A phone or tablet with too little memory for the model: it is never downloaded or loaded there, and this phase does not change. */
+  | { phase: "unsupported" }
+  /** The last page closed while it loaded the model (crashGuard.ts). Nothing is loaded until the person asks for it with load(). */
+  | { phase: "crashed" };
 
 export interface ParseResult {
   /** The model's output text, exactly as generated. */
@@ -35,10 +41,23 @@ export interface ParseResult {
   outputTokens?: number;
 }
 
+/** The model was unloaded while the call ran, or before it. Reading writes nothing, so the call can be made again. */
+export class EngineReleasedError extends Error {
+  constructor() {
+    super("the model was unloaded to free memory");
+    this.name = "EngineReleasedError";
+  }
+}
+
 export interface FreeTextEngine {
   status(): EngineStatus;
   /** Calls `listener` on every status change; returns the unsubscribe function. */
   subscribe(listener: (status: EngineStatus) => void): () => void;
+  /**
+   * Gets the file as load() does (the same consent, update and data saver rules) and stops at "asleep":
+   * nothing is loaded into memory. A load() meanwhile makes the same run go on to "ready".
+   */
+  prepare(): Promise<void>;
   /**
    * Downloads (once; the browser keeps the file) and starts the model and the planner. Safe to call twice.
    * `ignoreSaveData` is Download anyway: this load only. Retry leaves it unset, so data saver still skips.
@@ -49,6 +68,8 @@ export interface FreeTextEngine {
   parse(fixture: Fixture, command: string): Promise<ParseResult>;
   /** The reference planner: deterministic, no model call. Rejects when not ready. */
   plan(fixture: Fixture, forms: FormsDoc, answers?: PlannerAnswer[]): Promise<PlannerResponse>;
+  /** Frees the memory of a ready or starting model. The file and this engine stay; load() wakes it. */
+  release(): Promise<void>;
   dispose(): Promise<void>;
   /** How the model runs, once ready (null before). Optional: fakes may leave it out. */
   info?(): EngineInfo | null;

@@ -111,7 +111,7 @@ export async function loadCachedOrDownload<T>(
   address: string,
   saveData: boolean,
   progress?: (loaded: number, total: number, updating: boolean) => void,
-  onDownload?: (updating: boolean) => void,
+  onDownload?: (updating: boolean, cached: boolean) => void,
   warn: Warn = defaultWarn,
   releaseUrl?: string,
   consented = false,
@@ -126,7 +126,7 @@ export async function loadCachedOrDownload<T>(
   const plan = planModelLoad(address, urls, saveData, releaseUrl, consented);
   // Not called on a skipped update (the old file is kept and is not loaded) or before consent.
   if (plan.kind !== "download") return plan;
-  onDownload?.(plan.updating);
+  onDownload?.(plan.updating, urls.includes(address));
   const model = await manager.getModelOrDownload(
     { url: address },
     { progressCallback: ({ loaded, total }) => progress?.(loaded, total, plan.updating) },

@@ -122,7 +122,7 @@ export function ShiftCard({
         })}
       </div>
       <ScrollMorePill
-        align="start"
+        placement="border"
         show={more.canScrollDown}
         count={more.hiddenBelow}
         unit="positions"

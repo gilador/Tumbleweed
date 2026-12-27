@@ -60,7 +60,7 @@ describe("ChatPanel source", () => {
     expect(row).not.toMatch(/\b(ml|mr|pl|pr|left|right)-/);
   });
   it("the state line sits just above the message box; errors and loading-without-title keep the full view", () => {
-    expect(source).toContain('(showTitle ? phase === "error" || needsAnswer : phase !== "ready")');
+    expect(source).toContain('(showTitle ? phase === "error" || needsAnswer : !state)');
     expect(columnBlock).toContain("{columnStatus}");
     expect(columnBlock).not.toContain("{status}");
     expect(source).toContain('data-testid="chat-model-retry"');

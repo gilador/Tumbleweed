@@ -17,7 +17,7 @@ import { loadChatPanel } from "../../chat/loadChatPanel";
 import { AssistantGrip } from "./AssistantPeek";
 import { pullCloses, useVerticalDrag } from "./useVerticalDrag";
 
-// Same lazy chunk as the desktop panel: the chat (and its model) load only when the drawer is first opened.
+// Same lazy chunk as the desktop panel. The model is loaded into memory only when the drawer is opened.
 const ChatPanel = lazy(loadChatPanel);
 
 interface AssistantDrawerProps {
@@ -41,7 +41,7 @@ const SETTLE_MS = 200;
 /**
  * The assignment assistant on the phone: a bottom sheet over the current screen (and the tab bar).
  * The shell mounts it on the first open and keeps it mounted while closed (hidden), so the
- * conversation and the loaded model survive closing.
+ * conversation survives closing.
  *
  * It follows the finger, up from the strip and down from its own header. The place is written straight to
  * the elements, so the chat is not drawn again on every move.
@@ -222,7 +222,7 @@ export const AssistantDrawer = forwardRef<AssistantDrawerHandle, AssistantDrawer
         {/* Body: the same panel as the desktop column, without its own frame and heading */}
         <div className="flex-1 min-h-0 px-4 pb-3">
           <Suspense fallback={null}>
-            <ChatPanel variant="column" framed={false} showTitle={false} />
+            <ChatPanel variant="column" framed={false} showTitle={false} opened={open} />
           </Suspense>
         </div>
       </div>

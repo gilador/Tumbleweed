@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
-import { AGREED, fakeModel, heldDownload, sendCommand, turnOnDataSaver } from "../assistant";
+import { AGREED, awake, dieWithoutNotice, fakeModel, held, heldDownload, modelRuns, reportMemory, sendCommand, turnOnDataSaver } from "../assistant";
 import { expect, test } from "../fixtures";
-import { LONG_TEAM, solvableRoster } from "../seeds";
+import { HEBREW_NAME, LONG_TEAM, solvableRoster } from "../seeds";
 
 const drawer = (page: Page) => page.getByTestId("assistant-drawer");
 const input = (page: Page) => page.getByTestId("chat-input");
@@ -59,6 +59,63 @@ test.describe("the model's state", () => {
       await expect(card(page)).toBeVisible();
     });
   }
+
+  for (const language of ["en", "he"] as const) {
+    test(`a phone with little memory is not offered the assistant, also with the model on it, and builds the roster (${language})`, async ({ page, openApp, reloadApp }) => {
+      let downloads = 0;
+      await reportMemory(page, 4);
+      await fakeModel(page, { olderFile: true, download: async () => void downloads++ });
+      await openApp({ seed: solvableRoster(), language });
+      for (const _time of ["first", "again"]) {
+        await openAssistant(page);
+        await expect(modelStatus(page)).toContainText(language === "he" ? "העוזר לא זמין במכשיר הזה" : "The assistant isn't available on this device");
+        for (const shown of [modelStatus(page), input(page)]) await expect(shown).toBeInViewport({ ratio: 1 });
+        await input(page).fill("put emma on kitchen in the morning");
+        await expect(sendButton(page)).toBeDisabled();
+        await expect(modelStatus(page).getByRole("button")).toHaveCount(0);
+        expect((await modelRuns(page)).starts).toBe(0);
+        await reloadApp();
+      }
+      expect(downloads).toBe(0);
+      await page.getByTestId("find-schedule-button").tap();
+      await expect(kitchenMorning(page)).toContainText(new RegExp(`Emma|Liam|Olivia|${HEBREW_NAME}`), { timeout: 20_000 });
+    });
+
+    test(`after a crash while the model loads the assistant stays off and says why, until Retry (${language})`, async ({ page, openApp, reloadApp }) => {
+      test.slow();
+      let crashes = true;
+      await fakeModel(page, { start: () => (crashes ? held().step() : Promise.resolve()) });
+      await openApp({ seed: solvableRoster(), language });
+      await openAssistant(page);
+      await expect.poll(async () => (await modelRuns(page)).starts).toBe(1);
+      await dieWithoutNotice(page);
+      crashes = false;
+      for (const _time of ["the page starts over", "the app is opened again later"]) {
+        await reloadApp();
+        await openAssistant(page);
+        await expect(modelStatus(page)).toContainText(language === "he" ? "העוזר כבוי" : "The assistant is off");
+        await input(page).fill("put emma on kitchen in the morning");
+        await expect(sendButton(page)).toBeDisabled();
+        expect((await modelRuns(page)).starts).toBe(0);
+      }
+      for (const shown of [modelStatus(page), page.getByTestId("chat-model-retry"), input(page)]) await expect(shown).toBeInViewport({ ratio: 1 });
+      await page.getByTestId("chat-model-retry").tap();
+      await sendCommand(page, "put emma on kitchen in the morning");
+      await expect(card(page)).toBeVisible();
+      await reloadApp();
+      await openAssistant(page);
+      await awake(stateLine(page)).toBeVisible();
+      await expect(modelStatus(page)).toHaveCount(0);
+    });
+  }
+
+  test("a phone with enough memory is asked as before", async ({ page, openApp }) => {
+    await reportMemory(page, 8);
+    await fakeModel(page, { agreed: false });
+    await openApp({ seed: solvableRoster() });
+    await openAssistant(page);
+    await expect(page.getByTestId("chat-model-consent")).toBeVisible();
+  });
 
   test("after No the question is gone, also after a reload, until the next message asks again", async ({ page, openApp, reloadApp }) => {
     let downloads = 0;

@@ -146,6 +146,16 @@ export default defineConfig({
       use: { ...devices["iPhone 14"], viewport: devices["Pixel 7"].viewport },
     },
     {
+      name: "suite-desktop-safari-assistant",
+      testMatch: /\/suite\/desktop\/assistant-memory\.spec\.ts/,
+      use: { ...devices["Desktop Safari"], viewport: { width: 1280, height: 800 } },
+    },
+    {
+      name: "suite-phone-safari-assistant",
+      testMatch: /\/suite\/phone\/assistant-memory\.spec\.ts/,
+      use: { ...devices["iPhone 14"], viewport: devices["Pixel 7"].viewport },
+    },
+    {
       name: "suite-desktop-safari-demo",
       testMatch: /\/suite\/desktop\/demo\.spec\.ts/,
       use: { ...devices["Desktop Safari"], viewport: { width: 1280, height: 800 } },

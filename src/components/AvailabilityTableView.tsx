@@ -504,7 +504,7 @@ export function AvailabilityTableView({
           <div className="flex flex-col flex-1 min-w-0 min-h-0 relative">
           <div
             ref={scrollContainerRef}
-            className="schedule-scroll flex flex-row gap-3 pb-1 overflow-x-auto overflow-y-hidden flex-1 min-h-0 snap-x snap-proximity [&::-webkit-scrollbar]:hidden"
+            className="schedule-scroll flex flex-row gap-3 pb-4 -mb-3 overflow-x-auto overflow-y-hidden flex-1 min-h-0 snap-x snap-proximity [&::-webkit-scrollbar]:hidden"
             data-fit-rows={fittedRowHeight !== null ? "" : undefined}
             style={{
               scrollBehavior: "smooth",

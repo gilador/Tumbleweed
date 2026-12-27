@@ -17,6 +17,8 @@
  *   message is shown and nothing is written.
  * Calls are handled one at a time, in order, so a double Yes writes once. Engine and planner
  * failures become notices; a waiting card is kept.
+ * - The engine may have unloaded the model to free memory. A call that needs it wakes it first, and one
+ *   that a release interrupted is made again: reading and planning write nothing.
  */
 import { englishPack } from "../../harness/lang/en";
 import { applyCard, applyChanges, BlockedCardError, InvalidChangeError, StaleCardError } from "../applyCard";
@@ -29,8 +31,9 @@ import { fingerprint } from "../storeView";
 import type { Card, ChatReply, NoticeCode, Question, StoreChange } from "../types";
 import { checkNames } from "./checkNames";
 import type { AnswerChoice, FormsDoc, PlannerAnswer, PlannerResponse, QuestionChoice } from "./contractTypes";
-import type { FreeTextEngine } from "./engineTypes";
+import { EngineReleasedError, type FreeTextEngine } from "./engineTypes";
 import { fixtureFromStore } from "./fixtureFromStore";
+import { whenVisible } from "./modelMemory";
 import { trackedParse } from "./parseDebug";
 import { labelsFor, replyFromResponse, UnrepresentableChangeError } from "./replyFromResponse";
 import { stringsFor, type Language, type MissingQualified } from "./strings";
@@ -41,6 +44,8 @@ export type ModelChatDeps = Omit<ChatDeps, "parser"> & {
   language?(): Language;
   /** The auto-assign a `fill_roster` card runs (the app's optimise button); service/autoAssign.ts when absent. */
   autoAssign?(state: ShiftState, rosterId: string): Promise<AutoAssignResult>;
+  /** Resolves once the app is on screen: an unloaded model is not woken behind it. */
+  whenVisible?(): Promise<void>;
 };
 
 interface WaitingCard {
@@ -103,9 +108,49 @@ export function createModelChatSession(deps: ModelChatDeps): ChatSession {
     return run;
   };
 
-  const ready = () => engine.status().phase === "ready";
-  const loading = (): ChatReply[] => [notice("info", T().modelLoading)];
-  const failed = (): ChatReply[] => [notice("info", T().engineFailed), ...(card ? [notice("info", T().stillWaiting)] : [])];
+  const nextStatus = () =>
+    new Promise<void>((resolve) => {
+      const stop = engine.subscribe(() => {
+        stop();
+        resolve();
+      });
+    });
+  /** True once the model is loaded. False when that takes a download, an answer from the person, or fails: nothing waits for those. */
+  async function wake(): Promise<boolean> {
+    let retried = false;
+    for (;;) {
+      const status = engine.status();
+      const { phase } = status;
+      if (phase === "ready") return true;
+      if (phase === "asleep" || (phase === "error" && !retried)) {
+        // a failed load may have been a passing one (memory, connection): one more try
+        if (phase === "error") retried = true;
+        await (deps.whenVisible ?? whenVisible)();
+        if (engine.status().phase === phase) void engine.load().catch(() => undefined);
+        // still asleep: hidden again meanwhile, so wait for the next wake
+        if (engine.status().phase === "asleep") await nextStatus();
+      } else if ((phase === "starting" && status.waking) || (phase === "idle" && retried)) await nextStatus();
+      else return false;
+    }
+  }
+  /** Runs `work` on a loaded model, again when a release interrupted it. */
+  async function withModel<R>(work: () => Promise<R>): Promise<R> {
+    for (;;) {
+      try {
+        return await work();
+      } catch (e) {
+        if (!(e instanceof EngineReleasedError) || !(await wake())) throw e;
+      }
+    }
+  }
+  const failed = (why = T().engineFailed): ChatReply[] => [notice("info", why), ...(card ? [notice("info", T().stillWaiting)] : [])];
+  /** Null once the model is loaded, else what to say instead. */
+  async function modelMissing(): Promise<ChatReply[] | null> {
+    if (await wake()) return null;
+    const { phase } = engine.status();
+    const isLoading = phase === "idle" || phase === "downloading" || phase === "starting";
+    return isLoading ? [notice("info", T().modelLoading)] : failed(T().modelFailed);
+  }
 
   /** The live fixture; with the waiting card's forms when one waits (or `waiting`'s, when given). */
   function snapshot(waiting: WaitingCard | null = card) {
@@ -165,15 +210,17 @@ export function createModelChatSession(deps: ModelChatDeps): ChatSession {
 
   /** Plans `forms` against the live roster (with the waiting card, if any) and shows the result. */
   async function replan(forms: FormsDoc, answers: PlannerAnswer[], text: string): Promise<ChatReply[]> {
-    const built = snapshot();
     const planned = card ? forms : withoutAbout(forms);
-    let response: PlannerResponse;
+    let result: { built: ReturnType<typeof snapshot>; response: PlannerResponse };
     try {
-      response = await engine.plan(built.fixture, planned, answers);
+      result = await withModel(async () => {
+        const built = snapshot();
+        return { built, response: await engine.plan(built.fixture, planned, answers) };
+      });
     } catch {
       return failed();
     }
-    return show(response, built, planned, answers, text);
+    return show(result.response, result.built, planned, answers, text);
   }
 
   /**
@@ -182,22 +229,21 @@ export function createModelChatSession(deps: ModelChatDeps): ChatSession {
    */
   async function read(text: string, origin?: { cardBefore: WaitingCard | null }): Promise<ChatReply[]> {
     const had = origin ? origin.cardBefore : card;
-    const built = snapshot(had);
-    let forms: FormsDoc | null;
+    let result: { built: ReturnType<typeof snapshot>; forms: FormsDoc; response: PlannerResponse } | null;
     try {
-      forms = (await trackedParse(engine, built.fixture, text)).forms;
+      // the roster is read inside: it can have changed (a sync) before an interrupted reading is made again
+      result = await withModel(async () => {
+        const built = snapshot(had);
+        const parsed = (await trackedParse(engine, built.fixture, text)).forms;
+        const forms = parsed && checkNames(parsed, text, built.fixture.waiting_card, (deps.getState().qualifications ?? []).map((q) => q.name));
+        if (!forms) return null;
+        return { built, forms, response: await engine.plan(built.fixture, forms, []) };
+      });
     } catch {
       return failed();
     }
-    if (forms) forms = checkNames(forms, text, built.fixture.waiting_card, (deps.getState().qualifications ?? []).map((q) => q.name));
-    if (!forms) return [notice("not_understood", T().notUnderstood), ...(card ? [notice("info", T().stillWaiting)] : [])];
-    let response: PlannerResponse;
-    try {
-      response = await engine.plan(built.fixture, forms, []);
-    } catch {
-      return failed();
-    }
-    return show(response, built, forms, [], text, had);
+    if (!result) return [notice("not_understood", T().notUnderstood), ...(card ? [notice("info", T().stillWaiting)] : [])];
+    return show(result.response, result.built, result.forms, [], text, had);
   }
 
   /** "<sentence>, <reply>": a reply to a question read with the sentence that raised it. */
@@ -318,8 +364,9 @@ export function createModelChatSession(deps: ModelChatDeps): ChatSession {
 
   /** The roster changed under a waiting card: plan its forms again and show the new result. */
   async function stale(waiting: WaitingCard): Promise<ChatReply[]> {
+    const missing = await modelMissing();
+    if (missing) return missing;
     card = null;
-    if (!ready()) return [notice("stale", T().staleGone), ...loading()];
     const replies = await replan(waiting.forms, waiting.answers, waiting.text);
     const head = card ? T().stale : T().staleGone;
     return [notice("stale", head), ...replies];
@@ -337,13 +384,15 @@ export function createModelChatSession(deps: ModelChatDeps): ChatSession {
     if (q.joins) {
       const word = q.joins[index];
       if (word === undefined) return [];
-      if (!ready()) return loading();
+      const missing = await modelMissing();
+      if (missing) return missing;
       question = null;
       return joined(q, word);
     }
     const choice = q.choices[index];
     if (!choice) return [];
-    if (!ready()) return loading();
+    const missing = await modelMissing();
+    if (missing) return missing;
     question = null;
     if (PLANNER_ANSWERED.has(q.reason)) {
       const answer = answerChoice(choice);
@@ -391,7 +440,8 @@ export function createModelChatSession(deps: ModelChatDeps): ChatSession {
                 return [notice("cancelled", T().cancelled)];
               }
             }
-            if (!ready()) return loading();
+            const missing = await modelMissing();
+            if (missing) return missing;
             const q = question;
             // any message answers or drops the waiting question
             question = null;
