@@ -1,0 +1,49 @@
+Safari 27.0.1, from the published dev site, in a small window (800x600). The page was never hidden.
+The readable part of the two reports. The JSON lines were left out when they were filed.
+
+
+Tumbleweed speed check: MacBook Pro, M3 Pro, 36 GB, macOS 27.0.1, on mains
+2026-12-27T07:15:50.292Z, app 3.10.0, build 582378b
+Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0.1 Safari/605.1.15
+Screen 800x600 at 2, 8 cores, WebGPU in the browser: yes
+Model runs on: webgpu (apple apple apple)
+
+Model load from download: 25.17 s (4.01 s of it to start), longest pause 78 ms, 1 pauses over 50 ms, 0.3% of the time stalled
+Model load from storage: 1.52 s (1.51 s of it to start), longest pause 37 ms, 0 pauses over 50 ms, 0% of the time stalled
+Idle: longest pause 19 ms, 0 pauses over 50 ms, 0% of the time stalled, a frame every 17 ms
+Full week, click to filled: 2.33 s, 0.37 s, 1.17 s
+  solve 1: longest pause 33 ms, 0 pauses over 50 ms, 0% of the time stalled
+  solve 2: longest pause 24 ms, 0 pauses over 50 ms, 0% of the time stalled
+  solve 3: longest pause 27 ms, 0 pauses over 50 ms, 0% of the time stalled
+Reply, send to answer: 6.30 s, 2.62 s, 2.38 s, 2.23 s, 1.77 s
+  reply 1: longest pause 19 ms, 0 pauses over 50 ms, 0% of the time stalled
+  reply 2: longest pause 19 ms, 0 pauses over 50 ms, 0% of the time stalled
+  reply 3: longest pause 19 ms, 0 pauses over 50 ms, 0% of the time stalled
+  reply 4: longest pause 19 ms, 0 pauses over 50 ms, 0% of the time stalled
+  reply 5: longest pause 19 ms, 0 pauses over 50 ms, 0% of the time stalled
+Both together 1: week 0.39 s, reply 2.69 s, both running for 0.39 s, in that time longest pause 23 ms, 0 pauses over 50 ms, 0% of the time stalled
+Both together 2: week 0.38 s, reply 2.31 s, both running for 0.38 s, in that time longest pause 20 ms, 0 pauses over 50 ms, 0% of the time stalled
+Both together 3: week 0.37 s, reply 2.57 s, both running for 0.37 s, in that time longest pause 18 ms, 0 pauses over 50 ms, 0% of the time stalled
+
+
+Tumbleweed speed check: MacBook Pro, M3 Pro, 36 GB, macOS 27.0.1, on mains
+2026-12-27T07:17:21.287Z, app 3.10.0, build 582378b
+Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.0.1 Safari/605.1.15
+Screen 800x600 at 2, 8 cores, WebGPU in the browser: yes
+Model runs on: webgpu (apple apple apple)
+
+Model load from storage: 1.51 s (1.51 s of it to start), longest pause 34 ms, 0 pauses over 50 ms, 0% of the time stalled
+Idle: longest pause 29 ms, 0 pauses over 50 ms, 0% of the time stalled, a frame every 17 ms
+Full week, click to filled: 0.56 s, 0.37 s, 0.38 s
+  solve 1: longest pause 31 ms, 0 pauses over 50 ms, 0% of the time stalled
+  solve 2: longest pause 23 ms, 0 pauses over 50 ms, 0% of the time stalled
+  solve 3: longest pause 19 ms, 0 pauses over 50 ms, 0% of the time stalled
+Reply, send to answer: 6.97 s, 2.60 s, 2.37 s, 2.25 s, 1.78 s
+  reply 1: longest pause 28 ms, 0 pauses over 50 ms, 0% of the time stalled
+  reply 2: longest pause 19 ms, 0 pauses over 50 ms, 0% of the time stalled
+  reply 3: longest pause 19 ms, 0 pauses over 50 ms, 0% of the time stalled
+  reply 4: longest pause 19 ms, 0 pauses over 50 ms, 0% of the time stalled
+  reply 5: longest pause 18 ms, 0 pauses over 50 ms, 0% of the time stalled
+Both together 1: week 0.38 s, reply 2.70 s, both running for 0.38 s, in that time longest pause 19 ms, 0 pauses over 50 ms, 0% of the time stalled
+Both together 2: week 0.38 s, reply 2.31 s, both running for 0.38 s, in that time longest pause 19 ms, 0 pauses over 50 ms, 0% of the time stalled
+Both together 3: week 0.37 s, reply 2.59 s, both running for 0.37 s, in that time longest pause 19 ms, 0 pauses over 50 ms, 0% of the time stalled

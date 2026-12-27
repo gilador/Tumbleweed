@@ -1,0 +1,49 @@
+Firefox 162.0.2, Mozilla's release build, from the published dev site.
+The readable part of the two reports. The JSON lines were left out when they were filed.
+
+
+Tumbleweed speed check: MSI MS-7C37 desktop, Windows 11 Pro, AMD Ryzen 7 5700G, NVIDIA GeForce RTX 2060 6 GB, 16 GB memory, on mains
+2026-12-26T19:36:57.026Z, app 3.8.2, build b4936eb
+Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:162.0) Gecko/20100101 Firefox/162.0
+Screen 1281x956 at 1.7647058823529411, 16 cores, WebGPU in the browser: yes
+Model runs on: webgpu
+
+Model load from download: 224.53 s (5.17 s of it to start), longest pause 384 ms, 4 pauses over 50 ms, 0.3% of the time stalled
+Model load from storage: 3.35 s (3.35 s of it to start), longest pause 348 ms, 4 pauses over 50 ms, 14.1% of the time stalled
+Idle: longest pause 18 ms, 0 pauses over 50 ms, 0% of the time stalled, a frame every 17 ms
+Full week, click to filled: 1.92 s, 0.50 s, 0.51 s
+  solve 1: longest pause 51 ms, 1 pauses over 50 ms, 2.7% of the time stalled
+  solve 2: longest pause 48 ms, 0 pauses over 50 ms, 0% of the time stalled
+  solve 3: longest pause 41 ms, 0 pauses over 50 ms, 0% of the time stalled
+Reply, send to answer: 9.06 s, 2.16 s, 2.03 s, 1.88 s, 1.53 s
+  reply 1: longest pause 18 ms, 0 pauses over 50 ms, 0% of the time stalled
+  reply 2: longest pause 18 ms, 0 pauses over 50 ms, 0% of the time stalled
+  reply 3: longest pause 18 ms, 0 pauses over 50 ms, 0% of the time stalled
+  reply 4: longest pause 18 ms, 0 pauses over 50 ms, 0% of the time stalled
+  reply 5: longest pause 18 ms, 0 pauses over 50 ms, 0% of the time stalled
+Both together 1: week 0.53 s, reply 2.29 s, both running for 0.53 s, in that time longest pause 46 ms, 0 pauses over 50 ms, 0% of the time stalled
+Both together 2: week 0.46 s, reply 1.96 s, both running for 0.46 s, in that time longest pause 39 ms, 0 pauses over 50 ms, 0% of the time stalled
+Both together 3: week 0.48 s, reply 2.22 s, both running for 0.48 s, in that time longest pause 40 ms, 0 pauses over 50 ms, 0% of the time stalled
+
+
+Tumbleweed speed check: MSI MS-7C37 desktop, Windows 11 Pro, AMD Ryzen 7 5700G, NVIDIA GeForce RTX 2060 6 GB, 16 GB memory, on mains
+2026-12-26T19:41:43.906Z, app 3.8.2, build b4936eb
+Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:162.0) Gecko/20100101 Firefox/162.0
+Screen 1281x956 at 1.7647058823529411, 16 cores, WebGPU in the browser: yes
+Model runs on: webgpu
+
+Model load from storage: 3.48 s (3.47 s of it to start), longest pause 359 ms, 3 pauses over 50 ms, 12.2% of the time stalled
+Idle: longest pause 18 ms, 0 pauses over 50 ms, 0% of the time stalled, a frame every 17 ms
+Full week, click to filled: 0.62 s, 0.50 s, 0.50 s
+  solve 1: longest pause 45 ms, 0 pauses over 50 ms, 0% of the time stalled
+  solve 2: longest pause 43 ms, 0 pauses over 50 ms, 0% of the time stalled
+  solve 3: longest pause 41 ms, 0 pauses over 50 ms, 0% of the time stalled
+Reply, send to answer: 9.07 s, 2.14 s, 2.05 s, 1.88 s, 1.53 s
+  reply 1: longest pause 24 ms, 0 pauses over 50 ms, 0% of the time stalled
+  reply 2: longest pause 18 ms, 0 pauses over 50 ms, 0% of the time stalled
+  reply 3: longest pause 18 ms, 0 pauses over 50 ms, 0% of the time stalled
+  reply 4: longest pause 18 ms, 0 pauses over 50 ms, 0% of the time stalled
+  reply 5: longest pause 18 ms, 0 pauses over 50 ms, 0% of the time stalled
+Both together 1: week 0.52 s, reply 2.29 s, both running for 0.52 s, in that time longest pause 48 ms, 0 pauses over 50 ms, 0% of the time stalled
+Both together 2: week 0.46 s, reply 1.96 s, both running for 0.46 s, in that time longest pause 41 ms, 0 pauses over 50 ms, 0% of the time stalled
+Both together 3: week 0.49 s, reply 2.19 s, both running for 0.49 s, in that time longest pause 42 ms, 0 pauses over 50 ms, 0% of the time stalled

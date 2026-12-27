@@ -1,0 +1,46 @@
+The readable part of the two reports. The JSON lines were left out when they were filed.
+
+
+Tumbleweed speed check: MSI MS-7C37 desktop, Windows 11 Pro 26H2 (build 26300), AMD Ryzen 7 5700G (8 cores, 16 threads), NVIDIA GeForce RTX 2060 6 GB (driver 610.88), 16 GB memory, on mains
+2026-12-26T17:54:14.307Z, app 3.8.2, build ffe64d8
+Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36
+Screen 2195x1100 at 1.75, 16 cores, WebGPU in the browser: yes
+Model runs on: webgpu (nvidia turing)
+
+Model load from download: 224.15 s (5.25 s of it to start), longest pause 1472 ms, 11 pauses over 50 ms, 2.2% of the time stalled
+Model load from storage: 2.41 s (2.41 s of it to start), longest pause 462 ms, 3 pauses over 50 ms, 22.6% of the time stalled
+Idle: longest pause 34 ms, 0 pauses over 50 ms, 0% of the time stalled, a frame every 16.7 ms
+Full week, click to filled: 0.76 s, 0.47 s, 0.49 s
+  solve 1: longest pause 63 ms, 1 pauses over 50 ms, 8.3% of the time stalled
+  solve 2: longest pause 49 ms, 0 pauses over 50 ms, 0% of the time stalled
+  solve 3: longest pause 46 ms, 0 pauses over 50 ms, 0% of the time stalled
+Reply, send to answer: 2.70 s, 0.90 s, 0.78 s, 0.75 s, 0.55 s
+  reply 1: longest pause 352 ms, 1 pauses over 50 ms, 13% of the time stalled
+  reply 2: longest pause 17 ms, 0 pauses over 50 ms, 0% of the time stalled
+  reply 3: longest pause 17 ms, 0 pauses over 50 ms, 0% of the time stalled
+  reply 4: longest pause 17 ms, 0 pauses over 50 ms, 0% of the time stalled
+  reply 5: longest pause 17 ms, 0 pauses over 50 ms, 0% of the time stalled
+Both together 1: week 0.53 s, reply 1.07 s, both running for 0.53 s, in that time longest pause 55 ms, 1 pauses over 50 ms, 10.2% of the time stalled
+Both together 2: week 0.52 s, reply 0.95 s, both running for 0.52 s, in that time longest pause 49 ms, 0 pauses over 50 ms, 0% of the time stalled
+Both together 3: week 0.53 s, reply 1.07 s, both running for 0.53 s, in that time longest pause 55 ms, 1 pauses over 50 ms, 10.4% of the time stalled
+
+
+Tumbleweed speed check: the same computer
+2026-12-26T17:58:27.389Z, app 3.8.2, build ffe64d8, the same browser and screen
+Model runs on: webgpu (nvidia turing)
+
+Model load from storage: 2.42 s (2.41 s of it to start), longest pause 466 ms, 3 pauses over 50 ms, 23.1% of the time stalled
+Idle: longest pause 34 ms, 0 pauses over 50 ms, 0% of the time stalled, a frame every 16.7 ms
+Full week, click to filled: 0.56 s, 0.50 s, 0.50 s
+  solve 1: longest pause 53 ms, 1 pauses over 50 ms, 9.5% of the time stalled
+  solve 2: longest pause 50 ms, 0 pauses over 50 ms, 0% of the time stalled
+  solve 3: longest pause 49 ms, 0 pauses over 50 ms, 0% of the time stalled
+Reply, send to answer: 2.53 s, 0.90 s, 0.78 s, 0.73 s, 0.53 s
+  reply 1: longest pause 242 ms, 1 pauses over 50 ms, 9.6% of the time stalled
+  reply 2: longest pause 17 ms, 0 pauses over 50 ms, 0% of the time stalled
+  reply 3: longest pause 18 ms, 0 pauses over 50 ms, 0% of the time stalled
+  reply 4: longest pause 17 ms, 0 pauses over 50 ms, 0% of the time stalled
+  reply 5: longest pause 17 ms, 0 pauses over 50 ms, 0% of the time stalled
+Both together 1: week 0.48 s, reply 1.04 s, both running for 0.48 s, in that time longest pause 48 ms, 0 pauses over 50 ms, 0% of the time stalled
+Both together 2: week 0.52 s, reply 0.92 s, both running for 0.52 s, in that time longest pause 51 ms, 1 pauses over 50 ms, 9.9% of the time stalled
+Both together 3: week 0.46 s, reply 0.99 s, both running for 0.46 s, in that time longest pause 43 ms, 0 pauses over 50 ms, 0% of the time stalled

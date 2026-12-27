@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="robots" content="noindex" />
+    <title>Tumbleweed speed check</title>
+    <style>
+      #speed-check {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        overflow: auto;
+        padding: 24px;
+        background: #ffffff;
+        color: #18181b;
+        font: 16px/1.5 system-ui, sans-serif;
+      }
+      #speed-check[data-view="running"] {
+        inset: 0 0 auto 0;
+        padding: 6px 12px;
+        background: #1e293b;
+        color: #ffffff;
+        font-size: 13px;
+        text-align: center;
+        pointer-events: none;
+      }
+      #speed-check > * { max-width: 640px; margin: 0 auto 16px; }
+      #speed-check[data-view="running"] > * { margin: 0 auto; }
+      #speed-check h1 { font-size: 22px; }
+      #speed-check input, #speed-check textarea {
+        display: block;
+        box-sizing: border-box;
+        width: 100%;
+        padding: 10px;
+        border: 1px solid #a1a1aa;
+        border-radius: 6px;
+        font: inherit;
+      }
+      #speed-check textarea { height: 55vh; font: 12px/1.5 ui-monospace, monospace; }
+      #speed-check button {
+        display: block;
+        width: 100%;
+        min-height: 44px;
+        border: 1px solid #1e293b;
+        border-radius: 6px;
+        background: #ffffff;
+        color: #1e293b;
+        font: inherit;
+      }
+      #speed-check button.main { background: #1e293b; color: #ffffff; }
+    </style>
+  </head>
+  <body>
+    <div id="speed-check"></div>
+    <div id="root"></div>
+    <script type="module" src="/src/speedCheck/main.ts"></script>
+  </body>
+</html>
