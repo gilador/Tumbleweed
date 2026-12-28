@@ -6,7 +6,7 @@ const GOOGLE_SPECS = /\/google\.spec\.ts/;
 // The Dev sticker shows only on a server started with VITE_DEV_SITE=1: these specs have their own too.
 const DEV_SITE_SPECS = /\/dev-site(-analytics|-speed-check)?\.spec\.ts/;
 // The built site (landing page at the root, app under /app/, demo under /demo/) has its own server, which makes the production build first.
-const SITE_SPECS = /\/site(-analytics|-demo)?\.spec\.ts/;
+const SITE_SPECS = /\/site(-analytics|-demo|-update)?\.spec\.ts/;
 // The app with a (fake) PostHog key, and a client id for its Drive tests: these specs have their own server too.
 const ANALYTICS_SPECS = /\/analytics\.spec\.ts/;
 // E2E_PORT moves all five servers, so two checkouts can run the suite at the same time.
@@ -167,7 +167,7 @@ export default defineConfig({
     },
     {
       name: "suite-desktop-site",
-      testMatch: /\/suite\/desktop\/site(-analytics|-demo)?\.spec\.ts/,
+      testMatch: /\/suite\/desktop\/site(-analytics|-demo|-update)?\.spec\.ts/,
       use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 800 }, baseURL: SITE_URL, launchOptions: NO_POSTHOG },
     },
     {
@@ -182,17 +182,17 @@ export default defineConfig({
     },
     {
       name: "suite-phone-site",
-      testMatch: /\/suite\/phone\/site-demo\.spec\.ts/,
+      testMatch: /\/suite\/phone\/site-(demo|update)\.spec\.ts/,
       use: { ...devices["Pixel 7"], baseURL: SITE_URL, launchOptions: NO_POSTHOG },
     },
     {
       name: "suite-desktop-safari-site",
-      testMatch: /\/suite\/desktop\/site-demo\.spec\.ts/,
+      testMatch: /\/suite\/desktop\/site-(demo|update)\.spec\.ts/,
       use: { ...devices["Desktop Safari"], viewport: { width: 1280, height: 800 }, baseURL: SITE_URL },
     },
     {
       name: "suite-phone-safari-site",
-      testMatch: /\/suite\/phone\/site-demo\.spec\.ts/,
+      testMatch: /\/suite\/phone\/site-(demo|update)\.spec\.ts/,
       use: { ...devices["iPhone 14"], viewport: devices["Pixel 7"].viewport, baseURL: SITE_URL },
     },
   ],

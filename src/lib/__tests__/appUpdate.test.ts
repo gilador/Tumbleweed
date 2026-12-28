@@ -6,6 +6,7 @@ import { readFileSync } from "fs";
 import { resolve } from "path";
 import { holdPersistence } from "../../stores/shiftStore";
 import {
+  TAKEOVER_TIMEOUT_MS,
   UPDATE_CHECK_INTERVAL_MS,
   __resetAppUpdateForTests,
   applyUpdate,
@@ -19,23 +20,47 @@ import {
   withChunkLoadNotice,
   type ControllerHost,
   type PendingSaveDeps,
+  type RefreshEnv,
 } from "../appUpdate";
 
-function swHost(controller: unknown): ControllerHost & { controller: unknown; fire(): void } {
-  const listeners = new Set<() => void>();
+type ChangeListener = Parameters<ControllerHost["addEventListener"]>[1];
+
+function swHost(controller: unknown) {
+  const listeners = new Set<ChangeListener>();
+  const stopImmediatePropagation = jest.fn();
   return {
     controller,
-    addEventListener(_type, listener) {
+    stopImmediatePropagation,
+    addEventListener(_type: "controllerchange", listener: ChangeListener) {
       listeners.add(listener);
     },
     fire() {
-      for (const listener of listeners) listener();
+      for (const listener of listeners) listener({ stopImmediatePropagation });
     },
   };
 }
 
+function refreshEnv(waiting: boolean) {
+  return {
+    updateSW: jest.fn(async () => undefined),
+    isUpdateWaiting: async () => waiting,
+    reload: jest.fn(),
+  } satisfies RefreshEnv;
+}
+
+const saved: PendingSaveDeps = {
+  isPersistenceHeld: () => false,
+  whenPersistenceIdle: () => Promise.resolve(),
+  whenRosterSavesSettled: () => Promise.resolve(),
+};
+
 beforeEach(() => {
+  jest.useFakeTimers();
   __resetAppUpdateForTests();
+});
+
+afterEach(() => {
+  jest.useRealTimers();
 });
 
 describe("update ready", () => {
@@ -55,19 +80,19 @@ describe("update ready", () => {
 
 describe("applyUpdate", () => {
   it("waits for a held save to be released before activating the new worker", async () => {
-    const update = jest.fn(async () => undefined);
+    const env = refreshEnv(true);
     const release = holdPersistence();
     let done = false;
-    const pending = applyUpdate(update).then(() => {
+    const pending = applyUpdate(env).then(() => {
       done = true;
     });
     await Promise.resolve();
     expect(done).toBe(false);
-    expect(update).not.toHaveBeenCalled();
+    expect(env.updateSW).not.toHaveBeenCalled();
     release();
     await pending;
-    expect(update).toHaveBeenCalledTimes(1);
-    expect(update).toHaveBeenCalledWith(true);
+    expect(env.updateSW).toHaveBeenCalledTimes(1);
+    expect(env.updateSW).toHaveBeenCalledWith(true);
   });
 
   it("waits for the roster save queue, including a save flushed when a hold ends", async () => {
@@ -90,16 +115,45 @@ describe("applyUpdate", () => {
         }),
       whenRosterSavesSettled: () => (queued ? save : Promise.resolve()),
     };
-    const update = jest.fn(async () => undefined);
-    const pending = applyUpdate(update, deps);
+    const env = refreshEnv(true);
+    const pending = applyUpdate(env, deps);
     await Promise.resolve();
-    expect(update).not.toHaveBeenCalled();
+    expect(env.updateSW).not.toHaveBeenCalled();
     finishIdle();
     await Promise.resolve();
-    expect(update).not.toHaveBeenCalled();
+    expect(env.updateSW).not.toHaveBeenCalled();
     releaseSave();
     await pending;
-    expect(update).toHaveBeenCalledWith(true);
+    expect(env.updateSW).toHaveBeenCalledWith(true);
+  });
+
+  it("reloads when no worker is waiting, as after a missing chunk", async () => {
+    const env = refreshEnv(false);
+    await applyUpdate(env, saved);
+    await jest.advanceTimersByTimeAsync(0);
+    expect(env.updateSW).not.toHaveBeenCalled();
+    expect(env.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it("reloads once when the new worker takes over a tab that had no controller", async () => {
+    const env = refreshEnv(true);
+    const sw = swHost(null);
+    bindControllerChangeReload(sw, () => requestReloadAfterSave(env.reload, saved));
+    await applyUpdate(env, saved);
+    expect(env.reload).not.toHaveBeenCalled();
+    sw.controller = {};
+    sw.fire();
+    await jest.advanceTimersByTimeAsync(TAKEOVER_TIMEOUT_MS);
+    expect(env.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it("reloads anyway when the new worker does not take over", async () => {
+    const env = refreshEnv(true);
+    await applyUpdate(env, saved);
+    await jest.advanceTimersByTimeAsync(TAKEOVER_TIMEOUT_MS - 1);
+    expect(env.reload).not.toHaveBeenCalled();
+    await jest.advanceTimersByTimeAsync(1);
+    expect(env.reload).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -120,6 +174,8 @@ describe("controllerchange", () => {
     sw.controller = { next: true };
     sw.fire();
     expect(reload).toHaveBeenCalledTimes(1);
+    // workbox listens too, and would reload without waiting for the save
+    expect(sw.stopImmediatePropagation).toHaveBeenCalledTimes(1);
   });
 
   it("reloads an update once, after the pending save", async () => {

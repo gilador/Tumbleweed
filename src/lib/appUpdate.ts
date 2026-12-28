@@ -6,8 +6,12 @@
  * when a controller was already there: the first install has none, and the COI bootstrap already
  * reloads once to gain isolation. Reloading again there loops or flashes.
  *
+ * Refresh always ends in a reload: also when no worker is waiting (a missing chunk shows the same
+ * notice), when this tab had no controller, and when the new worker does not take over in time.
+ *
  * Prompt mode also reloads from workbox when a waiting worker takes control, and it does not wait
- * for a save. location.reload is gated so that reload (and the COI bootstrap's) waits too, once.
+ * for a save. location.reload cannot be replaced in a browser, so the controllerchange listener here,
+ * which is added first, keeps the event from workbox and reloads after the save itself.
  */
 import { isPersistenceHeld, whenPersistenceIdle } from "../stores/shiftStore";
 import { whenRosterSavesSettled } from "./localStorageUtils";
@@ -21,12 +25,13 @@ export interface PendingSaveDeps {
 let updateReady = false;
 const listeners = new Set<() => void>();
 let registeredUpdate: (reloadPage?: boolean) => Promise<void> = async () => {};
-let reloadPage: () => void = () => {
-  location.reload();
-};
+let refreshRequested = false;
 let reloadPending = false;
 let started = false;
-let gateInstalled = false;
+
+function reloadPage(): void {
+  location.reload();
+}
 
 export function isUpdateReady(): boolean {
   return updateReady;
@@ -62,29 +67,53 @@ export async function waitForPendingLocalSave(deps: PendingSaveDeps = defaultPen
   }
 }
 
-export async function applyUpdate(
-  updateSW: (reloadPage?: boolean) => Promise<void> = registeredUpdate,
-  deps?: PendingSaveDeps,
-): Promise<void> {
+export const TAKEOVER_TIMEOUT_MS = 3000;
+
+export interface RefreshEnv {
+  updateSW(reloadPage?: boolean): Promise<void>;
+  isUpdateWaiting(): Promise<boolean>;
+  reload(): void;
+}
+
+function browserRefreshEnv(): RefreshEnv {
+  return {
+    updateSW: registeredUpdate,
+    isUpdateWaiting: async () =>
+      "serviceWorker" in navigator && (await navigator.serviceWorker.getRegistration())?.waiting != null,
+    reload: reloadPage,
+  };
+}
+
+export async function applyUpdate(env: RefreshEnv = browserRefreshEnv(), deps?: PendingSaveDeps): Promise<void> {
   await waitForPendingLocalSave(deps);
-  await updateSW(true);
+  if (!(await env.isUpdateWaiting().catch(() => false))) {
+    requestReloadAfterSave(env.reload, deps);
+    return;
+  }
+  refreshRequested = true;
+  setTimeout(() => requestReloadAfterSave(env.reload, deps), TAKEOVER_TIMEOUT_MS);
+  await env.updateSW(true);
 }
 
 export interface ControllerHost {
   controller: unknown;
-  addEventListener(type: "controllerchange", listener: () => void): void;
+  addEventListener(
+    type: "controllerchange",
+    listener: (event: Pick<Event, "stopImmediatePropagation">) => void,
+  ): void;
 }
 
 /**
- * Reloads only when a controller was already controlling this tab (an update took over).
- * The first claim — no previous controller — is not a reload.
+ * Reloads when an update took over: a controller was already controlling this tab, or Refresh was
+ * pressed in it. Any other first claim is not a reload.
  */
 export function bindControllerChangeReload(sw: ControllerHost, reload: () => void): void {
   let hadController = sw.controller != null;
-  sw.addEventListener("controllerchange", () => {
+  sw.addEventListener("controllerchange", (event) => {
     const previous = hadController;
     hadController = sw.controller != null;
-    if (!previous) return;
+    if (!previous && !refreshRequested) return;
+    event.stopImmediatePropagation();
     reload();
   });
 }
@@ -94,27 +123,6 @@ export function requestReloadAfterSave(reload: () => void = reloadPage, deps?: P
   if (reloadPending) return;
   reloadPending = true;
   void waitForPendingLocalSave(deps).then(reload, reload);
-}
-
-/** So a reload the plugin (or the COI bootstrap) starts itself also waits for the pending save. */
-export function installReloadGate(): void {
-  if (gateInstalled || typeof Location === "undefined") return;
-  const original = Location.prototype.reload;
-  try {
-    Object.defineProperty(Location.prototype, "reload", {
-      configurable: true,
-      writable: true,
-      value() {
-        requestReloadAfterSave();
-      },
-    });
-  } catch {
-    return;
-  }
-  reloadPage = () => {
-    original.call(location);
-  };
-  gateInstalled = true;
 }
 
 export const UPDATE_CHECK_INTERVAL_MS = 60 * 60 * 1000;
@@ -178,7 +186,6 @@ export async function withChunkLoadNotice<C>(
 export function startAppUpdate(): void {
   if (started || typeof window === "undefined") return;
   started = true;
-  installReloadGate();
   if ("serviceWorker" in navigator) {
     bindControllerChangeReload(navigator.serviceWorker, () => requestReloadAfterSave());
   }
@@ -203,5 +210,6 @@ export function startAppUpdate(): void {
 export function __resetAppUpdateForTests(): void {
   updateReady = false;
   listeners.clear();
+  refreshRequested = false;
   reloadPending = false;
 }
